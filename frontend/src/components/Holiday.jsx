@@ -76,7 +76,7 @@ const ORNAMENTS = [
 function SantaHat() {
   return (
     <svg viewBox="0 0 80 64" aria-hidden data-testid="holiday-santa-hat"
-      className="rox-hh-anim absolute pointer-events-none z-10 w-[0.78em] -top-[0.1em] -right-[0.14em]"
+      className="rox-hh-anim absolute pointer-events-none z-10 w-[0.78em] -top-[0.24em] -right-[0.14em]"
       style={{ transformOrigin: "30% 92%", animation: "rox-hh-hat 3.4s ease-in-out infinite", filter: "drop-shadow(0 6px 6px rgba(0,0,0,.45))" }}>
       <defs>
         <linearGradient id="hhRed" x1="0" y1="0" x2="1" y2="1">
