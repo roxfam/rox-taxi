@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../lib/api";
@@ -18,8 +18,9 @@ const FALLBACK = [
 // same photo first), auto-advances every 6s, and exposes prev/next + dot
 // controls. Children compose inside the tinted overlay so the existing hero
 // headline/CTA layout stays untouched.
-export default function HomeHeroCarousel({ children, className = "", intervalMs = 10000 }) {
-  const [slides, setSlides] = useState(FALLBACK);
+export default function HomeHeroCarousel({ children, className = "", intervalMs = 10000, leadSlide = null }) {
+  const [apiSlides, setSlides] = useState(FALLBACK);
+  const slides = useMemo(() => (leadSlide ? [leadSlide, ...apiSlides] : apiSlides), [leadSlide, apiSlides]);
   const [i, setI] = useState(0);
   const timerRef = useRef(null);
 
@@ -29,11 +30,15 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
       if (!alive) return;
       if (Array.isArray(r.data) && r.data.length) {
         setSlides(r.data);
-        setI(Math.floor(Math.random() * r.data.length));
+        if (!leadSlide) setI(Math.floor(Math.random() * r.data.length));
       }
     }).catch(() => {});
     return () => { alive = false; };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (leadSlide) setI(0);
+  }, [leadSlide]);
 
   useEffect(() => {
     if (slides.length <= 1) return undefined;
@@ -86,9 +91,9 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
             scale: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
           }}
           style={{
-            backgroundImage: `url(${cdn(slide.image_url, { w: 1600 })})`,
+            backgroundImage: `url(${slide.holiday ? slide.image_url : cdn(slide.image_url, { w: 1600 })})`,
             transformOrigin: i % 2 === 0 ? "center 40%" : "60% 55%",
-            filter: "brightness(1.14) contrast(1.22) saturate(1.20)",
+            filter: slide.holiday ? "none" : "brightness(1.14) contrast(1.22) saturate(1.20)",
             backgroundSize: slide.id === "hero-ardastra" ? "contain" : "cover",
             backgroundRepeat: "no-repeat",
             backgroundColor: slide.id === "hero-ardastra" ? "#0B192C" : undefined,

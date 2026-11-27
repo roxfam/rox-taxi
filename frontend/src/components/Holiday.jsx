@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import { ArrowRight, Gift, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,10 +12,13 @@ export function isHolidayActive(cfg) {
   return m === 11 || (m === 0 && d.getDate() <= 6);
 }
 
+export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/holiday-hero.webp", title: "Happy Holidays." };
+
 const CSS = `
 @keyframes rox-hh-fall { 0% { transform: translate3d(0,-20px,0); opacity:0 } 10% { opacity:1 } 100% { transform: translate3d(var(--dx),720px,0); opacity:0 } }
 @keyframes rox-hh-swing { 0%,100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
 @keyframes rox-hh-twinkle { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+@keyframes rox-hh-hat { 0%,100% { transform: rotate(24deg) } 50% { transform: rotate(16deg) translateY(-1px) } }
 @media (prefers-reduced-motion: reduce) { .rox-hh-anim { animation: none !important } }
 `;
 
@@ -71,51 +73,79 @@ const ORNAMENTS = [
   { left: "93%", len: 60, color: "#15803D", size: 28, delay: 0.6 },
 ];
 
-export function HolidayHero({ code, pct }) {
+function SantaHat() {
+  return (
+    <svg viewBox="0 0 80 64" aria-hidden data-testid="holiday-santa-hat"
+      className="rox-hh-anim absolute pointer-events-none z-10 w-[0.95em] -top-[0.52em] -right-[0.28em]"
+      style={{ transformOrigin: "35% 90%", animation: "rox-hh-hat 3.4s ease-in-out infinite", filter: "drop-shadow(0 6px 6px rgba(0,0,0,.45))" }}>
+      <defs>
+        <linearGradient id="hhRed" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#F87171" /><stop offset=".5" stopColor="#C81E1E" /><stop offset="1" stopColor="#6B1111" />
+        </linearGradient>
+        <radialGradient id="hhFur" cx=".4" cy=".35" r=".75">
+          <stop offset="0" stopColor="#FFFFFF" /><stop offset=".7" stopColor="#F1F5F9" /><stop offset="1" stopColor="#CBD5E1" />
+        </radialGradient>
+        <filter id="hhFluff"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" /></filter>
+      </defs>
+      <path d="M10 50 C12 30 24 12 44 8 C56 6 66 12 70 22 C64 20 58 22 56 30 C54 38 56 44 60 50 Z" fill="url(#hhRed)" />
+      <path d="M22 46 C26 30 36 18 50 14" stroke="#FCA5A5" strokeOpacity=".35" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M44 8 C56 6 66 12 70 22 C66 21 62 22 60 24 C58 16 52 10 44 8 Z" fill="#5B0E0E" opacity=".55" />
+      <g filter="url(#hhFluff)">
+        <rect x="4" y="46" width="62" height="14" rx="7" fill="url(#hhFur)" />
+        <circle cx="70" cy="24" r="8" fill="url(#hhFur)" />
+      </g>
+    </svg>
+  );
+}
+
+export function HolidayDecor() {
+  return (
+    <div className="absolute inset-0 overflow-hidden pointer-events-none" data-testid="holiday-decor">
+      <style>{CSS}</style>
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/85 via-[#0B192C]/45 to-transparent" />
+      <Sparkle />
+      <Garland />
+      <div className="hidden md:block">{ORNAMENTS.map((o) => <Ornament key={o.left} {...o} />)}</div>
+    </div>
+  );
+}
+
+export function HolidayHeroContent({ code, pct }) {
   const copy = () => {
     navigator.clipboard?.writeText(code).then(() => toast.success(`Code ${code} copied`)).catch(() => toast(`Your code: ${code}`));
   };
   return (
-    <section className="relative overflow-hidden bg-[#0B192C] text-white" data-testid="holiday-hero">
-      <style>{CSS}</style>
-      <img src="/holiday-hero.webp" alt="Palm trees and a Christmas tree glowing on a Nassau beach" className="absolute inset-0 w-full h-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C] via-[#0B192C]/75 to-[#0B192C]/10" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0B192C] via-transparent to-transparent" />
-      <Sparkle />
-      <Garland />
-      <div className="hidden md:block">{ORNAMENTS.map((o) => <Ornament key={o.left} {...o} />)}</div>
-      <div className="relative max-w-7xl mx-auto px-6 lg:px-10 pt-28 pb-24 sm:pt-32 sm:pb-28">
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} className="max-w-2xl">
-          <span className="inline-flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5E1A4] mb-6" data-testid="holiday-hero-eyebrow">
-            <Sparkles className="w-3.5 h-3.5" /> Season&apos;s greetings from Nassau
-          </span>
-          <h1 className="serif text-5xl sm:text-6xl lg:text-7xl leading-[0.95] tracking-tight" data-testid="holiday-hero-title">
-            Happy <em className="italic bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg,#F5E1A4,#D4A94A 55%,#E86A3C)" }}>Holidays.</em>
-          </h1>
-          <p className="mt-6 text-base sm:text-lg text-white/85 leading-relaxed max-w-xl" data-testid="holiday-hero-subtitle">
-            Merry Christmas from all of us at Rox Taxi Service &amp; Tours. Celebrate the season under the palms with island rides, festive tours and Junkanoo nights across Nassau &amp; Paradise Island.
-          </p>
-          {code && Number(pct) > 0 && (
-            <button type="button" onClick={copy} data-testid="holiday-hero-code"
-              className="mt-8 group inline-flex items-center gap-3 rounded-2xl border border-[#D4A94A]/50 bg-white/10 backdrop-blur-md px-5 py-3 hover:bg-white/15 transition-colors">
-              <Gift className="w-5 h-5 text-[#F5E1A4]" />
-              <span className="text-sm text-white/90"><b className="text-[#F5E1A4]">{Number(pct)}% off</b> with code</span>
-              <span className="mono font-black tracking-widest rounded-lg bg-[#D4A94A] text-[#0B192C] px-3 py-1 text-sm">{code}</span>
-              <span className="text-[11px] text-white/60 group-hover:text-white/90">Tap to copy</span>
-            </button>
-          )}
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link to="/tours" data-testid="holiday-hero-tours-btn"
-              className="btn-shine rounded-full bg-[#E86A3C] text-white px-7 py-4 text-sm font-semibold hover:bg-[#d55a30] active:scale-95 flex items-center gap-2">
-              Book a holiday tour <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link to="/taxi" data-testid="holiday-hero-taxi-btn"
-              className="rounded-full glass text-[#0B192C] px-7 py-4 text-sm font-semibold hover:bg-white active:scale-95">
-              Book a Taxi
-            </Link>
-          </div>
-        </motion.div>
+    <div className="text-white" data-testid="holiday-hero">
+      <span className="inline-flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5E1A4] mb-6" data-testid="holiday-hero-eyebrow">
+        <Sparkles className="w-3.5 h-3.5" /> Season&apos;s greetings from Nassau
+      </span>
+      <h1 className="serif text-6xl sm:text-7xl lg:text-8xl leading-[0.9] tracking-tight" data-testid="holiday-hero-title">
+        Happy{" "}
+        <em className="italic text-[#F5E1A4]">Holiday<span className="relative inline-block">s<SantaHat /></span>.</em>
+      </h1>
+      <p className="mt-8 max-w-xl text-lg text-white/85 leading-relaxed" data-testid="holiday-hero-subtitle">
+        Merry Christmas from all of us at Rox Taxi Service &amp; Tours. Celebrate the season under the palms with island rides, festive tours and Junkanoo nights across Nassau &amp; Paradise Island.
+      </p>
+      {code && Number(pct) > 0 && (
+        <button type="button" onClick={copy} data-testid="holiday-hero-code"
+          className="mt-8 group inline-flex flex-wrap items-center gap-3 rounded-2xl border border-[#D4A94A]/50 bg-white/10 backdrop-blur-md px-5 py-3 hover:bg-white/15 transition-colors">
+          <Gift className="w-5 h-5 text-[#F5E1A4]" />
+          <span className="text-sm text-white/90"><b className="text-[#F5E1A4]">{Number(pct)}% off</b> with code</span>
+          <span className="mono font-black tracking-widest rounded-lg bg-[#D4A94A] text-[#0B192C] px-3 py-1 text-sm">{code}</span>
+          <span className="text-[11px] text-white/60 group-hover:text-white/90">Tap to copy</span>
+        </button>
+      )}
+      <div className="mt-8 flex flex-wrap gap-4">
+        <Link to="/tours" data-testid="holiday-hero-tours-btn"
+          className="btn-shine rounded-full bg-[#E86A3C] text-white px-7 py-4 text-sm font-semibold hover:bg-[#d55a30] active:scale-95 flex items-center gap-2">
+          Book a holiday tour <ArrowRight className="w-4 h-4" />
+        </Link>
+        <Link to="/taxi" data-testid="holiday-hero-taxi-btn"
+          className="rounded-full glass text-[#0B192C] px-7 py-4 text-sm font-semibold hover:bg-white active:scale-95">
+          Book a Taxi
+        </Link>
       </div>
-    </section>
+    </div>
   );
 }
+

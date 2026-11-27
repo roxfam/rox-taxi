@@ -21,7 +21,7 @@ import PackagesStrip from "../components/PackagesStrip";
 import GiftCardPromo from "../components/GiftCardPromo";
 import GuestPhotoMarquee from "../components/GuestPhotoMarquee";
 import { DolphinSlides } from "../components/DolphinSlides";
-import { HolidayHero, isHolidayActive } from "../components/Holiday";
+import { HolidayDecor, HolidayHeroContent, HOLIDAY_SLIDE, isHolidayActive } from "../components/Holiday";
 
 
 export default function Home() {
@@ -44,11 +44,11 @@ export default function Home() {
         keywords="Nassau taxi, Bahamas taxi service, LPIA airport transfer, Atlantis taxi, Paradise Island tours, Cable Beach day, Nassau car rental, Nassau cruise port taxi, Baha Mar transfer, Nassau excursions"
         ogImage="https://roxtaxi.com/og-cover.jpg"
       />
-      {cfg && isHolidayActive(cfg) && <HolidayHero code={cfg.holiday_promo_code} pct={cfg.holiday_promo_pct} />}
-      {/* HERO — dynamic Bahamas carousel (admin-managed via /admin/manage → Home Slides) */}
-      <HomeHeroCarousel>
+      <HomeHeroCarousel leadSlide={cfg && isHolidayActive(cfg) ? HOLIDAY_SLIDE : null}>
         {({ slide }) => (
-          <div className="max-w-7xl mx-auto px-6 lg:px-10 pt-32 pb-24 grid lg:grid-cols-12 gap-10">
+          <>
+          {slide.holiday && <HolidayDecor />}
+          <div className="relative max-w-7xl mx-auto px-6 lg:px-10 pt-32 pb-24 grid lg:grid-cols-12 gap-10">
             <motion.div
               key={slide.id}
               initial={{ opacity: 0, y: 24 }}
@@ -56,6 +56,7 @@ export default function Home() {
               transition={{ duration: 0.7 }}
               className="lg:col-span-7 text-white"
             >
+              {slide.holiday ? <HolidayHeroContent code={cfg?.holiday_promo_code} pct={cfg?.holiday_promo_pct} /> : (<>
               <span className="inline-block text-xs tracking-[0.3em] uppercase text-white/80 mb-6" data-testid="hero-tagline">
                 Nassau · Paradise Island
               </span>
@@ -105,6 +106,7 @@ export default function Home() {
                 <div className="flex items-center gap-2"><Star className="w-4 h-4 text-[#F5E1A4]" /> 4.9 avg guest rating</div>
                 <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-[#D4A94A]" /> 24/7 dispatch</div>
               </div>
+              </>)}
             </motion.div>
 
           {/* Floating booking widget — modern segmented tabs with rich per-service panels */}
@@ -117,6 +119,7 @@ export default function Home() {
             <QuickBookWidget />
           </motion.div>
           </div>
+          </>
         )}
       </HomeHeroCarousel>
 
