@@ -190,6 +190,7 @@ class BookingCreate(BaseModel):
     flight_number: Optional[str] = Field(None, max_length=12)
     cruise_ship: Optional[str] = Field(None, max_length=60)
     gift_code: Optional[str] = Field(None, max_length=32)
+    promo_code: Optional[str] = Field(None, max_length=32)
     # Per-person passenger breakdown (tours with child_price > 0). Optional —
     # falls back to `passengers` for flat-fare items.
     adults: Optional[int] = Field(None, ge=0, le=40)
@@ -3270,8 +3271,11 @@ async def create_booking(req: BookingCreate, request: Request):
     _customer_ip = _client_ip_from_request(_current_request) if _current_request else ""
     _customer_user_id = await _resolve_optional_user_id(_current_request) if _current_request else None
     promo = await _best_active_promo(req.service_type)
+    _hp = await _holiday_promo(req.promo_code)
+    if _hp and (not promo or (promo.get("discount_type") == "percent" and float(promo.get("discount_value", 0)) < _hp["discount_value"])):
+        promo = _hp
     promo_discount = 0.0
-    if promo and await _promo_already_redeemed(promo.get("id"), _customer_ip, _customer_user_id, req.customer_email):
+    if promo and promo.get("id") != "HOLIDAY" and await _promo_already_redeemed(promo.get("id"), _customer_ip, _customer_user_id, req.customer_email):
         # Skip — this identity has already used this promo. Booking
         # proceeds at full price without the discount.
         promo = None
@@ -6837,6 +6841,30 @@ async def _best_active_promo(service_type: str) -> Optional[Dict[str, Any]]:
         return None
     matches.sort(key=lambda p: float(p.get("discount_value", 0)), reverse=True)
     return matches[0]
+
+
+def _holiday_active(cfg: Dict[str, Any]) -> bool:
+    mode = cfg.get("holiday_mode") or "auto"
+    if mode in ("on", "off"):
+        return mode == "on"
+    d = datetime.now(timezone(timedelta(hours=-5)))
+    return d.month == 12 or (d.month == 1 and d.day <= 6)
+
+
+async def _holiday_promo(code: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Festive code shown in the Happy Holidays banner; valid only while decorations are live."""
+    cfg = await db.site_config.find_one({"_id": "main"}, {"holiday_mode": 1, "holiday_promo_code": 1, "holiday_promo_pct": 1}) or {}
+    want = (cfg.get("holiday_promo_code") or "").strip().upper()
+    pct = float(cfg.get("holiday_promo_pct") or 0)
+    if not code or not want or pct <= 0 or code.strip().upper() != want or not _holiday_active(cfg):
+        return None
+    return {"id": "HOLIDAY", "label": f"Holiday code {want}", "discount_type": "percent", "discount_value": pct, "code": want}
+
+
+@api_router.get("/holiday-promo/check")
+async def holiday_promo_check(code: str = ""):
+    p = await _holiday_promo(code)
+    return {"valid": bool(p), "pct": p["discount_value"] if p else 0, "code": p["code"] if p else None}
 
 
 class PromotionIn(BaseModel):

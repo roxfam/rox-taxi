@@ -301,7 +301,18 @@ export default function SiteConfigPanel() {  const [cfg, setCfg] = useState({ fa
                 className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${(cfg.holiday_mode || "auto") === v ? "bg-[#0B3B5C] text-white border-[#0B3B5C]" : "border-[#E2E8F0] text-[#0B3B5C] hover:bg-[#F8FAFC]"}`}>{l}</button>
             ))}
           </div>
-          <p className="text-[11px] text-[#94a3b8] mt-1">Click Save below to apply.</p>
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <label className="text-xs text-[#64748B]">Holiday promo code
+              <input value={cfg.holiday_promo_code || ""} onChange={(e) => setCfg({ ...cfg, holiday_promo_code: e.target.value.toUpperCase().replace(/\s/g, "") })}
+                placeholder="e.g. HOLIDAY10" maxLength={24} data-testid="holiday-promo-code-input"
+                className="mt-1 w-full border border-[#E2E8F0] rounded-md px-2 py-1.5 text-sm mono text-[#0B3B5C]" />
+            </label>
+            <label className="text-xs text-[#64748B]">Discount %
+              <input type="number" min={0} max={50} value={cfg.holiday_promo_pct ?? ""} onChange={(e) => setCfg({ ...cfg, holiday_promo_pct: e.target.value === "" ? 0 : Number(e.target.value) })}
+                data-testid="holiday-promo-pct-input" className="mt-1 w-full border border-[#E2E8F0] rounded-md px-2 py-1.5 text-sm text-[#0B3B5C]" />
+            </label>
+          </div>
+          <p className="text-[11px] text-[#94a3b8] mt-1">The code shows in the Happy Holidays banner and works at checkout only while decorations are showing. Leave blank or 0% to hide it. Click Save below to apply.</p>
         </div>
 
         <div className="pt-4 mt-4 border-t border-[#E2E8F0]">

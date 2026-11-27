@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { toast } from "sonner";
 
 export function isHolidayActive(cfg) {
   const mode = cfg?.holiday_mode || "auto";
@@ -16,12 +17,19 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .rox-flake, .rox-bulb, .rox-hat { animation: none !important; } .rox-flake { display:none; } }
 `;
 
-export function HolidayBanner() {
+export function HolidayBanner({ code, pct }) {
   return (
     <div className="relative overflow-hidden bg-[#7F1D1D] text-white text-center py-2 px-4 text-xs sm:text-sm font-semibold tracking-wide" data-testid="holiday-banner">
       <style>{CSS}</style>
       <span className="mr-2" aria-hidden>✶</span>
       Happy Holidays from all of us at Rox Taxi Service &amp; Tours — wishing you a merry, sun-filled season in the Bahamas!
+      {code && Number(pct) > 0 && (
+        <button type="button" data-testid="holiday-banner-code"
+          onClick={() => { navigator.clipboard?.writeText(code).then(() => toast.success(`Code ${code} copied`)).catch(() => {}); }}
+          className="ml-2 inline-flex items-center gap-1 rounded-full bg-white text-[#7F1D1D] px-2.5 py-0.5 font-black tracking-wider hover:bg-[#FDE68A] transition-colors">
+          {Number(pct)}% off with code <span className="mono">{code}</span>
+        </button>
+      )}
       <span className="ml-2" aria-hidden>✶</span>
     </div>
   );

@@ -10,6 +10,8 @@ import { CruiseShipPicker } from "../components/CruiseShipPicker";
 import { DateTimePicker } from "../components/DateTimePicker";
 import { PaymentBrandRow } from "../components/PaymentBrands";
 import { GiftCodeBox } from "../components/GiftCodeBox";
+import { HolidayCodeBox } from "../components/HolidayCodeBox";
+import { isHolidayActive } from "../components/Holiday";
 import { DiscountBadge, activeDiscount } from "../components/DiscountBadge";
 import { isQuoteMode } from "../components/QuoteModeBanner";
 import { useAuth } from "../lib/auth";
@@ -155,6 +157,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const [loading, setLoading] = useState(false);
   const [booking, setBooking] = useState(null);
   const [gift, setGift] = useState(null);
+  const [holidayCode, setHolidayCode] = useState(null);
   const { user: authUser } = useAuth();
   useEffect(() => {
     if (!authUser) return;
@@ -470,11 +473,13 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const ONLINE_DISCOUNT = siteCfg.online_discount_enabled === false ? 0 : Number(siteCfg.online_discount_usd ?? 5);
   const ONLINE_DISCOUNT_MIN = Number(siteCfg.online_discount_min_usd ?? 40);
   const onlineEligible = ONLINE_DISCOUNT > 0 && (serviceType === "taxi" || serviceType === "tour") && (total - rentalDeposit - tipAmount) >= ONLINE_DISCOUNT_MIN;
-  const onlineAmt = onlineEligible && welcomeAmt <= ONLINE_DISCOUNT ? ONLINE_DISCOUNT : 0;
+  const holidayRaw = holidayCode ? Math.round(Math.max(0, total - rentalDeposit - tipAmount) * holidayCode.pct) / 100 : 0;
+  const onlineAmt = onlineEligible && welcomeAmt <= ONLINE_DISCOUNT && holidayRaw < ONLINE_DISCOUNT ? ONLINE_DISCOUNT : 0;
+  const holidayAmt = onlineAmt ? 0 : holidayRaw;
   const discountAmt = onlineAmt ? 0 : welcomeAmt;
-  const giftAmt = gift ? Math.min(gift.balance, Math.max(0, total - discountAmt - onlineAmt)) : 0;
-  const payTotal = Math.max(0, total - discountAmt - onlineAmt - giftAmt);
-  const savings = discountAmt + onlineAmt + giftAmt;
+  const giftAmt = gift ? Math.min(gift.balance, Math.max(0, total - discountAmt - onlineAmt - holidayAmt)) : 0;
+  const payTotal = Math.max(0, total - discountAmt - onlineAmt - holidayAmt - giftAmt);
+  const savings = discountAmt + onlineAmt + holidayAmt + giftAmt;
 
   const taxiTooSoon = serviceType === "taxi" && (() => { const m = minutesUntilNassau(form.booking_date); return m !== null && m < 60; })();
 
@@ -557,6 +562,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         referral_code: referral?.code || undefined,
         referred_by_name: referral?.from || undefined,
         referral_discount: referralDiscount > 0 ? Number(referralDiscount.toFixed(2)) : 0,
+        promo_code: holidayCode?.code || undefined,
       };
       if (quoteMode) {
         const { data: q } = await api.post("/quotes", { payload });
@@ -1332,6 +1338,9 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                 <div className="text-[11px] text-[#64748B]" data-testid="online-discount-hint">Bookings of ${ONLINE_DISCOUNT_MIN}+ save ${ONLINE_DISCOUNT} when booked online.</div>
               )}
 
+              {isHolidayActive(siteCfg) && siteCfg.holiday_promo_code && (
+                <HolidayCodeBox applied={holidayCode} amount={holidayAmt} onChange={setHolidayCode} />
+              )}
               <GiftCodeBox applied={gift ? { code: gift.code, amount: giftAmt } : null} onChange={setGift} />
 
               <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between">
@@ -1341,6 +1350,9 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                   <div className="serif text-2xl text-[#0B3B5C]" data-testid="booking-total">{money(payTotal)}</div>
                   {onlineAmt > 0 && (
                     <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-online-discount">Booked online: −{money(onlineAmt)}</div>
+                  )}
+                  {holidayAmt > 0 && (
+                    <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-holiday-discount">Holiday code {holidayCode.code}: −{money(holidayAmt)}</div>
                   )}
                   {discountAmt > 0 && (
                     <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-savings-discount">{discountPct}% off: −{money(discountAmt)}</div>
