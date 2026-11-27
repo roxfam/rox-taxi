@@ -15,7 +15,6 @@ const BOOK_OPTIONS = [
 import { api } from "../lib/api";
 import ChatWidget from "./ChatWidget";
 import PromoBanner from "./PromoBanner";
-import { isHolidayActive, HolidayBanner, Snowfall, HolidayLights, SantaHat } from "./Holiday";
 import LanguageSwitcher from "./LanguageSwitcher";
 import LiveStatsBadge from "./LiveStatsBadge"; // eslint-disable-line no-unused-vars
 import { WhatsAppIcon, TripAdvisorIcon } from "./BrandIcons";
@@ -157,18 +156,15 @@ export default function Layout({ children }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FBF7EF]">
-      {isHolidayActive(config) && <><HolidayBanner code={config?.holiday_promo_code} pct={config?.holiday_promo_pct} /><Snowfall /></>}
       <PromoBanner />
       <header
         className={`sticky top-0 z-[80] transition-all duration-300 ${scrolled ? "glass shadow-[0_4px_20px_rgba(11,25,44,0.06)]" : "bg-transparent"}`}
         data-testid="site-header"
       >
-        {isHolidayActive(config) && <HolidayLights />}
         <div className="max-w-7xl mx-auto px-5 lg:px-10 flex items-center justify-between h-24">
           {/* Brand — official gold-R monogram on light glass header */}
           <Link to="/" className="flex items-center gap-3 sm:gap-4 group shrink-0" data-testid="brand-logo">
             <span className="relative shrink-0">
-              {isHolidayActive(config) && <SantaHat />}
               <span className="absolute -inset-1 rounded-full bg-gradient-to-br from-[#D4A94A]/40 via-transparent to-[#E86A3C]/25 blur-xl opacity-70 group-hover:opacity-100 transition-opacity duration-500" />
               <img
                 src="/logo-gold.webp"

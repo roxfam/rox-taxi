@@ -1334,7 +1334,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
               </div>
 
               {!onlineAmt && <DiscountBadge variant="checkout" />}
-              {(serviceType === "taxi" || serviceType === "tour") && ONLINE_DISCOUNT > 0 && !onlineAmt && !discountAmt && (
+              {(serviceType === "taxi" || serviceType === "tour") && ONLINE_DISCOUNT > 0 && !onlineAmt && !discountAmt && !holidayAmt && (
                 <div className="text-[11px] text-[#64748B]" data-testid="online-discount-hint">Bookings of ${ONLINE_DISCOUNT_MIN}+ save ${ONLINE_DISCOUNT} when booked online.</div>
               )}
 

@@ -21,10 +21,15 @@ import PackagesStrip from "../components/PackagesStrip";
 import GiftCardPromo from "../components/GiftCardPromo";
 import GuestPhotoMarquee from "../components/GuestPhotoMarquee";
 import { DolphinSlides } from "../components/DolphinSlides";
+import { HolidayHero, isHolidayActive } from "../components/Holiday";
 
 
 export default function Home() {
   const [tours, setTours] = useState([]);
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => {
+    api.get("/site-config").then((r) => setCfg(r.data)).catch(() => {});
+  }, []);
   useEffect(() => {
     api.get("/tours").then((r) => setTours(r.data.slice(0, 4))).catch(() => {});
   }, []);
@@ -39,6 +44,7 @@ export default function Home() {
         keywords="Nassau taxi, Bahamas taxi service, LPIA airport transfer, Atlantis taxi, Paradise Island tours, Cable Beach day, Nassau car rental, Nassau cruise port taxi, Baha Mar transfer, Nassau excursions"
         ogImage="https://roxtaxi.com/og-cover.jpg"
       />
+      {cfg && isHolidayActive(cfg) && <HolidayHero code={cfg.holiday_promo_code} pct={cfg.holiday_promo_pct} />}
       {/* HERO — dynamic Bahamas carousel (admin-managed via /admin/manage → Home Slides) */}
       <HomeHeroCarousel>
         {({ slide }) => (

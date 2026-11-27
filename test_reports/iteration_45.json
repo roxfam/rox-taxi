@@ -1,0 +1,30 @@
+{
+  "summary": "Holiday Promo Code (HOLIDAY10) feature tested end-to-end. Backend 11/11 pytest pass (check endpoint case/space-insensitive, invalid/empty -> valid false, site-config exposes holiday fields, quote_only booking with code returns promotion_label 'Holiday code HOLIDAY10' and lower total 196.02 vs 212.80 with $5 online discount, invalid code falls back to $5 online, small totals ($45 tour) keep $5 online since 10% < $5, admin PUT rejects holiday_mode='maybe' and pct=75 with 422). Frontend: banner pill '10% off with code HOLIDAY10' visible, click copies to clipboard + toast 'Code HOLIDAY10 copied'. Blue Lagoon booking modal: holiday-code-box visible, 'NOPE' -> error toast, 'holiday10' auto-uppercased, applied shows 'HOLIDAY10 · 10% off (−$21.78)', total $248.44 -> $231.66, booking-holiday-discount line shown, online-discount line hidden, remove reverts to $248.44. UI discount ($21.78) matches backend promotion_discount exactly. Admin Site Config tab: holiday-mode auto/on/off buttons (on highlighted), code input HOLIDAY10 (auto-uppercases, strips spaces), pct 10; nothing saved. Mobile 390px: banner wraps to 68px tall, no horizontal overflow; checkout box works on mobile.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BookingFlow online-discount-hint", "issue": "'Bookings of $40+ save $5 when booked online.' hint still renders while a holiday code is applied (condition is !onlineAmt && !discountAmt and ignores holidayAmt), which reads like the guest is missing a discount.", "selector": "[data-testid='online-discount-hint']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Booking modal mobile 390px", "issues": ["'Holiday code HOLIDAY10: −$10.89' wraps with the minus sign orphaned at line end ('–' / '$10.89'); consider whitespace-nowrap on the amount."]},
+      {"screen": "Holiday banner", "issues": ["Clipboard failure is swallowed silently (.catch(() => {})) – no feedback if clipboard API is unavailable; consider toast showing the code anyway."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_holiday_promo.py", "/app/test_reports/pytest/holiday_promo.xml"],
+  "action_items": [
+    "Hide online-discount-hint when holidayAmt > 0",
+    "Optional: nowrap the holiday discount amount; show toast fallback when clipboard write fails"
+  ],
+  "critical_code_review_comments": [
+    "Holiday promo skips _promo_already_redeemed (intentional public code, unlimited reuse) – confirm business intent.",
+    "If holiday code's 10% < $5 online discount, frontend and backend both silently drop the code; HolidayCodeBox still shows 'applied' without amount – consider a hint like '$5 online discount is better for this booking'.",
+    "Quotes (/quotes) store promo_code in payload; if converted after Jan 6 (auto mode) the code is silently dropped – acceptable but worth noting."
+  ],
+  "updated_files": ["/app/backend/tests/test_holiday_promo.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (core flows); 1 low-priority UI copy issue"},
+  "seed_data_creation": "None. Only quote_only bookings (not persisted). Admin site-config not saved; verified holiday_mode=on, HOLIDAY10, 10 still intact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 if xdist arg issues. Admin session via cookies requires X-CSRF-Token header = admin_csrf cookie. Admin Site Config is tab admin-tab-site on /admin/manage. Blue Lagoon book btn: tour-book-btn-blue-lagoon."
+}
