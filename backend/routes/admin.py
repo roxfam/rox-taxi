@@ -1396,6 +1396,7 @@ class SiteConfigUpdate(BaseModel):
     tripadvisor_url: Optional[str] = None
     google_reviews_url: Optional[str] = None
     logo_url: Optional[str] = None
+    holiday_mode: Optional[str] = Field(None, pattern="^(auto|on|off)$")
     notify_email_enabled: Optional[bool] = None
     notify_sms_enabled: Optional[bool] = None
     # Global master switch — when False, the per-tour taxi add-on is hidden

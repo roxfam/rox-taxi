@@ -293,6 +293,18 @@ export default function SiteConfigPanel() {  const [cfg, setCfg] = useState({ fa
         </div>
 
         <div className="pt-4 mt-4 border-t border-[#E2E8F0]">
+          <div className="text-xs uppercase tracking-widest text-[#64748B] font-semibold mb-2">Holiday decorations</div>
+          <p className="text-xs text-[#64748B] mb-2">Snow, header lights, Santa hat on the logo and a Happy Holidays banner. Auto shows them Dec 1 – Jan 6.</p>
+          <div className="flex gap-2" data-testid="holiday-mode-group">
+            {[["auto", "Auto (Dec 1 – Jan 6)"], ["on", "Always on"], ["off", "Off"]].map(([v, l]) => (
+              <button key={v} type="button" onClick={() => setCfg({ ...cfg, holiday_mode: v })} data-testid={`holiday-mode-${v}`}
+                className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${(cfg.holiday_mode || "auto") === v ? "bg-[#0B3B5C] text-white border-[#0B3B5C]" : "border-[#E2E8F0] text-[#0B3B5C] hover:bg-[#F8FAFC]"}`}>{l}</button>
+            ))}
+          </div>
+          <p className="text-[11px] text-[#94a3b8] mt-1">Click Save below to apply.</p>
+        </div>
+
+        <div className="pt-4 mt-4 border-t border-[#E2E8F0]">
           <div className="text-xs uppercase tracking-widest text-[#64748B] font-semibold mb-3">Notification preferences</div>
           <div className="space-y-2">
             <Toggle
