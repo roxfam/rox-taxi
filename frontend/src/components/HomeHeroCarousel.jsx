@@ -20,7 +20,8 @@ const FALLBACK = [
 // headline/CTA layout stays untouched.
 export default function HomeHeroCarousel({ children, className = "", intervalMs = 10000, leadSlide = null }) {
   const [apiSlides, setSlides] = useState(FALLBACK);
-  const slides = useMemo(() => (leadSlide ? [leadSlide, ...apiSlides] : apiSlides), [leadSlide, apiSlides]);
+  // Lead slide (e.g. holiday) plays before every other slide: H, s1, H, s2, ...
+  const slides = useMemo(() => (leadSlide ? apiSlides.flatMap((s) => [leadSlide, s]) : apiSlides), [leadSlide, apiSlides]);
   const [i, setI] = useState(0);
   const timerRef = useRef(null);
 
