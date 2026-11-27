@@ -22,6 +22,7 @@ import GiftCardPromo from "../components/GiftCardPromo";
 import GuestPhotoMarquee from "../components/GuestPhotoMarquee";
 import { DolphinSlides } from "../components/DolphinSlides";
 import { HolidayDecor, HolidayHeroContent, HOLIDAY_SLIDE, isHolidayActive } from "../components/Holiday";
+import HolidayTourPicks from "../components/HolidayTourPicks";
 
 
 export default function Home() {
@@ -122,6 +123,7 @@ export default function Home() {
           </>
         )}
       </HomeHeroCarousel>
+      {cfg && isHolidayActive(cfg) && <HolidayTourPicks />}
 
       {/* NASSAU · PARADISE ISLAND CAROUSEL */}
       <NassauCarousel />
