@@ -161,7 +161,7 @@ export default function Layout({ children }) {
         className={`sticky top-0 z-[80] transition-all duration-300 ${scrolled ? "glass shadow-[0_4px_20px_rgba(11,25,44,0.06)]" : "bg-transparent"}`}
         data-testid="site-header"
       >
-        <div className="max-w-7xl mx-auto px-5 lg:px-10 flex items-center justify-between h-24">
+        <div className="max-w-[1680px] mx-auto px-5 lg:px-8 flex items-center justify-between gap-4 h-24">
           {/* Brand — official gold-R monogram on light glass header */}
           <Link to="/" className="flex items-center gap-3 sm:gap-4 group shrink-0" data-testid="brand-logo">
             <span className="relative shrink-0">
@@ -175,7 +175,7 @@ export default function Layout({ children }) {
                 data-testid="brand-logo-img"
               />
             </span>
-            <div className="hidden sm:flex flex-col leading-[0.95] whitespace-nowrap" data-testid="brand-name">
+            <div className="hidden sm:flex xl:hidden min-[1720px]:flex flex-col leading-[0.95] whitespace-nowrap" data-testid="brand-name">
               <span
                 className="serif text-[19px] xl:text-[22px] font-black tracking-tight leading-[0.9] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.65)]"
                 style={{ backgroundImage: "linear-gradient(135deg, #0B3B5C 0%, #123f66 40%, #A88235 82%, #D4A94A 100%)" }}
@@ -208,7 +208,7 @@ export default function Layout({ children }) {
               (/taxi, /tours, /rentals) get an additional hover-menu
               dropdown next to the label so returning guests can pick
               a service and jump straight into the booking modal. */}
-          <nav className="hidden lg:flex items-center gap-1 rounded-full bg-white/60 backdrop-blur-md border border-white/70 p-1.5 shadow-[0_10px_30px_rgba(11,25,44,0.05)]">
+          <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 shrink-0 rounded-full bg-white/60 backdrop-blur-md border border-white/70 p-1.5 shadow-[0_10px_30px_rgba(11,25,44,0.05)]">
             {NAV.map((n) => {
               const options = pickerOptions[n.to];
               const hasPicker = BOOKING_NAV_ROUTES.has(n.to) && Array.isArray(options) && options.length > 0;
@@ -221,7 +221,7 @@ export default function Layout({ children }) {
                   end={n.to === "/"}
                   data-testid={`nav-${n.label.toLowerCase()}`}
                   className={({ isActive }) =>
-                    `relative px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-200 ${
+                    `relative px-2.5 2xl:px-4 py-2 rounded-full text-[13px] 2xl:text-sm font-medium whitespace-nowrap transition-colors duration-200 ${
                       isActive ? "text-white" : "text-[#0B3B5C] hover:text-[#D4A94A]"
                     }`
                   }
@@ -244,12 +244,12 @@ export default function Layout({ children }) {
           </nav>
 
           {/* Right actions */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Elegant social/contact chips — desktop */}
             <a
               href={`https://wa.me/${(config.whatsapp_number || "+12420000000").replace(/[^\d]/g, "")}`}
               target="_blank" rel="noreferrer"
-              className="hidden sm:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#25D366] hover:border-[#25D366] hover:scale-110 text-[#25D366] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(37,211,102,0.12)] hover:shadow-[0_10px_25px_rgba(37,211,102,0.4)]"
+              className="hidden sm:flex xl:hidden 2xl:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#25D366] hover:border-[#25D366] hover:scale-110 text-[#25D366] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(37,211,102,0.12)] hover:shadow-[0_10px_25px_rgba(37,211,102,0.4)]"
               data-testid="header-whatsapp"
               title="WhatsApp us"
             >
@@ -258,7 +258,7 @@ export default function Layout({ children }) {
             </a>
             <a
               href={`tel:${(config.phone || "+12420000000").replace(/[^+\d]/g, "")}`}
-              className="hidden sm:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#0B3B5C] hover:border-[#0B3B5C] hover:scale-110 text-[#0B3B5C] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(11,59,92,0.12)] hover:shadow-[0_10px_25px_rgba(11,59,92,0.35)]"
+              className="hidden sm:flex xl:hidden 2xl:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#0B3B5C] hover:border-[#0B3B5C] hover:scale-110 text-[#0B3B5C] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(11,59,92,0.12)] hover:shadow-[0_10px_25px_rgba(11,59,92,0.35)]"
               data-testid="header-phone"
               title="Call us"
             >
@@ -268,7 +268,7 @@ export default function Layout({ children }) {
             <a
               href={config.facebook_url || "https://www.facebook.com/roxtaxiservice/"}
               target="_blank" rel="noreferrer"
-              className="hidden sm:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#1877F2] hover:border-[#1877F2] hover:scale-110 text-[#1877F2] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(24,119,242,0.12)] hover:shadow-[0_10px_25px_rgba(24,119,242,0.4)]"
+              className="hidden min-[1720px]:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#1877F2] hover:border-[#1877F2] hover:scale-110 text-[#1877F2] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(24,119,242,0.12)] hover:shadow-[0_10px_25px_rgba(24,119,242,0.4)]"
               data-testid="header-facebook-link"
               title="Facebook"
             >
@@ -278,7 +278,7 @@ export default function Layout({ children }) {
             <a
               href={config.tripadvisor_url || "https://www.tripadvisor.com/Search?q=Rox+Taxi+Bahamas"}
               target="_blank" rel="noreferrer"
-              className="hidden md:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#00AF87] hover:border-[#00AF87] hover:scale-110 text-[#00AF87] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(0,175,135,0.12)] hover:shadow-[0_10px_25px_rgba(0,175,135,0.4)]"
+              className="hidden min-[1720px]:flex group relative w-11 h-11 rounded-full bg-white/70 backdrop-blur-md border border-white/80 items-center justify-center hover:bg-[#00AF87] hover:border-[#00AF87] hover:scale-110 text-[#00AF87] hover:text-white transition-all duration-300 shadow-[0_4px_12px_rgba(0,175,135,0.12)] hover:shadow-[0_10px_25px_rgba(0,175,135,0.4)]"
               data-testid="header-tripadvisor"
               title="TripAdvisor"
             >
@@ -316,7 +316,7 @@ export default function Layout({ children }) {
                 data-testid="header-book-now-btn"
                 aria-haspopup="menu"
                 aria-expanded={bookOpen}
-                className="btn-shine rounded-full bg-[#E86A3C] text-white pl-5 pr-4 py-2.5 text-sm font-semibold hover:bg-[#d55a30] active:scale-95 inline-flex items-center gap-1.5 shadow-[0_10px_25px_rgba(232,106,60,0.35)]"
+                className="btn-shine whitespace-nowrap rounded-full bg-[#E86A3C] text-white pl-5 pr-4 py-2.5 text-sm font-semibold hover:bg-[#d55a30] active:scale-95 inline-flex items-center gap-1.5 shadow-[0_10px_25px_rgba(232,106,60,0.35)]"
               >
                 Book Now
                 <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${bookOpen ? "rotate-180" : ""}`} />
@@ -402,7 +402,7 @@ export default function Layout({ children }) {
             {/* Modern animated hamburger */}
             <button
               onClick={() => setOpen((v) => !v)}
-              className="lg:hidden relative w-11 h-11 rounded-full bg-white/70 border border-white/80 shadow-[0_6px_20px_rgba(11,25,44,0.08)] flex items-center justify-center hover:bg-white active:scale-95 transition-transform"
+              className="xl:hidden relative w-11 h-11 rounded-full bg-white/70 border border-white/80 shadow-[0_6px_20px_rgba(11,25,44,0.08)] flex items-center justify-center hover:bg-white active:scale-95 transition-transform"
               data-testid="mobile-menu-toggle"
               aria-label="Menu"
               aria-expanded={open}
@@ -441,7 +441,7 @@ export default function Layout({ children }) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
               onClick={() => setOpen(false)}
-              className="fixed inset-0 z-[95] bg-[#0B192C]/60 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-[95] bg-[#0B192C]/60 backdrop-blur-sm xl:hidden"
               data-testid="mobile-menu-backdrop"
             />
             <motion.aside
@@ -450,7 +450,7 @@ export default function Layout({ children }) {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 380, damping: 38 }}
-              className="fixed top-0 right-0 bottom-0 w-[88vw] max-w-[380px] z-[96] bg-white shadow-[-30px_0_60px_rgba(11,25,44,0.15)] lg:hidden flex flex-col"
+              className="fixed top-0 right-0 bottom-0 w-[88vw] max-w-[380px] z-[96] bg-white shadow-[-30px_0_60px_rgba(11,25,44,0.15)] xl:hidden flex flex-col"
               data-testid="mobile-menu-drawer"
             >
               <div className="p-6 flex items-center justify-between border-b border-[#F1F5F9]">
@@ -1021,7 +1021,7 @@ function DesktopNavPicker({ item, options }) {
         end={item.to === "/"}
         data-testid={`nav-${item.label.toLowerCase()}`}
         className={({ isActive: a }) =>
-          `relative px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-200 inline-flex items-center gap-1 ${
+          `relative px-2.5 2xl:px-4 py-2 rounded-full text-[13px] 2xl:text-sm font-medium whitespace-nowrap transition-colors duration-200 inline-flex items-center gap-1 ${
             a ? "text-white" : "text-[#0B3B5C] hover:text-[#D4A94A]"
           }`
         }
