@@ -177,14 +177,14 @@ export default function Layout({ children }) {
             </span>
             <div className="hidden sm:flex flex-col leading-[0.95] whitespace-nowrap" data-testid="brand-name">
               <span
-                className="serif text-[22px] xl:text-[26px] font-black tracking-tight leading-[0.9] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.65)]"
+                className="serif text-[19px] xl:text-[22px] font-black tracking-tight leading-[0.9] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.65)]"
                 style={{ backgroundImage: "linear-gradient(135deg, #0B3B5C 0%, #123f66 40%, #A88235 82%, #D4A94A 100%)" }}
               >
                 Rox Taxi <em className="italic font-bold" style={{ color: "#D4A94A" }}>Service</em>
               </span>
               <span className="inline-flex items-center gap-2 mt-1.5">
                 <span className="w-8 h-[1px] bg-gradient-to-r from-transparent via-[#D4A94A] to-[#D4A94A]" />
-                <span className="serif italic text-lg xl:text-xl tracking-[0.15em] font-bold text-[#D4A94A]">&amp; Tours</span>
+                <span className="serif italic text-base xl:text-lg tracking-[0.15em] font-bold text-[#D4A94A]">&amp; Tours</span>
                 <span
                   role="button"
                   tabIndex={0}
