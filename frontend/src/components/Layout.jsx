@@ -877,6 +877,13 @@ function StickyMobileBookNow({ open, pathname }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, [hidden]);
 
+  // Tells the chat launcher to step aside on phones while Book Now takes its corner.
+  useEffect(() => {
+    const on = !hidden && scrolled;
+    document.body.dataset.mobileBook = on ? "1" : "0";
+    return () => { document.body.dataset.mobileBook = "0"; };
+  }, [hidden, scrolled]);
+
   useEffect(() => {
     if (!showBook) return;
     const onEsc = (e) => { if (e.key === "Escape") setShowBook(false); };
@@ -895,7 +902,7 @@ function StickyMobileBookNow({ open, pathname }) {
             exit={{ y: 96, opacity: 0, scale: 0.9 }}
             transition={{ type: "spring", stiffness: 320, damping: 26 }}
             onClick={() => setShowBook(true)}
-            className="lg:hidden fixed bottom-5 left-5 z-[70] inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E86A3C] to-[#d55a30] text-white pl-4 pr-5 py-3.5 text-sm font-bold shadow-[0_18px_40px_rgba(232,106,60,0.45)] hover:shadow-[0_20px_45px_rgba(232,106,60,0.55)] active:scale-95 transition-all"
+            className="lg:hidden fixed bottom-5 right-5 z-[70] inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E86A3C] to-[#d55a30] text-white pl-4 pr-5 py-3.5 text-sm font-bold shadow-[0_18px_40px_rgba(232,106,60,0.45)] hover:shadow-[0_20px_45px_rgba(232,106,60,0.55)] active:scale-95 transition-all"
             data-testid="mobile-sticky-book-now"
             aria-label="Book a ride now"
           >

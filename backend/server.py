@@ -6848,7 +6848,7 @@ def _holiday_active(cfg: Dict[str, Any]) -> bool:
     if mode in ("on", "off"):
         return mode == "on"
     d = datetime.now(timezone(timedelta(hours=-5)))
-    return d.month == 12 or (d.month == 1 and d.day <= 6)
+    return d.month == 12 or (d.month == 11 and d.day >= 25) or (d.month == 1 and d.day <= 6)
 
 
 async def _holiday_promo(code: Optional[str]) -> Optional[Dict[str, Any]]:

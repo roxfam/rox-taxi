@@ -265,3 +265,9 @@ img:not(.allow-save) {
 @media (prefers-reduced-motion: reduce) {
     .promo-marquee-track:not(.guest-photo-marquee) { animation: none; }
 }
+
+@media (max-width: 1023px) {
+  .rox-chat-fab { transition: opacity .25s ease, transform .25s ease; }
+  body[data-mobile-book="1"] .rox-chat-fab[data-open="false"] { opacity: 0; pointer-events: none; transform: translateY(96px); }
+}
+

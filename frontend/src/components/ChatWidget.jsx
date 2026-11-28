@@ -309,7 +309,7 @@ export default function ChatWidget() {
   return (
     <>
       {/* Floating button + hover/idle tooltip container */}
-      <div className="fixed bottom-5 right-5 z-[85] flex items-end gap-3">
+      <div className="rox-chat-fab fixed bottom-5 right-5 z-[85] flex items-end gap-3" data-testid="chat-fab-wrap" data-open={open ? "true" : "false"}>
         {/* Elegant nudge tooltip — glass card with gold-gradient border, animated
             avatar, live "online" pulse, and a subtle typing indicator. Visible on
             hover (desktop) OR once per session ~5s after landing. */}

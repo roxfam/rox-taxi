@@ -10,7 +10,7 @@ export function isHolidayActive(cfg) {
   if (mode === "off") return false;
   const d = new Date();
   const m = d.getMonth();
-  return m === 11 || (m === 0 && d.getDate() <= 6);
+  return m === 11 || (m === 10 && d.getDate() >= 25) || (m === 0 && d.getDate() <= 6);
 }
 
 export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/holiday-hero.webp", title: "Happy Holidays." };

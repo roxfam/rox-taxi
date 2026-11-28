@@ -294,9 +294,9 @@ export default function SiteConfigPanel() {  const [cfg, setCfg] = useState({ fa
 
         <div className="pt-4 mt-4 border-t border-[#E2E8F0]">
           <div className="text-xs uppercase tracking-widest text-[#64748B] font-semibold mb-2">Holiday decorations</div>
-          <p className="text-xs text-[#64748B] mb-2">A festive Happy Holidays hero at the top of the home page. Auto shows it Dec 1 – Jan 6.</p>
+          <p className="text-xs text-[#64748B] mb-2">A festive Happy Holidays hero at the top of the home page. Auto shows it Nov 25 – Jan 6.</p>
           <div className="flex gap-2" data-testid="holiday-mode-group">
-            {[["auto", "Auto (Dec 1 – Jan 6)"], ["on", "Always on"], ["off", "Off"]].map(([v, l]) => (
+            {[["auto", "Auto (Nov 25 – Jan 6)"], ["on", "Always on"], ["off", "Off"]].map(([v, l]) => (
               <button key={v} type="button" onClick={() => setCfg({ ...cfg, holiday_mode: v })} data-testid={`holiday-mode-${v}`}
                 className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${(cfg.holiday_mode || "auto") === v ? "bg-[#0B3B5C] text-white border-[#0B3B5C]" : "border-[#E2E8F0] text-[#0B3B5C] hover:bg-[#F8FAFC]"}`}>{l}</button>
             ))}
