@@ -6,10 +6,12 @@ import { api, money } from "../lib/api";
 import { PayPalPayButtons } from "../components/PayPalPayButtons";
 import { Gift, Send, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { XMAS_THEMES, XmasCardArt } from "../components/XmasGiftArt";
 
 const AMOUNT_OPTIONS = [50, 100, 150, 250, 500];
 
 const THEMES = [
+  ...XMAS_THEMES,
   { id: "classic", label: "Beach day", grad: "from-[#0B3B5C] via-[#123f66] to-[#128C7E]", line: "You've been gifted a Rox beach day" },
   { id: "birthday", label: "Birthday", grad: "from-[#E86A3C] via-[#e98a4a] to-[#D4A94A]", line: "Happy birthday! Your island treat" },
   { id: "honeymoon", label: "Honeymoon", grad: "from-[#7A2E4D] via-[#a24d6a] to-[#E8A0A8]", line: "For your honeymoon in paradise" },
@@ -24,7 +26,8 @@ const THEMES = [
 
 export default function GiftCards() {
   const [amount, setAmount] = useState(100);
-  const [theme, setTheme] = useState("classic");
+  const [params] = useSearchParams();
+  const [theme, setTheme] = useState(() => (THEMES.some((t) => t.id === params.get("theme")) ? params.get("theme") : "classic"));
   const [custom, setCustom] = useState("");
   const [form, setForm] = useState({ buyer_name: "", buyer_email: "", recipient_email: "", recipient_name: "", recipient_phone: "", message: "" });
   const [sendAt, setSendAt] = useState("");
@@ -35,7 +38,6 @@ export default function GiftCards() {
   const nav = useNavigate();
   // Any change after a PayPal order was prepared drops it, so the charged total always matches the form.
   useEffect(() => { setPaypalCode(""); }, [amount, custom, theme, form, sendAt]);
-  const [params] = useSearchParams();
   const paidCode = params.get("code");
   const cancelled = params.get("cancelled");
 
@@ -117,8 +119,8 @@ export default function GiftCards() {
                 {THEMES.map((t) => (
                   <button key={t.id} type="button" onClick={() => setTheme(t.id)} data-testid={`gift-theme-${t.id}`}
                     className={`rounded-xl p-1 transition-transform hover:-translate-y-0.5 ${theme === t.id ? "ring-2 ring-[#D4A94A]" : "ring-1 ring-[#EFE7D5]"}`}>
-                    <div className={`h-12 rounded-lg bg-gradient-to-br ${t.grad}`} />
-                    <div className="text-xs font-semibold text-[#0B3B5C] py-1.5">{t.label}</div>
+                    <div className={`relative overflow-hidden h-12 rounded-lg bg-gradient-to-br ${t.grad}`}>{t.motif && <XmasCardArt motif={t.motif} />}</div>
+                    <div className="text-xs font-semibold text-[#0B3B5C] py-1.5">{t.label}{t.motif && <span className="ml-1 text-[9px] font-black uppercase tracking-wider text-[#B91C1C]">New</span>}</div>
                   </button>
                 ))}
               </div>
@@ -157,12 +159,13 @@ export default function GiftCards() {
           </div>
 
           <aside className="rounded-3xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_25px_60px_rgba(11,25,44,0.14)] p-6 lg:sticky lg:top-24">
-            <div className={`w-full aspect-[16/10] rounded-2xl bg-gradient-to-br ${activeTheme.grad} p-6 text-white flex flex-col justify-between shadow-[0_20px_50px_rgba(11,25,44,0.35)] transition-colors`} data-testid="gift-preview-card">
-              <div>
+            <div className={`relative overflow-hidden w-full aspect-[16/10] rounded-2xl bg-gradient-to-br ${activeTheme.grad} p-6 text-white flex flex-col justify-between shadow-[0_20px_50px_rgba(11,25,44,0.35)] transition-colors`} data-testid="gift-preview-card">
+              {activeTheme.motif && <XmasCardArt motif={activeTheme.motif} />}
+              <div className="relative">
                 <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] uppercase font-black opacity-80"><Gift className="w-3.5 h-3.5" /> Rox gift card</div>
                 <div className="serif italic text-lg mt-2 leading-tight" data-testid="gift-preview-theme-line">{activeTheme.line}</div>
               </div>
-              <div>
+              <div className="relative">
                 <div className="mono text-4xl font-black tracking-tight" data-testid="gift-preview-amount">{money(finalAmount || 0)}</div>
                 <div className="text-[10px] tracking-widest uppercase opacity-70 mt-1">Redeemable at checkout</div>
               </div>

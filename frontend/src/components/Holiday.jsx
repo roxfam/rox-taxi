@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Gift, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { XMAS_THEMES, XmasCardArt } from "./XmasGiftArt";
 
 export function isHolidayActive(cfg) {
   const mode = cfg?.holiday_mode || "auto";
@@ -145,6 +146,20 @@ export function HolidayHeroContent({ code, pct }) {
           Book a Taxi
         </Link>
       </div>
+      <Link to="/gift-cards?theme=xmas_santa" data-testid="holiday-hero-giftcards" className="mt-8 group flex items-center gap-4 max-w-xl">
+        <div className="flex -space-x-6 shrink-0">
+          {XMAS_THEMES.map((t, i) => (
+            <div key={t.id} className={`relative overflow-hidden w-20 h-[52px] rounded-lg bg-gradient-to-br ${t.grad} border border-white/30 shadow-xl transition-transform duration-300 group-hover:-translate-y-1`}
+              style={{ transform: `rotate(${(i - 1) * 8}deg)`, zIndex: 3 - i }}>
+              <XmasCardArt motif={t.motif} />
+            </div>
+          ))}
+        </div>
+        <div className="text-sm min-w-0 flex-1">
+          <div className="text-[10px] tracking-[0.25em] uppercase text-[#F5E1A4] font-bold">New · Christmas gift cards</div>
+          <div className="text-white/90 group-hover:text-white">3 festive designs. Schedule it for Christmas morning. <span className="text-[#E86A3C] font-semibold whitespace-nowrap">Send one →</span></div>
+        </div>
+      </Link>
     </div>
   );
 }
