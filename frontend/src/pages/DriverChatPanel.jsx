@@ -33,7 +33,7 @@ export default function DriverChatPanel() {
   const load = async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/driver/chat/${booking_id}`);
+      const r = await fetch(`${API}/driver/chat/${booking_id}?k=${new URLSearchParams(window.location.search).get("k") || ""}`);
       if (r.ok) setData(await r.json());
     } catch { /* silent */ }
     finally { setLoading(false); }

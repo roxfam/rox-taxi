@@ -11,6 +11,29 @@ import PayWithWalletButton from "./PayWithWalletButton";
 import { TripSummary, MyGiftCards, RecommendedForYou, bookAgainLink, ProfileCard } from "./AccountExtras";
 import { DiscountBadge } from "../components/DiscountBadge";
 
+function VerifyEmailNotice({ email }) {
+  const [busy, setBusy] = useState(false);
+  const resend = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch(`${API}/auth/resend-verification`, { method: "POST", credentials: "include" });
+      if (!r.ok) throw new Error();
+      toast.success(`Confirmation email sent to ${email}`);
+    } catch { toast.error("Couldn't send the email. Please try again."); } finally { setBusy(false); }
+  };
+  return (
+    <div className="max-w-xl mx-auto px-6 py-24 text-center" data-testid="verify-email-notice">
+      <div className="w-16 h-16 rounded-full bg-[#D4A94A]/10 text-[#D4A94A] mx-auto flex items-center justify-center mb-6"><Shield className="w-7 h-7" /></div>
+      <h1 className="serif text-4xl text-[#0B3B5C]">Confirm your email</h1>
+      <p className="text-[#64748B] mt-3">We sent a link to <b>{email}</b>. Tap it to see your bookings, gift cards and saved details. This keeps your trips private.</p>
+      <button type="button" onClick={resend} disabled={busy} data-testid="verify-email-resend-btn"
+        className="mt-8 rounded-full bg-[#0B3B5C] hover:bg-[#0B192C] text-white px-6 py-3 text-sm font-semibold disabled:opacity-50">
+        {busy ? "Sending…" : "Resend confirmation email"}
+      </button>
+    </div>
+  );
+}
+
 export default function MyBookings() {
   const { user, loading, logout } = useAuth();
   const [bookings, setBookings] = useState([]);
@@ -100,6 +123,13 @@ export default function MyBookings() {
   useEffect(() => {
     if (loading) return;
     if (!user) { setFetching(false); return; }
+    const vq = new URLSearchParams(window.location.search).get("verified");
+    if (vq) {
+      if (vq === "1") toast.success("Email confirmed. Your bookings are now linked.");
+      else toast.error("That confirmation link is invalid or already used.");
+      window.history.replaceState({}, "", "/my-bookings");
+    }
+    if (user.email_verified === false) { setFetching(false); return; }
     loadBookings();
     loadReferral();
     loadWallet();
@@ -164,6 +194,10 @@ export default function MyBookings() {
         </div>
       </div>
     );
+  }
+
+  if (user.email_verified === false) {
+    return <VerifyEmailNotice email={user.email} />;
   }
 
   return (

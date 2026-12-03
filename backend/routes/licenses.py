@@ -25,7 +25,7 @@ import secrets as _secrets_lib
 import uuid
 from typing import Any, Callable, Dict, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -68,14 +68,16 @@ router = APIRouter()
 # Late-binding Depends wrappers — call the current global refs at REQUEST
 # time. Naive Depends(_require_admin) / Depends(_get_current_user) capture
 # the initial `lambda: None` at module-load time and bypass auth.
-def _require_admin_dep(authorization: Optional[str] = Header(None)):
-    return _require_admin(authorization) if callable(_require_admin) else None
+async def _require_admin_dep(request: Request, authorization: Optional[str] = Header(None),
+                             x_csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token")):
+    return await _require_admin(request, authorization, x_csrf_token)
 
 
-async def _current_user_dep(request):
-    if _get_current_user is None or _get_current_user is (lambda: None):
-        return None
-    return await _get_current_user(request)
+async def _current_user_dep(request: Request):
+    user = await _get_current_user(request)
+    if user.get("email_verified") is False:
+        raise HTTPException(403, "Please confirm your email first. Check your inbox for the link we sent you.")
+    return user
 
 
 def _require():

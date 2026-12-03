@@ -792,16 +792,19 @@ async def process_google_session(request: Request, response: Response):
     existing = await _db.users.find_one({"email": email}, {"_id": 0})
     if existing:
         user_id = existing["user_id"]
+        _g_set = {"name": name, "picture": picture, "updated_at": ts,
+                  "last_login_at": ts, "last_login_method": "google", "email_verified": True}
+        # Google proves ownership: an unverified password set by someone else is discarded.
+        _g_unset = {"password_hash": "", "email_verify_token": ""} if existing.get("email_verified") is False else {}
         await _db.users.update_one(
             {"user_id": user_id},
-            {"$set": {"name": name, "picture": picture, "updated_at": ts,
-                      "last_login_at": ts, "last_login_method": "google"}},
+            {"$set": _g_set, **({"$unset": _g_unset} if _g_unset else {})},
         )
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         await _db.users.insert_one({
             "user_id": user_id, "email": email, "name": name, "picture": picture,
-            "provider": "google", "created_at": ts,
+            "provider": "google", "created_at": ts, "email_verified": True,
             "last_login_at": ts, "last_login_method": "google",
         })
 
@@ -837,6 +840,44 @@ async def process_google_session(request: Request, response: Response):
     return {"user": user, "session_token": session_token}
 
 
+async def _send_verify_email(user: dict) -> None:
+    from notifications import send_email  # noqa: PLC0415
+    import asyncio as _aio  # noqa: PLC0415
+    link = f"{_site_base_url()}/api/auth/verify-email?token={user['email_verify_token']}"
+    first = (user.get("name") or "there").split(" ")[0]
+    html = (f"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0F172A'>"
+            f"<h2 style='color:#0B3B5C'>Confirm your email</h2><p>Hi {first},</p>"
+            f"<p>Please confirm this is your email so we can show your Rox bookings, gift cards and saved details in your account.</p>"
+            f"<p style='text-align:center;margin:28px 0'><a href='{link}' style='background:#E86A3C;color:#fff;text-decoration:none;"
+            f"padding:14px 28px;border-radius:999px;font-weight:bold'>Confirm my email</a></p>"
+            f"<p style='color:#64748B;font-size:12px'>If you didn't create a Rox account, you can ignore this email.</p></div>")
+    try:
+        await _aio.to_thread(send_email, user["email"], "Confirm your Rox Taxi account email", html)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@router.get("/auth/verify-email")
+async def verify_email(token: str):
+    from fastapi.responses import RedirectResponse  # noqa: PLC0415
+    u = await _db.users.find_one({"email_verify_token": token}, {"_id": 0, "user_id": 1}) if token else None
+    if u:
+        await _db.users.update_one({"user_id": u["user_id"]}, {"$set": {"email_verified": True, "email_verified_at": _now_iso()},
+                                                              "$unset": {"email_verify_token": ""}})
+    return RedirectResponse(f"{_site_base_url()}/my-bookings?verified={'1' if u else '0'}", status_code=302)
+
+
+@router.post("/auth/resend-verification")
+async def resend_verification(request: Request):
+    user = await _get_current_user(request)
+    if user.get("email_verified") is not False:
+        return {"ok": True, "already": True}
+    tok = secrets.token_urlsafe(32)
+    await _db.users.update_one({"user_id": user["user_id"]}, {"$set": {"email_verify_token": tok}})
+    await _send_verify_email({**user, "email_verify_token": tok})
+    return {"ok": True}
+
+
 @router.post("/auth/register")
 async def customer_register(req: CustomerRegisterRequest, request: Request, response: Response):
     """Customer email/password signup. Auto-links past bookings by email.
@@ -848,8 +889,10 @@ async def customer_register(req: CustomerRegisterRequest, request: Request, resp
     await _verify_turnstile(req.turnstile_token or "", request, "signup")
     email = req.email.lower()
     existing = await _db.users.find_one({"email": email})
-    if existing and existing.get("password_hash"):
-        raise HTTPException(400, "An account with this email already exists. Please sign in.")
+    if existing:
+        if existing.get("password_hash"):
+            raise HTTPException(400, "An account with this email already exists. Please sign in.")
+        raise HTTPException(400, "An account with this email already exists. Please sign in with Google, then you can add a password from your account.")
 
     # ── Duplicate-signup guard (per-IP + per-name) ──────────────────────
     # Blocks the classic fraud/spam pattern of someone signing up multiple
@@ -958,6 +1001,7 @@ async def customer_register(req: CustomerRegisterRequest, request: Request, resp
             "name_lower": (req.name or "").strip().lower(),
             "picture": "",
             "password_hash": _hash_password(req.password), "provider": "email",
+            "email_verified": False, "email_verify_token": secrets.token_urlsafe(32),
             "referral_code": _new_referral_code(),
             "credit_balance": 0.0,
             "welcome_discount": {"pct": 10, "status": "available", "granted_at": ts},
@@ -967,6 +1011,7 @@ async def customer_register(req: CustomerRegisterRequest, request: Request, resp
         if referred_by:
             insert_doc["referred_by"] = referred_by
         await _db.users.insert_one(insert_doc)
+        await _send_verify_email(insert_doc)
 
     token = await _create_customer_session(user_id, "email", request=request)
     _set_session_cookie(response, token)

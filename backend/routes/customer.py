@@ -50,7 +50,11 @@ router = APIRouter()
 # Late-binding Depends wrapper — see routes/admin.py comment for the
 # module-load-time capture pitfall this avoids.
 async def _current_user_dep(request: Request):
-    return await _get_current_user(request)
+    user = await _get_current_user(request)
+    # Email-matched data (bookings, gift cards, wallet) needs a confirmed email.
+    if user.get("email_verified") is False:
+        raise HTTPException(403, "Please confirm your email first. Check your inbox for the link we sent you.")
+    return user
 
 
 def _current_user():

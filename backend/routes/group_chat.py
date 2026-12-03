@@ -40,6 +40,16 @@ def configure(*, db, now_iso: Callable, clean: Callable, require_admin: Callable
 router = APIRouter()
 
 
+async def _driver_gate(request: Request, booking_id: str, k: Optional[str] = Query(None)) -> None:
+    from driver_link import driver_key_ok  # noqa: PLC0415
+    if driver_key_ok(booking_id, k):
+        return
+    try:
+        await _require_admin(request, request.headers.get("authorization"), request.headers.get("x-csrf-token"))
+    except HTTPException:
+        raise HTTPException(401, "Invalid or expired driver link")
+
+
 def _secret() -> bytes:
     return (
         os.environ.get("BOOKING_LINK_SECRET")
@@ -332,7 +342,7 @@ async def guest_chat_upload(
 # as `/driver/{booking_id}`. We only expose the chat 60 min before the
 # scheduled pickup so idle historical chats never leak once a trip is in
 # flight. Driver cannot post — strictly read-only.
-@router.get("/driver/chat/{booking_id}")
+@router.get("/driver/chat/{booking_id}", dependencies=[Depends(_driver_gate)])
 async def driver_chat_view(booking_id: str):
     booking = await _db.bookings.find_one({"id": booking_id.upper()})
     if not booking:
@@ -374,7 +384,7 @@ _QUICK_REPLY_TEMPLATES = {
 }
 
 
-@router.post("/driver/{booking_id}/quick-reply")
+@router.post("/driver/{booking_id}/quick-reply", dependencies=[Depends(_driver_gate)])
 async def driver_quick_reply(booking_id: str, kind: str = Query(...)):
     tpl = _QUICK_REPLY_TEMPLATES.get(kind)
     if not tpl:

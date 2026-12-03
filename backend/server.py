@@ -2699,7 +2699,6 @@ async def rental_availability(rental_id: str):
         days = int(b.get("days") or 1)
         end = start + timedelta(days=max(1, days))
         blackouts.append({
-            "booking_id": b["id"],
             "start": start.date().isoformat(),
             "end": end.date().isoformat(),
             "days": days,
@@ -2934,6 +2933,11 @@ async def create_booking(req: BookingCreate, request: Request):
             _too_soon = False
         if _too_soon:
             raise HTTPException(400, "Pickups less than 1 hour away can't be booked online. Please call or WhatsApp us at +1 242 432 2587.")
+    import fees as _fees_px  # noqa: PLC0415
+    if not _fees_px.ADMIN_MADE.get():
+        _list = await _catalogue_price(req.service_type, req.item_id)
+        if _list is not None:
+            req.price = _list
     booking = req.model_dump()
     booking["id"] = str(uuid.uuid4())[:8].upper()
     booking["status"] = "pending_payment" if req.payment_method == "stripe" else "confirmed"
@@ -3918,7 +3922,9 @@ async def get_booking(booking_id: str):
     doc = await db.bookings.find_one({"id": booking_id.upper()})
     if not doc:
         raise HTTPException(404, "Booking not found")
-    return clean(doc)
+    # Public (pay-link) view: never expose licence data or capability tokens.
+    return {k: v for k, v in clean(doc).items()
+            if k != "license" and "token" not in k and not k.startswith("license_")}
 
 
 @api_router.get("/bookings/{booking_id}/public-summary")
@@ -4070,6 +4076,20 @@ class GroupQuoteRequest(BaseModel):
     booking_date: Optional[str] = None  # ISO — enables lead-time + weekend-surcharge check
 
 
+_CATALOGUE = {"tour": "tours", "taxi": "taxi_services", "rental": "rentals"}
+
+
+async def _catalogue_price(service_type: str, item_id: Optional[str]) -> Optional[float]:
+    """Server-side list price for a catalogue item; never trust the browser's price."""
+    col = _CATALOGUE.get(service_type)
+    if not col:
+        return None
+    doc = await db[col].find_one({"id": item_id}, {"_id": 0, "price": 1}) if item_id else None
+    if not doc or doc.get("price") is None:
+        raise HTTPException(400, "This item is no longer available. Please refresh and try again.")
+    return float(doc["price"])
+
+
 @api_router.post("/group-bookings/quote")
 async def group_booking_quote(req: GroupQuoteRequest):
     """Returns a transparent price breakdown for a group booking.
@@ -4085,6 +4105,7 @@ async def group_booking_quote(req: GroupQuoteRequest):
         lead_ok     = (booking_date − now) ≥ min_lead_hours
     """
     cfg = await _group_pricing_cfg()
+    req.base_price = await _catalogue_price(req.service_type, req.item_id)
     qualifies = req.pax >= cfg["min_pax"]
     gross = round(float(req.base_price) * req.pax, 2)
     discount_pct = cfg["per_head_discount_pct"] if qualifies else 0.0
@@ -4374,6 +4395,7 @@ async def group_booking_checkout(req: GroupBookingCheckout):
     ))
     if not quote["qualifies"]:
         raise HTTPException(400, f"Group pricing starts at {quote['min_pax']} passengers")
+    req.base_price = await _catalogue_price(req.service_type, req.item_id)
     if not quote["lead_time_ok"]:
         raise HTTPException(
             400,
@@ -4854,6 +4876,17 @@ async def driver_location_ping(req: DriverPing):
 
 
 # ── Driver mobile self-serve (booking-id-as-auth) ─────────────────────
+async def _driver_gate(request: Request, booking_id: str, k: Optional[str] = Query(None)) -> None:
+    """Driver page capability: signed ?k= link key, or an admin session."""
+    from driver_link import driver_key_ok  # noqa: PLC0415
+    if driver_key_ok(booking_id, k):
+        return
+    try:
+        await require_admin(request, request.headers.get("authorization"), request.headers.get("x-csrf-token"))
+    except HTTPException:
+        raise HTTPException(401, "Invalid or expired driver link")
+
+
 # Drivers get a private /driver/{booking_id} link (mobile). From there,
 # they can (a) advance the booking status and (b) fire a "your driver is
 # here" SMS+email to the guest — WITHOUT needing the admin JWT.
@@ -4884,7 +4917,7 @@ class DriverStatusUpdate(BaseModel):
     note: Optional[str] = None  # optional short note ("2 min away", "front entrance")
 
 
-@api_router.get("/driver/{booking_id}")
+@api_router.get("/driver/{booking_id}", dependencies=[Depends(_driver_gate)])
 async def driver_view_booking(booking_id: str):
     """Minimal booking snapshot the driver mobile page uses to render its
     header + current-status pill. No PII beyond what the driver already
@@ -4956,7 +4989,7 @@ async def _fire_trip_complete_ping(fresh: dict) -> None:
     )
 
 
-@api_router.post("/driver/{booking_id}/status")
+@api_router.post("/driver/{booking_id}/status", dependencies=[Depends(_driver_gate)])
 async def driver_update_status(booking_id: str, req: DriverStatusUpdate):
     """Driver-mobile status transition. Rejects illegal transitions so a
     fat-finger tap can't jump the booking forward past a step. When the
@@ -5017,7 +5050,7 @@ async def driver_update_status(booking_id: str, req: DriverStatusUpdate):
     }
 
 
-@api_router.post("/driver/{booking_id}/notify-arrival")
+@api_router.post("/driver/{booking_id}/notify-arrival", dependencies=[Depends(_driver_gate)])
 async def driver_notify_arrival(booking_id: str, req: DriverStatusUpdate | None = None):
     """Standalone "I've arrived" ping — for the case where the driver
     already advanced status manually but wants to re-send the notification
@@ -5675,7 +5708,7 @@ async def _run_airport_reminder_tick() -> int:
     return sent
 
 
-@api_router.post("/driver/{booking_id}/handoff-photo")
+@api_router.post("/driver/{booking_id}/handoff-photo", dependencies=[Depends(_driver_gate)])
 async def driver_handoff_photo(booking_id: str, file: UploadFile = File(...)):
     """Driver-mobile pickup photo upload. Booking-id-as-capability auth (same
     model as the rest of the /driver/* endpoints). Photos serve as receipts
@@ -5713,7 +5746,7 @@ async def driver_handoff_photo(booking_id: str, file: UploadFile = File(...)):
     return {"id": b["id"], "photo": entry, "photos": fresh.get("handoff_photos") or []}
 
 
-@api_router.delete("/driver/{booking_id}/handoff-photo")
+@api_router.delete("/driver/{booking_id}/handoff-photo", dependencies=[Depends(_driver_gate)])
 async def driver_delete_handoff_photo(booking_id: str, url: str):
     """Delete a handoff photo by its stored URL. Guards against traversal
     by requiring the file to live under UPLOAD_DIR and match the booking id."""
@@ -6408,14 +6441,42 @@ UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 
+async def _can_view_license_file(request: Request, name: str) -> bool:
+    import hmac as _hmac  # noqa: PLC0415
+    try:
+        await require_admin(request, request.headers.get("authorization"), None)
+        return True
+    except HTTPException:
+        pass
+    parts = name.split("_")
+    bid = parts[1] if len(parts) > 2 else ""
+    b = await db.bookings.find_one({"id": bid}, {"_id": 0, "license_upload_token": 1, "customer_email": 1}) if bid else None
+    t = request.query_params.get("t") or ""
+    if b and t and b.get("license_upload_token") and _hmac.compare_digest(t, b["license_upload_token"]):
+        return True
+    try:
+        user = await get_current_user(request)
+    except HTTPException:
+        return False
+    if user.get("email_verified") is False:
+        return False
+    email = (user.get("email") or "").lower()
+    url = f"/api/uploads/{name}"
+    if url in (user.get("license_wallet") or {}).values():
+        return True
+    return bool(b and email and (b.get("customer_email") or "").lower() == email)
+
+
 @api_router.get("/uploads/{name}")
-async def get_upload(name: str):
+async def get_upload(name: str, request: Request):
     """Serve a stored upload. Emergent Object Storage is the source of
     truth (survives redeploys). Legacy pod-local files (older uploads
     still on disk from before the storage migration) fall through as a
     read-only backup so old admin data doesn't 404.
     """
     from fastapi.responses import FileResponse, Response
+    if name.startswith("license_") and not await _can_view_license_file(request, name):
+        raise HTTPException(401, "Not authorised to view this file")
     # 1) Prefer Emergent Object Storage
     try:
         from storage import get_object
@@ -7225,23 +7286,20 @@ app.include_router(api_router)
 # refuse "*" with credentials, and using credentials with a wildcard
 # silently kills every authenticated request.
 _cors_env = (os.environ.get('CORS_ORIGINS') or '').strip()
-if _cors_env:
-    _origins = [o.strip() for o in _cors_env.split(',') if o.strip()]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_credentials=True,
-        allow_origins=_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-else:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_credentials=False,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+# Never reflect arbitrary origins with credentials: a wildcard is replaced
+# by the site's own domains (same-origin preview/live requests need no CORS).
+_site = (os.environ.get("SITE_BASE_URL") or "").strip().rstrip("/")
+_origins = [o.strip().rstrip("/") for o in _cors_env.split(',') if o.strip() and o.strip() != "*"]
+if _site:
+    _origins += [_site, _site.replace("://www.", "://") if "://www." in _site else _site.replace("://", "://www.")]
+_origins = sorted(set(_origins))
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -7250,26 +7308,4 @@ logger = logging.getLogger(__name__)
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
-
-_cors_env = (os.environ.get('CORS_ORIGINS') or '').strip()
-if _cors_env:
-    _origins = [o.strip() for o in _cors_env.split(',') if o.strip()]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_credentials=True,
-        allow_origins=_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-else:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_credentials=False,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 

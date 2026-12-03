@@ -9,6 +9,9 @@ import {
 } from "lucide-react";
 import DriverChatPanel from "./DriverChatPanel";
 
+const DK = () => new URLSearchParams(window.location.search).get("k") || "";
+
+
 // Driver mobile console — /driver/:booking_id
 // Two responsibilities in one screen:
 //   1) Live GPS sharing (same as before) so the guest's Track page has an
@@ -55,7 +58,7 @@ export default function DriverShare() {
 
   const loadBooking = async () => {
     try {
-      const { data } = await api.get(`/driver/${booking_id}`);
+      const { data } = await api.get(`/driver/${booking_id}`, { params: { k: DK() } });
       setBooking(data);
     } catch (e) {
       setError(e?.response?.data?.detail || "Couldn't load booking. Double-check the link.");
@@ -116,7 +119,7 @@ export default function DriverShare() {
     if (!booking) return;
     setAdvancing(nextStatus);
     try {
-      const { data } = await api.post(`/driver/${booking_id}/status`, {
+      const { data } = await api.post(`/driver/${booking_id}/status?k=${DK()}`, {
         status: nextStatus,
         note: note.trim() || undefined,
       });
@@ -143,7 +146,7 @@ export default function DriverShare() {
   const resendArrival = async () => {
     setNotifying(true);
     try {
-      const { data } = await api.post(`/driver/${booking_id}/notify-arrival`, {
+      const { data } = await api.post(`/driver/${booking_id}/notify-arrival?k=${DK()}`, {
         status: "arrived", // required by shared model but ignored here
         note: note.trim() || undefined,
       });
@@ -169,7 +172,7 @@ export default function DriverShare() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const { data } = await api.post(`/driver/${booking_id}/handoff-photo`, fd, {
+      const { data } = await api.post(`/driver/${booking_id}/handoff-photo?k=${DK()}`, fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setBooking((b) => ({ ...b, handoff_photos: data.photos }));
@@ -184,7 +187,7 @@ export default function DriverShare() {
 
   const deleteHandoffPhoto = async (url) => {
     try {
-      await api.delete(`/driver/${booking_id}/handoff-photo`, { params: { url } });
+      await api.delete(`/driver/${booking_id}/handoff-photo`, { params: { url, k: DK() } });
       setBooking((b) => ({
         ...b,
         handoff_photos: (b?.handoff_photos || []).filter((p) => p.url !== url),
@@ -537,7 +540,7 @@ function QuickReplyRow({ bookingId }) {
   const fire = async (kind) => {
     setBusy(kind);
     try {
-      const r = await api.post(`/driver/${bookingId}/quick-reply?kind=${kind}`);
+      const r = await api.post(`/driver/${bookingId}/quick-reply?kind=${kind}&k=${DK()}`);
       const sms = r.data?.sms?.sent;
       toast.success(`${r.data?.label} · ${sms ? "SMS sent to planner" : "logged (no SMS)"}`);
     } catch (e) {
