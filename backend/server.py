@@ -6057,16 +6057,21 @@ async def booking_qr_png(booking_id: str):
     camera → phone opens `/driver/scan?b=ID&t=TOKEN` → driver taps confirm.
     Token is HMAC-signed with JWT_SECRET so IDs can't be brute-forced."""
     from fastapi.responses import Response
-    from qr_utils import qr_png_bytes
+    from qr_utils import qr_image
     booking = await db.bookings.find_one({"id": booking_id.upper()})
     if not booking:
         raise HTTPException(404, "Booking not found")
     token = _booking_qr_token(booking["id"])
-    base = (secrets_store.get_secret("PUBLIC_SITE_URL", "") or os.environ.get("PUBLIC_SITE_URL", "") or "https://roxtaxi.com").rstrip("/")
+    try:
+        _pub = secrets_store.get_secret("PUBLIC_SITE_URL", "")
+    except Exception:  # noqa: BLE001
+        _pub = ""
+    base = (_pub or os.environ.get("PUBLIC_SITE_URL", "") or os.environ.get("SITE_BASE_URL", "") or "https://roxtaxi.com").rstrip("/")
     scan_url = f"{base}/driver/scan?b={booking['id']}&t={token}"
+    content, mime = qr_image(scan_url)
     return Response(
-        content=qr_png_bytes(scan_url),
-        media_type="image/png",
+        content=content,
+        media_type=mime,
         headers={"Cache-Control": "private, max-age=300"},
     )
 

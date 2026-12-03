@@ -1257,12 +1257,13 @@ async def cable_beach_qr_png(booking_id: str):
     booking = await _db.bookings.find_one({"id": bid})
     if not booking or booking.get("item_id") != "cable-beach-day":
         raise HTTPException(404, "Cable Beach booking not found")
-    from qr_utils import qr_png_bytes  # noqa: PLC0415
+    from qr_utils import qr_image  # noqa: PLC0415
     token = _attendant_token(bid)
     scan_url = f"{_public_site_url()}/attendant/scan?b={bid}&t={token}"
+    content, mime = qr_image(scan_url)
     return Response(
-        content=qr_png_bytes(scan_url),
-        media_type="image/png",
+        content=content,
+        media_type=mime,
         headers={"Cache-Control": "private, max-age=600"},
     )
 
