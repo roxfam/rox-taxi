@@ -19,10 +19,12 @@ def _qr_svg_bytes(data: str, size: int = 450) -> bytes:
     # Pure-Python fallback (reportlab) when qrcode/Pillow can't load on the server.
     from reportlab.graphics import renderSVG  # noqa: PLC0415
     from reportlab.graphics.barcode.qr import QrCodeWidget  # noqa: PLC0415
-    from reportlab.graphics.shapes import Drawing  # noqa: PLC0415
+    from reportlab.graphics.shapes import Drawing, Rect  # noqa: PLC0415
+    from reportlab.lib.colors import white  # noqa: PLC0415
     w = QrCodeWidget(data, barLevel="M", barBorder=4)
     x0, y0, x1, y1 = w.getBounds()
     d = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
+    d.add(Rect(x0, y0, x1 - x0, y1 - y0, fillColor=white, strokeColor=None))
     d.add(w)
     return renderSVG.drawToString(d).encode()
 

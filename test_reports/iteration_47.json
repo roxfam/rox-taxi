@@ -1,0 +1,35 @@
+{
+  "summary": "QR code fix verification. Live repro (read-only): GET https://roxtaxi.com/api/bookings/ZZZZZZZZ/qr.png -> 500 text/plain (still present, as expected until republish). Preview: 10/10 pytest pass. Booking QR PNG (3B578626) decoded with zxing-cpp to exactly https://roxtaxi.com/driver/scan?b=3B578626&t=<hmac token>; lowercase id works; unknown id -> 404 JSON {detail:'Booking not found'}. scan-preview 200 with valid token / 401 with bad token. Cable Beach QR: unknown id 404, non-cable-beach booking 404, CB-1T0Z4XL3 -> 200 PNG decoding to https://roxtaxi.com/attendant/scan?b=CB-1T0Z4XL3&t=... In-process SVG fallback (qr_png_bytes monkeypatched to raise) returns image/svg+xml, valid XML with 370+ rects; rendered in Chromium and decoded by zxing to the correct driver scan URL. Frontend: /driver/scan?b=ID&t=TOKEN loads summary (id, status CONFIRMED, guest, service, pax, confirm button) - confirm NOT tapped; bad token shows 'Invalid or expired scan link'. Boarding pass /booking/3B578626/pass img loads (complete, naturalWidth 450).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "qr_utils._qr_svg_bytes", "issue": "SVG fallback has transparent background (background rect fill:none). In-app <img> has bg-white so it scans fine, but if saved/viewed on a dark background the QR will be unscannable. Add a white background rect."},
+      {"endpoint": "server.py ~3586 / cable_beach.py ~1458 (emails)", "issue": "Emails embed .../qr.png; if prod falls back to SVG, Gmail/Outlook do not render SVG images, so the QR would be missing in emails. Fallback only helps browser pages."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Boarding pass /booking/3B578626/pass", "issues": ["'When' row shows raw ISO timestamp (2026-10-23T01:13:13.645341+00:00) for this booking's booking_date - data/format issue, likely test-created booking"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_qr_fallback.py", "/app/test_reports/pytest/pytest_qr.xml"],
+  "action_items": [
+    "Republish to get fix live; then re-check https://roxtaxi.com/api/bookings/ZZZZZZZZ/qr.png returns 404 and a real ID returns an image. Root cause on prod is unconfirmed (no prod logs) - hypothesis: module-level 'import qrcode' (or Pillow) failing in prod; after republish check backend logs for 'QR PNG render failed, using SVG fallback' to confirm",
+    "Optional: add white background rect in SVG fallback",
+    "Optional: consider format of booking_date on boarding pass"
+  ],
+  "critical_code_review_comments": [
+    "Fix is sound: qr_utils no longer imports qrcode at module import, so 404 path cannot 500 due to qrcode import; secrets_store wrapped in try/except in booking_qr_png. cable_beach _public_site_url() still calls secrets_store.get_secret without try/except (not reached on 404 path, but can still 500 the image path).",
+    "If reportlab also fails on prod, qr_image will raise and still 500 - no last-resort handling.",
+    "_booking_qr_token falls back to hardcoded 'rox-fallback-secret' if JWT_SECRET missing - insecure default (pre-existing)."
+  ],
+  "updated_files": ["/app/backend/tests/test_qr_fallback.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. No bookings created; confirm pickup not tapped. zxing-cpp installed to /tmp/qrdec only (not in requirements).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Test booking 3B578626 (confirmed) and CB-1T0Z4XL3 (cable-beach-day). Decoder: pip install --target /tmp/qrdec zxing-cpp; test file adds /tmp/qrdec to sys.path and skips decode if missing. Live 500 persists until user republishes.",
+  "rca of the issue": "Live returns 500 even for nonexistent id, meaning failure occurred before DB lookup -> consistent with import-time failure of qrcode/Pillow in old qr_utils (module-level import) or secrets_store. New code defers import and adds SVG fallback. Cannot confirm on prod without logs; verify after republish."
+}
