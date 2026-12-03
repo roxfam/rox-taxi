@@ -1,0 +1,44 @@
+{
+  "summary": "Security fix verification (P0-01/P0-02/P0-03/P1-01). New pytest suite test_security_p0_fixes.py 24/24 pass against public URL: admin deps (licenses, card-hold/release) 401 anon / 200 admin; public GET /bookings/{id} strips license/token/license_* keys; rental availability blackouts have no booking_id; license_* uploads 401 anon / 200 admin, guest_* uploads public; driver endpoints (view, status, notify-arrival, handoff-photo POST/DELETE, quick-reply, chat) 401 without k / bad k, 200 with valid k (also lowercase id) and admin Bearer; tampered price ignored for tour/taxi/rental quotes and group quote; unknown item 400; CORS evil origin gets no ACAO, roxtaxi.com gets ACAO+credentials. /tmp/sec_t.py re-run passes. UI: home, /pay/AED01671, /driver/AED01671?k= , admin cookie login + dashboard, driver page as admin w/o k all work; verify-email-notice renders for unverified user. FOUND 2 CRITICAL BYPASSES: (1) P0-03 bypass via leaked email_verify_token (FIXED by me), (2) P0-02 bypass via non-canonical service_type (NOT fixed).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/register, POST /api/auth/login-email, GET /api/auth/me", "issue": "email_verify_token was returned to the client (register response, login response and get_current_user payload). Attacker registering a victim email could read the token from /auth/me and call /auth/verify-email?token=... themselves -> email_verified True -> /my/bookings 200 (reproduced end-to-end). FIXED by testing agent: pop('email_verify_token') in routes/auth.py register + login-email responses and in server.py get_current_user. Re-verified: /auth/me no longer contains the token, /my/bookings stays 403, sec_t.py still passes.", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/bookings", "issue": "P0-02 still bypassable: BookingCreate.service_type is an unconstrained str and _catalogue_price returns None for anything not exactly 'tour'/'taxi'/'rental', so client price is trusted. quote_only with service_type 'Tour', 'package', 'custom', 'bundle', 'cable_beach' + item_id blue-lagoon + price 1 -> booking price 1.0 total 1.10. Stripe checkout charges booking.total, so a real booking could be paid at $1.10. Fix: constrain service_type with pattern ^(taxi|tour|rental)$ (frontend only sends these) or reject when _CATALOGUE lookup misses.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/auth/password-reset (confirm)", "issue": "Completing a password reset (proves mailbox ownership) does not set email_verified True; user still needs a separate verify link."},
+      {"endpoint": "POST /api/auth/register", "issue": "If an attacker registers (unverified) a victim email first, the real owner gets 'account already exists, sign in' and can only recover via Google sign-in or password reset. Consider letting re-registration overwrite an unverified, never-verified account or expiring unverified accounts."},
+      {"endpoint": "Driver link generation", "issue": "No backend/frontend code generates /driver/{id}?k=<driver_link_key> links (grep finds no caller of driver_link_key besides the gate). Admin has no way to copy/send a working driver link; only admin-session users can open driver pages now. Add an admin 'Copy driver link' (endpoint returning key) or include k in driver dispatch SMS/manifest links."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CompleteProfileModal on /my-bookings", "issue": "Shown to unverified users; it covers the verify-email-notice/resend button, and 'Save details' calls PUT /api/my/profile which now returns 403 (toast 'Please confirm your email first'). Users are stuck in a modal they can't complete. Suppress the modal while user.email_verified === false (or allow /my/profile for unverified users since it does not read email-matched data).", "selector": "[data-testid='profile-fields'], [data-testid='verify-email-resend-btn']", "priority": "HIGH"},
+      {"component": "DriverShare without k", "issue": "Shows 'Booking not found for this link.' plus 'Invalid or expired' — misleading; should say the driver link is invalid/expired, ask dispatch for a new link.", "selector": "/driver/:id", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_security_p0_fixes.py", "/app/test_reports/pytest/pytest_security_p0.xml"],
+  "action_items": [
+    "CRITICAL: Constrain BookingCreate.service_type to taxi|tour|rental (or 400 on catalogue miss) so client price can never be used for public bookings",
+    "Review my fix: email_verify_token removed from register/login-email responses and get_current_user (routes/auth.py, server.py); keep it out of any other user-returning response",
+    "Hide CompleteProfileModal for email_verified false users (or allow PUT /my/profile for them)",
+    "Provide a way for admins to obtain/send driver links with ?k= (otherwise drivers without admin session can't use /driver/{id})",
+    "Optional: mark email_verified True on successful password reset; improve DriverShare invalid-link copy"
+  ],
+  "critical_code_review_comments": [
+    "server.py create_booking: price override skipped silently when service_type not in _CATALOGUE — fail closed instead",
+    "get_current_user returns the whole user doc; prefer an explicit allow-list projection to avoid future secret leaks (tokens, referral internals)",
+    "_can_view_license_file parses booking id from filename (parts[1]) — fine for current naming, but wallet uploads rely on license_wallet URL match; keep filename format stable",
+    "sec_t.py register path triggers real owner SMS (notify_owner_activity) via Twilio — test runs notify the owner"
+  ],
+  "updated_files": ["/app/backend/routes/auth.py", "/app/backend/server.py", "/app/backend/tests/test_security_p0_fixes.py"],
+  "success_rate": {"backend": "24/24 suite tests pass; 2 critical bypasses found by exploratory testing (1 fixed)", "frontend": "90% - pages load and work; profile modal blocks unverified users"},
+  "test_credentials": "Admin roxfam2509@gmail.com / admin123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Temporary TEST user user_TEST_secunv01 + session created directly in Mongo for UI check, deleted afterwards. Only quote_only bookings created (not persisted; verified 0 bookings for test-guest@example.com). sec_t.py cleaned its own 2 users.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_security_p0_fixes.py. After main agent fixes service_type, add a test: quote_only with service_type 'Tour'/'custom' + price 1 must be 400/422 or priced at catalogue. Driver key: from driver_link import driver_link_key (load /app/backend/.env). Booking AED01671 has licence files license_AED01671_*.jpg. Unverified-user UI check: insert user with email_verified False + user_sessions doc, set session_token cookie, open /my-bookings.",
+  "rca of the issue": "P0-03 bypass: register/me returned the full user doc (only password_hash popped) so the new email_verify_token secret reached the attacker. Repro: register victim email -> GET /api/auth/me -> email_verify_token -> GET /api/auth/verify-email?token=... -> /my/bookings 200. Mitigation applied: strip token in 3 places. P0-02 bypass: _CATALOGUE.get(service_type) returns None for non-canonical values -> _catalogue_price returns None -> req.price kept."
+}

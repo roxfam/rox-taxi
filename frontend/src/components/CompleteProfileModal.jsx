@@ -14,7 +14,7 @@ export default function CompleteProfileModal({ open: forced, onClose }) {
   const [later, setLater] = useState(() => sessionStorage.getItem("rox_profile_later") === "1");
   useEffect(() => { if (user) setP({ ...EMPTY_PROFILE, ...(user.profile || {}), phone: user.profile?.phone || user.phone || "" }); }, [user]);
   const { pathname } = useLocation();
-  const auto = !!user && !user.profile_completed && !later && !pathname.startsWith("/signup") && !pathname.startsWith("/admin");
+  const auto = !!user && user.email_verified !== false && !user.profile_completed && !later && !pathname.startsWith("/signup") && !pathname.startsWith("/admin");
   if (!user || !(forced || auto)) return null;
   const close = () => { if (forced) onClose?.(); else { sessionStorage.setItem("rox_profile_later", "1"); setLater(true); } };
   const save = async (e) => {

@@ -158,7 +158,7 @@ def annotate_promo(doc: Dict[str, Any]) -> Dict[str, Any]:
 
 class BookingCreate(BaseModel):
     quote_only: bool = False
-    service_type: str
+    service_type: str = Field(..., pattern="^(taxi|tour|rental)$")
     item_id: str
     item_name: str
     price: float
@@ -662,6 +662,7 @@ async def get_current_user(request: Request):
     if not user:
         raise HTTPException(401, "User not found")
     user.pop("password_hash", None)
+    user.pop("email_verify_token", None)
     user["idle_timeout_minutes"] = IDLE_TIMEOUT_MINUTES
     return user
 

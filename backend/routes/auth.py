@@ -1050,6 +1050,7 @@ async def customer_register(req: CustomerRegisterRequest, request: Request, resp
 
     user = await _db.users.find_one({"user_id": user_id}, {"_id": 0})
     user.pop("password_hash", None)
+    user.pop("email_verify_token", None)
     return {"user": user}
 
 
@@ -1073,6 +1074,7 @@ async def customer_login_email(req: CustomerLoginRequest, request: Request, resp
     _set_session_cookie(response, token)
     user.pop("_id", None)
     user.pop("password_hash", None)
+    user.pop("email_verify_token", None)
     return {"user": user}
 
 
