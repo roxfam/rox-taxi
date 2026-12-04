@@ -129,9 +129,9 @@ export default function Pay() {
       </section>
 
       <section className="max-w-5xl mx-auto px-5 lg:px-10 -mt-12 pb-20">
-        <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
           {/* ─── Payment options ─────────────────────────────────────── */}
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(0,0,0,0.06)] p-6 lg:p-8" data-testid="pay-methods">
+          <div className="min-w-0 bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(0,0,0,0.06)] p-5 sm:p-6 lg:p-8" data-testid="pay-methods">
             {paid ? (
               <PaidPanel booking={booking} />
             ) : cancelled ? (
@@ -157,7 +157,7 @@ export default function Pay() {
             )}
           </div>
 
-          <div className="order-first lg:order-none">
+          <div className="min-w-0 order-first lg:order-none">
             <PaySummary booking={booking} total={total} dueNow={dueNow} balanceLater={balanceLater} status={status} onCopyLink={copyShare} />
           </div>
         </div>

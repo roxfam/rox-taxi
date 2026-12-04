@@ -5,7 +5,7 @@ import { money } from "../lib/api";
 import { PayPalPayButtons } from "./PayPalPayButtons";
 import { PaymentBrandRow } from "./PaymentBrands";
 
-const PayPalMark = () => <span className="font-black italic text-[15px] leading-none"><span className="text-[#003087]">Pay</span><span className="text-[#009cde]">Pal</span></span>;
+const PayPalMark = () => <span className="font-black italic text-[13px] sm:text-[15px] leading-none"><span className="text-[#003087]">Pay</span><span className="text-[#009cde]">Pal</span></span>;
 
 const copy = async (v, label) => {
   try { await navigator.clipboard.writeText(v); toast.success(label); } catch { toast.error("Copy failed"); }
@@ -15,11 +15,11 @@ function MethodTab({ id, active, onPick, icon, title, note }) {
   const on = active === id;
   return (
     <button type="button" onClick={() => onPick(id)} role="radio" aria-checked={on} data-testid={`pay-method-${id}`}
-      className={`relative flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition-[border-color,box-shadow,background-color] ${on ? "border-[#0B3B5C] bg-[#0B3B5C]/[0.03] shadow-[0_8px_24px_rgba(11,59,92,0.10)]" : "border-[#E2E8F0] hover:border-[#94A3B8] bg-white"}`}>
-      <span className={`absolute top-3 right-3 w-5 h-5 rounded-full border-2 flex items-center justify-center ${on ? "border-[#0B3B5C] bg-[#0B3B5C]" : "border-[#CBD5E1]"}`}>
+      className={`relative flex flex-col items-start gap-2 rounded-2xl border-2 p-3 sm:p-4 text-left transition-[border-color,box-shadow,background-color] ${on ? "border-[#0B3B5C] bg-[#0B3B5C]/[0.03] shadow-[0_8px_24px_rgba(11,59,92,0.10)]" : "border-[#E2E8F0] hover:border-[#94A3B8] bg-white"}`}>
+      <span className={`absolute top-2.5 right-2.5 sm:top-3 sm:right-3 w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center ${on ? "border-[#0B3B5C] bg-[#0B3B5C]" : "border-[#CBD5E1]"}`}>
         {on && <Check className="w-3 h-3 text-white" />}
       </span>
-      <span className="h-6 pr-6 flex items-center text-[#0B3B5C]">{icon}</span>
+      <span className="h-6 pr-5 flex items-center text-[#0B3B5C]">{icon}</span>
       <span className="font-semibold text-sm text-[#0B3B5C]">{title}</span>
       <span className="text-[11px] text-[#64748B] leading-tight">{note}</span>
     </button>
@@ -31,7 +31,7 @@ function ZelleRow({ label, value, testid, onCopy }) {
     <li className="flex items-center justify-between gap-3 px-4 py-3">
       <span className="text-xs text-[#64748B]">{label}</span>
       {onCopy ? (
-        <button type="button" onClick={onCopy} className="mono text-sm text-[#0B3B5C] font-semibold inline-flex items-center gap-1.5 hover:text-[#E86A3C]" data-testid={testid}>
+        <button type="button" onClick={onCopy} className="mono text-sm text-[#0B3B5C] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:text-[#E86A3C]" data-testid={testid}>
           {value || "—"} <Copy className="w-3.5 h-3.5" />
         </button>
       ) : <span className="mono text-sm text-[#E86A3C] font-black" data-testid={testid}>{value}</span>}

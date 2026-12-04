@@ -1099,6 +1099,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - SEO: new localized landing pages /de /fr /it /nl (home, taxi, tours + 5 trip pages each) and /us (home, taxi + 5 trips) in frontend/src/lib/seoLocales.js (EU phrase book + US). hreflang clusters synced in backend/routes/seo.py sitemap (109 URLs), index.html, footer Worldwide links; robots.txt adds Qwant/Seznam/Ecosia/Mojeek. Build prerenders 67 locale pages. ES tour prices in SEO text updated to +$5.
 - Auto IndexNow: seo.auto_ping_new_sitemap() runs 90s after startup; pings Bing/Yandex/Seznam/Naver once the live sitemap serves the current page set (hash stored in site_config.indexnow_sitemap_hash). Google requires owner Search Console submit (no ping API).
 - Google Search Console verification meta tag in public/index.html via %REACT_APP_GOOGLE_SITE_VERIFICATION% (frontend secret).
+- Pay page redesign: numbered steps (1 Extras: tip + gift card, 2 Payment method radio cards Card/PayPal/Zelle with one panel at a time), itemized sticky Order summary (components/PaySummary.jsx, PayMethods.jsx). Tested iteration_48 (100% functional); mobile margin + PayPal overlap fixed after.
+
 
 
 

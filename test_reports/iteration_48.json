@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the redesigned /pay/{id} page on desktop (1920) and mobile (390). Everything requested works: header, booking id, amount due, checkout steps, tip picker (10/15/20%, custom $, custom %, No tip), live Order summary updates, one-at-a-time Card/PayPal/Zelle panels, Stripe redirect, paid/cancelled/lookup/error states, and the 3B578626 'Discount / adjustment' line. Found 2 small mobile layout problems. Could not test the invoice PDF link because no booking in the DB has an invoice_number.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Pay page mobile 390px", "issues": [
+        "pay-summary and pay-methods cards are 367px wide starting at x=20, so the left margin is 20px but the right margin is only 3px. Likely cause: the grid in Pay.jsx ('grid lg:grid-cols-[1fr_340px]') has no explicit mobile column, so the auto column grows to its content's min-width. Fix: add grid-cols-1 and min-w-0 on the grid children.",
+        "PayPal method card: the PayPal wordmark (right edge 244px) runs under the radio circle (left edge 218px) at the top-right of pay-method-paypal. The 3 method cards are only about 98px wide on mobile. Fix: use a smaller mark or stack the cards on narrow screens.",
+        "Zelle phone '+1 (347) 751-5251' wraps onto 2 lines inside the Zelle panel (cosmetic; could use whitespace-nowrap)."
+      ]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Pay.jsx: make the main grid 'grid grid-cols-1 lg:grid-cols-[1fr_340px]' and add min-w-0 to its children so the mobile right margin matches the left",
+    "PayMethods.jsx: stop the PayPal mark overlapping the radio indicator on narrow cards",
+    "Optional: whitespace-nowrap on the Zelle phone value"
+  ],
+  "critical_code_review_comments": [
+    "Tip % presets use base = total - tip - VAT - fee, which is the price after discount ($55 here), while the summary 'Service' line shows $60. Tip percentages are therefore taken on the discounted amount; check this is intended.",
+    "PaySummary's invoice link (pay-invoice-pdf) points to receipt.pdf, the same endpoint as the paid receipt. That is fine, but the link was not verified because no booking has an invoice_number.",
+    "Console shows one 401 on page load (probably the /auth/me check for a guest). Harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% functional; 2 mobile layout issues plus 1 cosmetic"},
+  "seed_data_creation": "Created TEST_Pay tour bookings 2A5C28F1 and 06A111D4 (atlantis-tour) and 1 payment_transactions row from the Stripe checkout. All deleted by id afterwards. Viewed 3B578626 (unpaid), 5B5587F2 (paid) and 030E0B57 (cancelled) read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Public POST /api/bookings: taxi 'airport-downtown' now returns 'item no longer available'; use tour 'atlantis-tour' price 60 (total 61 = 60 + 6 VAT - 5 online_discount). There is no booking delete endpoint, so clean up via Mongo by id. Public /cancel only records a request and does not cancel. Existing paid booking: 5B5587F2. Existing cancelled booking: 030E0B57."
+}
