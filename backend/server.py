@@ -1,6 +1,7 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request, Response, Cookie, UploadFile, File, Form, Query, BackgroundTasks
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
@@ -7237,6 +7238,12 @@ async def _seed_team_sms_startup():
         logger.warning("team_sms seed err: %s", e)
 
 @app.on_event("startup")
+async def _migrate_base_fare_17():
+    cfg = await db.site_config.find_one({"_id": "main"}, {"base_17_migrated": 1}) or {}
+    if not cfg.get("base_17_migrated"):
+        await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 17.0, "base_17_migrated": True}}, upsert=True)
+
+@app.on_event("startup")
 async def _migrate_addons_v2():
     """One-time (owner request): drop picnic pack, casino wait $20 per 30 min, Meet-with-sign $7 on every taxi + tour."""
     try:
@@ -7308,6 +7315,7 @@ _origins = [o.strip().rstrip("/") for o in _cors_env.split(',') if o.strip() and
 if _site:
     _origins += [_site, _site.replace("://www.", "://") if "://www." in _site else _site.replace("://", "://www.")]
 _origins = sorted(set(_origins))
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

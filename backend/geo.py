@@ -9,7 +9,7 @@ import uuid
 
 import httpx
 
-CUSTOM_BASE_USD = 15.0
+CUSTOM_BASE_USD = 17.0
 CUSTOM_PER_KM_USD = 2.0
 _VIEWBOX = "-77.57,25.11,-77.24,24.97"  # New Providence + Paradise Island
 

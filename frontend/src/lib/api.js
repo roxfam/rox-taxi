@@ -32,6 +32,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Share one request (cached 60s) for public lookups many home components ask for at once.
+const SHARED_GETS = ["/site-config", "/tours", "/taxi-services", "/rentals", "/gallery", "/home-slides", "/reviews", "/packages", "/promo/status", "/cruise-ships"];
+const _getCache = new Map();
+const _rawGet = api.get.bind(api);
+api.get = (url, config) => {
+  if (config || !SHARED_GETS.includes(url) || window.location.pathname.startsWith("/admin")) return _rawGet(url, config);
+  const hit = _getCache.get(url);
+  if (hit && Date.now() - hit.t < 60000) return hit.p;
+  const p = _rawGet(url).catch((e) => { _getCache.delete(url); throw e; });
+  _getCache.set(url, { t: Date.now(), p });
+  return p;
+};
+["post", "put", "patch", "delete"].forEach((m) => {
+  const raw = api[m].bind(api);
+  api[m] = (...args) => { _getCache.clear(); return raw(...args); };
+});
+
 // FastAPI 422s return `detail` as an array of objects; flatten to a string so
 // `toast.error(detail)` / `{detail}` never crashes React (error #31).
 const detailToString = (d) => {
