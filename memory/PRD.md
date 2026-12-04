@@ -1097,6 +1097,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - GZip on API responses (taxi-services 41KB→5KB); frontend api.get shares/caches common public lookups 60s (cleared on any write, bypassed on /admin); two large public images resized.
 - All 16 tours +$5 (adult price) via one-time startup migration `tours_plus5_dec2026` (logged in price_history). City tour now $50; CruiseGroupsNassau savings table updated. Child prices unchanged.
 - SEO: new localized landing pages /de /fr /it /nl (home, taxi, tours + 5 trip pages each) and /us (home, taxi + 5 trips) in frontend/src/lib/seoLocales.js (EU phrase book + US). hreflang clusters synced in backend/routes/seo.py sitemap (109 URLs), index.html, footer Worldwide links; robots.txt adds Qwant/Seznam/Ecosia/Mojeek. Build prerenders 67 locale pages. ES tour prices in SEO text updated to +$5.
+- Auto IndexNow: seo.auto_ping_new_sitemap() runs 90s after startup; pings Bing/Yandex/Seznam/Naver once the live sitemap serves the current page set (hash stored in site_config.indexnow_sitemap_hash). Google requires owner Search Console submit (no ping API).
+
 
 
 

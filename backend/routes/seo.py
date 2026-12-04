@@ -253,3 +253,25 @@ async def admin_indexnow_ping(payload: IndexNowPayload, _: str = Depends(_admin_
 async def ping_indexnow_for_urls(urls: List[str]) -> dict:
     """Public helper other routers can call after catalog edits."""
     return await _do_indexnow_ping(urls)
+
+
+async def auto_ping_new_sitemap():
+    """After a publish: once the live sitemap serves this build's page set, push it to IndexNow once."""
+    import asyncio
+    import hashlib
+    await asyncio.sleep(90)
+    urls = sorted({_site_base_url + u["loc"] for u in _STATIC_URLS})
+    digest = hashlib.sha1("\n".join(urls).encode()).hexdigest()
+    try:
+        if await _db.site_config.find_one({"_id": "main", "indexnow_sitemap_hash": digest}):
+            return
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            live = (await client.get(f"{_site_base_url}/api/sitemap.xml")).text
+        if any(f"<loc>{escape(u)}</loc>" not in live for u in urls):
+            return
+        result = await _do_indexnow_ping(urls + [_site_base_url + u["loc"] for u in await _collect_dynamic_urls()])
+        if result.get("ok"):
+            await _db.site_config.update_one({"_id": "main"}, {"$set": {"indexnow_sitemap_hash": digest,
+                "indexnow_last_ping": {**result, "at": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+    except Exception:  # noqa: BLE001
+        pass

@@ -7186,6 +7186,11 @@ seo_module.configure(
 )
 api_router.include_router(seo_module.router)
 
+
+@app.on_event("startup")
+async def _auto_indexnow():
+    asyncio.create_task(seo_module.auto_ping_new_sitemap())
+
 # Cron endpoints — scheduled work fired by the platform on .emergent/crons.yml.
 cron_module.configure(db=db, now_iso=now_iso)
 gbp_module.configure(db=db, now_iso=now_iso, require_admin=require_admin)
