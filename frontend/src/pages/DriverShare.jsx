@@ -265,7 +265,9 @@ export default function DriverShare() {
             )}
           </div>
         ) : (
-          <p className="text-[#E86A3C] mt-3 text-sm">Booking not found for this link.</p>
+          <p className="text-[#E86A3C] mt-3 text-sm" data-testid="driver-share-link-error">
+            {error && /invalid|expired/i.test(error) ? "This trip link is invalid or out of date. Please ask dispatch to resend the trip text." : "Booking not found for this link."}
+          </p>
         )}
       </div>
 

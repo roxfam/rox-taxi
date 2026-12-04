@@ -64,6 +64,8 @@ def trip_sheet(b: dict, header: str) -> str:
         lines.append(f"Flight: {b['flight_number']}")
     if b.get("notes"):
         lines.append(f"Notes: {str(b['notes'])[:160]}")
+    from driver_link import driver_link_url  # noqa: PLC0415
+    lines.append(f"Trip page (status, arrival, chat): {driver_link_url(b['id'])}")
     return "\n".join(lines)
 
 
