@@ -349,7 +349,7 @@ export default function Tours() {
                         const all = Array.from(document.querySelectorAll("div, article"));
                         target = all.find((el) => {
                           const t = (el.textContent || "");
-                          return t.startsWith("Nassau City Tour") && t.includes("$45");
+                          return t.startsWith("Nassau City Tour");
                         });
                       }
                       if (target) {

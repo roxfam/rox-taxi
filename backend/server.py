@@ -7244,6 +7244,17 @@ async def _migrate_base_fare_17():
         await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 17.0, "base_17_migrated": True}}, upsert=True)
 
 @app.on_event("startup")
+async def _migrate_tours_plus5():
+    if await db.site_config.find_one({"_id": "main", "tours_plus5_dec2026": True}):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    async for t in db.tours.find({"price": {"$gt": 0}}, {"_id": 0, "id": 1, "price": 1}):
+        old = float(t["price"])
+        await db.tours.update_one({"id": t["id"]}, {"$set": {"price": old + 5}, "$push": {"price_history": {
+            "old_price": old, "new_price": old + 5, "reason": "Dec 2026: +$5 across all tours", "changed_by": "system", "changed_at": now}}})
+    await db.site_config.update_one({"_id": "main"}, {"$set": {"tours_plus5_dec2026": True}}, upsert=True)
+
+@app.on_event("startup")
 async def _migrate_addons_v2():
     """One-time (owner request): drop picnic pack, casino wait $20 per 30 min, Meet-with-sign $7 on every taxi + tour."""
     try:

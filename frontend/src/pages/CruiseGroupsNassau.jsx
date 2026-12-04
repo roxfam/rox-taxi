@@ -18,7 +18,7 @@ import { api, BACKEND_URL } from "../lib/api";
 const FAQ = [
   {
     q: "How does the 10% group discount work?",
-    a: "Any per-person Nassau tour (like our Nassau City Tour at $45/adult) automatically discounts 10% off the passenger subtotal the moment you have 6 or more paying passengers in the same booking. Adults and kids ages 4-12 count as paying; toddlers under 3 ride free and don't count toward the 6-pax minimum. The discount is applied before the 5% processing fee, and it stacks with our summer SUMMER10 promo when eligible."
+    a: "Any per-person Nassau tour (like our Nassau City Tour at $50/adult) automatically discounts 10% off the passenger subtotal the moment you have 6 or more paying passengers in the same booking. Adults and kids ages 4-12 count as paying; toddlers under 3 ride free and don't count toward the 6-pax minimum. The discount is applied before the 5% processing fee, and it stacks with our summer SUMMER10 promo when eligible."
   },
   {
     q: "Can you pick our group up right at Prince George Wharf?",
@@ -43,10 +43,10 @@ const FAQ = [
 ];
 
 const SIZES = [
-  { size: 6,  price: 270, save: 27, per: 43.5, blurb: "Perfect for a family or friend group" },
-  { size: 10, price: 450, save: 45, per: 40.5, blurb: "Great for a small extended-family reunion" },
-  { size: 20, price: 900, save: 90, per: 40.5, blurb: "Sweet spot for cruise groups & bachelorettes" },
-  { size: 40, price: 1800, save: 180, per: 40.5, blurb: "Charter-sized — 2 vans, 1 lead driver" },
+  { size: 6,  price: 300, save: 30, per: 45, blurb: "Perfect for a family or friend group" },
+  { size: 10, price: 500, save: 50, per: 45, blurb: "Great for a small extended-family reunion" },
+  { size: 20, price: 1000, save: 100, per: 45, blurb: "Sweet spot for cruise groups & bachelorettes" },
+  { size: 40, price: 2000, save: 200, per: 45, blurb: "Charter-sized — 2 vans, 1 lead driver" },
 ];
 
 export default function CruiseGroupsNassau() {
@@ -96,7 +96,7 @@ export default function CruiseGroupsNassau() {
               "provider": { "@id": "https://roxtaxi.com/#business" },
               "areaServed": { "@type": "City", "name": "Nassau" },
               "audience": { "@type": "Audience", "audienceType": "Cruise passengers, groups of 6 or more" },
-              "offers": { "@type": "AggregateOffer", "lowPrice": "40.5", "highPrice": "45", "priceCurrency": "USD", "eligibleQuantity": { "@type": "QuantitativeValue", "minValue": 6 } }
+              "offers": { "@type": "AggregateOffer", "lowPrice": "45", "highPrice": "50", "priceCurrency": "USD", "eligibleQuantity": { "@type": "QuantitativeValue", "minValue": 6 } }
             },
             {
               "@type": "FAQPage",
@@ -145,7 +145,7 @@ export default function CruiseGroupsNassau() {
         </div>
         <h2 className="serif text-3xl md:text-4xl text-[#0B3B5C] mt-2">What your group will actually save</h2>
         <p className="text-[#475569] mt-3 max-w-2xl">
-          Every column below is a real quote for the Nassau City Tour at $45 per adult, with the 10% group discount already applied.
+          Every column below is a real quote for the Nassau City Tour at $50 per adult, with the 10% group discount already applied.
         </p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
           {SIZES.map((s) => (

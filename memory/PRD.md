@@ -1095,4 +1095,6 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 ## 2026-12-04 — Base fare $17 + speed
 - Distance fare base raised to $17 (+$2/km); one-time startup migration `base_17_migrated` sets site_config.custom_base_usd=17 (editable in Admin → Nassau places).
 - GZip on API responses (taxi-services 41KB→5KB); frontend api.get shares/caches common public lookups 60s (cleared on any write, bypassed on /admin); two large public images resized.
+- All 16 tours +$5 (adult price) via one-time startup migration `tours_plus5_dec2026` (logged in price_history). City tour now $50; CruiseGroupsNassau savings table updated. Child prices unchanged.
+
 
