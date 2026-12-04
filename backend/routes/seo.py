@@ -93,7 +93,14 @@ for _key, _es, _en in [
     ("airport-baha-mar", "aeropuerto-baha-mar", "airport-to-baha-mar"),
     ("airport-cable-beach", "aeropuerto-cable-beach", "airport-to-cable-beach"),
 ]:
-    _CLUSTERS["trip:" + _key] = {"es": f"/es/taxi/{_es}", "en-GB": f"/uk/taxi/{_en}", "en-CA": f"/ca/taxi/{_en}"}
+    _CLUSTERS["trip:" + _key] = {"es": f"/es/taxi/{_es}", "en-GB": f"/uk/taxi/{_en}", "en-CA": f"/ca/taxi/{_en}",
+                                "en-US": f"/us/taxi/{_en}", **{lg: f"/{lg}/taxi/{_en}" for lg in ("de", "fr", "it", "nl")}}
+for _lg in ("de", "fr", "it", "nl"):
+    _CLUSTERS["home"][_lg] = f"/{_lg}"
+    _CLUSTERS["taxi"][_lg] = f"/{_lg}/taxi"
+    _CLUSTERS["tours"][_lg] = f"/{_lg}/tours"
+_CLUSTERS["home"]["en-US"] = "/us"
+_CLUSTERS["taxi"]["en-US"] = "/us/taxi"
 _CLUSTERS["tour:dolphin"] = {"es": "/es/tours/nadar-con-delfines"}
 _CLUSTERS["tour:blue-lagoon"] = {"en": "/tours/blue-lagoon", "es": "/es/tours/blue-lagoon"}
 _CLUSTERS["tour:atlantis"] = {"en": "/tours/atlantis", "es": "/es/tours/atlantis"}

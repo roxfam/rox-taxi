@@ -26,6 +26,11 @@ Allow: /ja
 Allow: /ko
 Allow: /uk
 Allow: /ca
+Allow: /us
+Allow: /de
+Allow: /fr
+Allow: /it
+Allow: /nl
 
 Disallow: /admin
 Disallow: /admin/
@@ -72,6 +77,21 @@ User-agent: Applebot
 Allow: /
 
 User-agent: Slurp
+Allow: /
+
+# ─── Europe: Qwant (France), Seznam (Czech), Ecosia, Mojeek ─────────
+User-agent: Qwantify
+Allow: /
+Disallow: /admin/
+
+User-agent: SeznamBot
+Allow: /
+Disallow: /admin/
+
+User-agent: EcosiaBot
+Allow: /
+
+User-agent: MojeekBot
 Allow: /
 
 # ─── Asia: Baidu (China), Sogou, 360 (China), Naver (Korea) ──────────

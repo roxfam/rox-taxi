@@ -830,8 +830,13 @@ export default function Layout({ children }) {
         <div className="relative border-t border-white/10">
           <nav className="max-w-7xl mx-auto px-6 lg:px-10 pt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-white/45 notranslate" translate="no" data-testid="footer-intl-links" aria-label="International">
             <span className="uppercase tracking-[0.25em] text-white/30">Worldwide</span>
+            <Link to="/us" hrefLang="en-US" className="hover:text-[#D4A94A]" data-testid="footer-intl-us">USA</Link>
             <Link to="/uk" hrefLang="en-GB" className="hover:text-[#D4A94A]" data-testid="footer-intl-uk">UK</Link>
             <Link to="/ca" hrefLang="en-CA" className="hover:text-[#D4A94A]" data-testid="footer-intl-ca">Canada</Link>
+            <Link to="/de" hrefLang="de" className="hover:text-[#D4A94A]" data-testid="footer-intl-de">Deutsch</Link>
+            <Link to="/fr" hrefLang="fr" className="hover:text-[#D4A94A]" data-testid="footer-intl-fr">Français</Link>
+            <Link to="/it" hrefLang="it" className="hover:text-[#D4A94A]" data-testid="footer-intl-it">Italiano</Link>
+            <Link to="/nl" hrefLang="nl" className="hover:text-[#D4A94A]" data-testid="footer-intl-nl">Nederlands</Link>
             <Link to="/es" hrefLang="es" className="hover:text-[#D4A94A]" data-testid="footer-intl-es">España</Link>
             <Link to="/zh" hrefLang="zh-Hans" className="hover:text-[#D4A94A]" data-testid="footer-intl-zh">中文</Link>
             <Link to="/ja" hrefLang="ja" className="hover:text-[#D4A94A]" data-testid="footer-intl-ja">日本語</Link>
