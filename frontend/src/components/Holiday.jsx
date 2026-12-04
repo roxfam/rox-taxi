@@ -175,8 +175,8 @@ function XmasCountdown() {
   const days = Math.round((new Date(now.getFullYear(), 11, 25) - today) / 86400000);
   if (days < 0 || days > 60) return null;
   return (
-    <span className="xmas-countdown inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#C8102E] text-white px-2 py-0.5 tracking-normal normal-case text-[11px]" data-testid="holiday-xmas-countdown">
-      {days === 0 ? "It's Christmas Day!" : <><span className="mono font-black">{days}</span> day{days === 1 ? "" : "s"} until Christmas</>}
+    <span className={`xmas-countdown inline-flex items-center gap-1 ${days > 7 ? "whitespace-nowrap rounded-full" : "rounded-lg leading-snug"} bg-[#C8102E] text-white px-2 py-0.5 tracking-normal normal-case text-[11px]`} data-testid="holiday-xmas-countdown">
+      {days === 0 ? "It's Christmas Day!" : days <= 7 ? <>Order by Dec 24 for Christmas morning delivery</> : <><span className="mono font-black">{days}</span> day{days === 1 ? "" : "s"} until Christmas</>}
     </span>
   );
 }
