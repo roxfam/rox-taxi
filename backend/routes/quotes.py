@@ -418,14 +418,33 @@ async def quote_pdf(qid: str):
                     headers={"Content-Disposition": f'inline; filename="rox-quote-{q["id"]}.pdf"'})
 
 
+class QuoteBookBody(BaseModel):
+    tip_amount: Optional[float] = Field(None, ge=0, le=1000)
+    tip_pct: Optional[float] = Field(None, ge=0, le=100)
+
+
+def _guest_tip(q: dict, body: Optional[QuoteBookBody]) -> Optional[float]:
+    """Gratuity the guest chose when accepting; % is of the service price (no fees, VAT or old tip)."""
+    if not body or (body.tip_amount is None and body.tip_pct is None):
+        return None
+    if body.tip_pct is not None:
+        skip = ("gratuity", "fee", "vat", "tax")
+        base = sum(float(ln.get("amount") or 0) for ln in q.get("lines") or []
+                   if not any(s in str(ln.get("label", "")).lower() for s in skip))
+        return round(max(0.0, base) * body.tip_pct / 100, 2)
+    return round(body.tip_amount, 2)
+
+
 @router.post("/quotes/{qid}/book")
-async def book_quote(qid: str, request: Request):
+async def book_quote(qid: str, request: Request, body: Optional[QuoteBookBody] = None):
     q = await _get(qid)
     st = _status(q)
     if st == "booked":
         return {"booking_id": q["booking_id"], "already": True}
     if st == "expired":
         raise HTTPException(400, "This quote has expired. Please request a new quote.")
+    tip = _guest_tip(q, body)
+    payload = {**q["payload"], "tip_amount": tip} if tip is not None and q.get("kind") in ("manual", "booking") else q["payload"]
     claim = await _db.quotes.update_one({"id": q["id"], "status": "open"}, {"$set": {"status": "booking"}})
     if not claim.modified_count:
         raise HTTPException(409, "This quote is already being booked")
@@ -436,10 +455,10 @@ async def book_quote(qid: str, request: Request):
             b = {"id": (await cable_beach_book(r))["booking_id"]}
         elif q.get("kind") == "manual":
             from routes.dayof_reminders import ManualBooking, admin_create_booking  # noqa: PLC0415
-            b = (await admin_create_booking(ManualBooking(**q["payload"]), q.get("created_by") or "quote"))["booking"]
+            b = (await admin_create_booking(ManualBooking(**payload), q.get("created_by") or "quote"))["booking"]
         else:
             with fees_module.admin_overrides(bool(q.get("no_vat")), q.get("processing_fee_on"), bool(q.get("per_person_tour")), bool(q.get("created_by")), bool(q.get("allow_blackout"))):
-                b = await _create_booking(_model(q["payload"], False), request)
+                b = await _create_booking(_model(payload, False), request)
     except Exception:
         await _db.quotes.update_one({"id": q["id"]}, {"$set": {"status": "open"}})
         raise

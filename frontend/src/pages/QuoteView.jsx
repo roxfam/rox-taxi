@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Download, Printer, CalendarCheck, Loader2, Clock, AlertCircle, CheckCircle2, Share2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { API, api, money } from "../lib/api";
+import { QuoteTipPicker, tipValue } from "../components/QuoteTipPicker";
 
 const left = (iso) => {
   const ms = new Date(iso) - new Date();
@@ -97,11 +98,13 @@ export default function QuoteView() {
   const [q, setQ] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tip, setTip] = useState(null);
   useEffect(() => { api.get(`/quotes/${id}`).then(({ data }) => setQ(data)).catch(() => setErr("We couldn't find that quote.")); }, [id]);
   const book = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post(`/quotes/${q.id}/book`);
+      const body = tip ? (tip.pct != null ? { tip_pct: tip.pct } : { tip_amount: Number(tip.amount || 0) }) : undefined;
+      const { data } = await api.post(`/quotes/${q.id}/book`, body);
       sessionStorage.removeItem("rox_quote_mode");
       toast.success(`Invoice ${data.invoice_number || ""} created — taking you to payment…`);
       nav(`/pay/${data.booking_id}`);
@@ -116,6 +119,10 @@ export default function QuoteView() {
     expired: ["bg-[#FEF2F2] text-[#B91C1C]", AlertCircle, "This quote has expired. Prices are only held for 48 hours."],
     booked: ["bg-[#EFF6FF] text-[#1E3A8A]", CheckCircle2, "This quote has been booked."] }[q.status];
   const Icon = status[1];
+  const canTip = q.status === "open" && q.kind !== "cable_beach";
+  const oldTip = Number((q.lines || []).find((l) => /gratuity/i.test(l.label))?.amount || 0);
+  const newTip = tipValue(q, tip);
+  const shownTotal = newTip == null ? q.total : Number(q.total) - oldTip + newTip;
   return (
     <div className="max-w-3xl mx-auto px-6 py-14 print:py-0" data-testid="quote-view-page">
       <div className={`print:hidden mb-6 rounded-xl px-4 py-3 text-sm flex items-center gap-2 ${status[0]}`} data-testid={`quote-status-${q.status}`}><Icon className="w-4 h-4" />{status[2]}</div>
@@ -146,8 +153,9 @@ export default function QuoteView() {
             ))}
             <div className="flex justify-between items-baseline border-t border-[#EFE7D5] mt-3 pt-3">
               <span className="font-semibold text-[#0B3B5C]">Quote total (USD)</span>
-              <span className="serif text-3xl text-[#E86A3C]" data-testid="quote-total">{money(q.total)}</span>
+              <span className="serif text-3xl text-[#E86A3C]" data-testid="quote-total">{money(shownTotal)}</span>
             </div>
+            {newTip != null && <div className="text-xs text-[#64748B] mt-1 text-right" data-testid="quote-total-tip-note">Includes your {money(newTip)} gratuity</div>}
             {q.deposit_due > 0 && (
               <div className="mt-2 space-y-1 text-sm" data-testid="quote-deposit-split">
                 <div className="flex justify-between font-semibold text-[#0B3B5C]"><span>Deposit to book ({q.deposit_pct}%)</span><span className="mono" data-testid="quote-deposit-due">{money(q.deposit_due)}</span></div>
@@ -155,6 +163,7 @@ export default function QuoteView() {
               </div>
             )}
           </div>
+          {canTip && <QuoteTipPicker q={q} tip={tip} onChange={setTip} />}
           <p className="text-xs text-[#64748B] mt-5 leading-relaxed">This is a quote, not a booking. Nothing has been reserved or charged. Prices are held for 48 hours. Discounts and gift cards on your account are applied at checkout. Rox Taxi Service &amp; Tours · Nassau &amp; Paradise Island · Call / WhatsApp +1 (242) 432-2587</p>
         </div>
       </div>
