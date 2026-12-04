@@ -89,6 +89,17 @@ NASSAU_PLACES = [
     ("Nirvana Beach", 25.0745, -77.4700, ["nirvana beach"], False),
     ("Primeval Forest National Park", 25.0230, -77.4440, ["primeval forest"], False),
     ("Stuart Cove's Dive Bahamas", 24.9935, -77.5300, ["stuart cove"], False),
+    ("Westwinds (vacation rentals)", 25.0730, -77.4440, ["westwinds", "west winds"], False),
+    ("Westridge (vacation rentals)", 25.0640, -77.4320, ["westridge"], False),
+    ("Prospect Ridge (vacation rentals)", 25.0580, -77.4100, ["prospect ridge"], False),
+    ("Tropical Gardens (vacation rentals)", 25.0750, -77.4840, ["tropical gardens"], False),
+    ("Mount Pleasant Village (vacation rentals)", 25.0640, -77.5230, ["mount pleasant"], False),
+    ("Montagu Heights (vacation rentals)", 25.0740, -77.3110, ["montagu heights"], False),
+    ("Eastern Road / Village Road (vacation rentals)", 25.0700, -77.2990, ["eastern road", "village road"], False),
+    ("Winton Heights (vacation rentals)", 25.0560, -77.2850, ["winton"], False),
+    ("Port New Providence (vacation rentals)", 25.0380, -77.2790, ["port new providence"], False),
+    ("Bayview Village (Paradise Island)", 25.0855, -77.3110, ["bayview village", "bay view village"], False),
+    ("Paradise Harbour Club (Paradise Island)", 25.0840, -77.2960, ["paradise harbour"], False),
 ]
 
 

@@ -342,23 +342,32 @@ async def send_gift_reminders() -> int:
 
 
 class TipIn(BaseModel):
-    tip_amount: float = Field(..., ge=0, le=500)
+    tip_amount: Optional[float] = Field(None, ge=0, le=500)
+    tip_pct: Optional[float] = Field(None, ge=0, le=100)
 
 
 @router.post("/bookings/{bid}/tip")
 async def set_booking_tip(bid: str, body: TipIn):
-    """Guest picks a driver tip on the pay page before paying (manual bookings)."""
-    b = await _db.bookings.find_one({"id": bid})
-    if not b or not b.get("tip_enabled"):
+    """Guest adds/changes a driver gratuity on the pay page before paying (% is of the service price)."""
+    b = await _db.bookings.find_one({"id": bid.upper()})
+    if not b or b.get("item_id") == "cable-beach-day" or b.get("is_gift"):
         raise HTTPException(404, "Tips aren't available for this booking")
-    if b.get("payment_status") == "paid" or b.get("status") == "cancelled":
+    paid_any = any(float(b.get(k) or 0) > 0 for k in ("amount_paid", "paid_amount", "deposit_paid"))
+    if b.get("payment_status") in ("paid", "authorized", "partially_refunded", "refunded") or b.get("status") == "cancelled" or paid_any:
         raise HTTPException(400, "This booking can't be changed")
+    if body.tip_amount is None and body.tip_pct is None:
+        raise HTTPException(422, "Choose a tip amount or percentage")
     old = float(b.get("tip_amount") or 0)
-    tip = round(body.tip_amount, 2)
-    total = round(float(b.get("total") or 0) - old + tip, 2)
-    await _db.bookings.update_one({"id": bid}, {"$set": {"tip_amount": tip, "total": total,
-                                                        "updated_at": datetime.now(timezone.utc).isoformat()}})
-    return {"tip_amount": tip, "total": total}
+    cur = float(b.get("total") if b.get("total") is not None else b.get("total_price") or 0)
+    if body.tip_pct is not None:
+        base = max(0.0, cur - old - float(b.get("vat_amount") or b.get("vat") or 0) - float(b.get("processing_fee") or 0))
+        tip = round(base * body.tip_pct / 100, 2)
+    else:
+        tip = round(body.tip_amount, 2)
+    total = round(cur - old + tip, 2)
+    await _db.bookings.update_one({"id": b["id"]}, {"$set": {"tip_amount": tip, "total": total, "total_price": total,
+                                                            "updated_at": datetime.now(timezone.utc).isoformat()}})
+    return {"tip_amount": tip, "total": total, "total_price": total}
 
 
 async def send_due_gifts() -> int:

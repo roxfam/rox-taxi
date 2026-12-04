@@ -153,7 +153,9 @@ export default function Pay() {
                   />
                 </div>
 
-                {booking.tip_enabled && <TipPicker booking={booking} onChange={(d) => setBooking((b) => ({ ...b, ...d }))} />}
+                {booking.item_id !== "cable-beach-day" && !booking.is_gift && !Number(booking.amount_paid || 0) && !Number(booking.deposit_paid || 0) && (
+                  <TipPicker booking={booking} onChange={(d) => setBooking((b) => ({ ...b, ...d }))} />
+                )}
 
                 {/* Stripe */}
                 <button
