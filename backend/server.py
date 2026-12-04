@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request, Response, Cookie, UploadFile, File, Form, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request, Response, Cookie, UploadFile, File, Form, Query, BackgroundTasks
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -5238,6 +5238,15 @@ async def _run_review_followup_tick() -> int:
         except Exception as e:  # noqa: BLE001
             log.warning("review follow-up send fail for %s: %s", b.get("id"), e)
     return sent
+
+
+@api_router.post("/cron/send-review-followups")
+async def cron_review_followups(background: BackgroundTasks, authorization: Optional[str] = Header(None)):
+    from routes.cron import _check_cron_auth  # noqa: PLC0415
+    _check_cron_auth(authorization)
+    background.add_task(_run_review_followup_tick)
+    return {"ok": True, "queued": True}
+
 
 
 async def _fetch_flight_full(flight_number: str) -> Optional[Dict[str, Any]]:

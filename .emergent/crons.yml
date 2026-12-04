@@ -83,6 +83,13 @@ crons:
     method: POST
     enabled: true
 
+  - name: send-review-followups
+    description: "Every 30 min: trips finished 3h+ ago (completed, or confirmed with pickup 4h+ ago, within 7 days) get one thank-you email + text asking for a Google review. Idempotent via `review_followup_sent_at`."
+    cron: "10,40 * * * *"
+    endpoint: "{{BASE_URL}}/api/cron/send-review-followups"
+    method: POST
+    enabled: true
+
   - name: purge-old-quotes
     description: "Hourly: deletes quotes not turned into a booking 3 days after they were sent (or last re-sent/edited)."
     cron: "40 * * * *"
