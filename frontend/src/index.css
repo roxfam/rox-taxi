@@ -271,3 +271,30 @@ img:not(.allow-save) {
   body[data-mobile-book="1"] .rox-chat-fab[data-open="false"] { opacity: 0; pointer-events: none; transform: translateY(96px); }
 }
 
+
+/* Hero Christmas gift cards: gentle 3D bounce + moving sheen */
+.xmas-card-bounce {
+  transform-style: preserve-3d;
+  box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 -2px 0 rgba(0,0,0,.25) inset, 0 14px 22px -8px rgba(0,0,0,.55), 0 4px 8px rgba(0,0,0,.3);
+  animation: xmasCardBounce 2.6s cubic-bezier(.28,.84,.42,1) infinite;
+}
+.xmas-card-sheen {
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 48%, transparent 62%);
+  background-size: 250% 100%;
+  animation: xmasCardSheen 2.6s ease-in-out infinite;
+  animation-delay: inherit;
+}
+@keyframes xmasCardBounce {
+  0%, 55%, 100% { transform: translateY(0) rotateX(8deg) rotateY(-14deg); }
+  18% { transform: translateY(-12px) rotateX(16deg) rotateY(10deg) scale(1.06); }
+  32% { transform: translateY(0) rotateX(4deg) rotateY(-6deg) scale(.98, 1.02); }
+  42% { transform: translateY(-4px) rotateX(10deg) rotateY(-10deg); }
+}
+@keyframes xmasCardSheen {
+  0%, 10% { background-position: 120% 0; }
+  45%, 100% { background-position: -60% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-card-bounce, .xmas-card-sheen { animation: none; }
+}
+

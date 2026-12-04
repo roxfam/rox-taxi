@@ -147,11 +147,15 @@ export function HolidayHeroContent({ code, pct }) {
         </Link>
       </div>
       <Link to="/gift-cards?theme=xmas_santa" data-testid="holiday-hero-giftcards" className="mt-8 group flex items-center gap-4 max-w-xl">
-        <div className="flex -space-x-6 shrink-0">
+        <div className="flex -space-x-6 shrink-0 py-2" style={{ perspective: 600 }}>
           {XMAS_THEMES.map((t, i) => (
-            <div key={t.id} className={`relative overflow-hidden w-20 h-[52px] rounded-lg bg-gradient-to-br ${t.grad} border border-white/30 shadow-xl transition-transform duration-300 group-hover:-translate-y-1`}
-              style={{ transform: `rotate(${(i - 1) * 8}deg)`, zIndex: 3 - i }}>
-              <XmasCardArt motif={t.motif} />
+            <div key={t.id} style={{ transform: `rotate(${(i - 1) * 8}deg)`, zIndex: 3 - i, transformStyle: "preserve-3d" }}>
+              <div className="xmas-card-bounce relative overflow-hidden w-20 h-[52px] rounded-lg bg-gradient-to-br border border-white/40"
+                style={{ animationDelay: `${i * 0.18}s` }} data-testid={`holiday-hero-giftcard-${t.id}`}>
+                <div className={`absolute inset-0 bg-gradient-to-br ${t.grad}`} />
+                <XmasCardArt motif={t.motif} />
+                <span className="xmas-card-sheen pointer-events-none absolute inset-0" />
+              </div>
             </div>
           ))}
         </div>
