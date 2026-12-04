@@ -160,11 +160,24 @@ export function HolidayHeroContent({ code, pct }) {
           ))}
         </div>
         <div className="text-sm min-w-0 flex-1">
-          <div className="text-[10px] tracking-[0.25em] uppercase text-[#F5E1A4] font-bold">New · Christmas gift cards</div>
+          <div className="text-[10px] tracking-[0.25em] uppercase text-[#F5E1A4] font-bold flex flex-wrap items-center gap-2">New · Christmas gift cards <XmasCountdown /></div>
           <div className="text-white/90 group-hover:text-white">3 festive designs. Schedule it for Christmas morning. <span className="text-[#E86A3C] font-semibold whitespace-nowrap">Send one →</span></div>
         </div>
       </Link>
     </div>
+  );
+}
+
+
+function XmasCountdown() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((new Date(now.getFullYear(), 11, 25) - today) / 86400000);
+  if (days < 0 || days > 60) return null;
+  return (
+    <span className="xmas-countdown inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#C8102E] text-white px-2 py-0.5 tracking-normal normal-case text-[11px]" data-testid="holiday-xmas-countdown">
+      {days === 0 ? "It's Christmas Day!" : <><span className="mono font-black">{days}</span> day{days === 1 ? "" : "s"} until Christmas</>}
+    </span>
   );
 }
 
