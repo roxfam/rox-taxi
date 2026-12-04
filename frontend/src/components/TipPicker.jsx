@@ -26,8 +26,8 @@ export const TipPicker = ({ booking, onChange }) => {
     }
   };
   return (
-    <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4" data-testid="pay-tip-picker">
-      <div className="flex items-center gap-2 text-sm font-semibold text-[#0B3B5C]"><Heart className="w-4 h-4 text-emerald-600" /> Add a tip for your driver <span className="text-xs font-normal text-[#64748B]">(optional)</span></div>
+    <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-white p-4" data-testid="pay-tip-picker">
+      <div className="flex items-center gap-2 text-sm font-semibold text-[#0B3B5C]"><Heart className="w-4 h-4 text-[#E86A3C]" /> Tip your driver <span className="text-xs font-normal text-[#64748B]">(optional)</span></div>
       <div className="mt-3 grid grid-cols-4 gap-2">
         {PCTS.map((p) => {
           const amt = Math.round(base * p) / 100;
