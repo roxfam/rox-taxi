@@ -15,7 +15,7 @@ router = APIRouter()
 _db = _now_iso = _create_booking = _Booking = _require_admin = None
 VALID_HOURS = 48
 PURGE_AFTER_DAYS = 3
-PRICE_KEYS = [("subtotal_before_tax", "Fare / service"), ("bridge_toll_fee", "Paradise Island bridge toll pass (included above)"), ("group_discount", "Group discount (included above)"), ("promotion_discount", "Promotion"), ("online_discount", "Online booking discount"),
+PRICE_KEYS = [("subtotal_before_tax", "Fare / service"), ("bridge_toll_fee", "Paradise Island bridge toll pass (included above)"), ("group_discount", "Group discount (included above)"), ("promotion_discount", "Promotion"), ("online_discount", "Online booking discount"), ("admin_discount", "Special discount"),
               ("vat_amount", "VAT"), ("processing_fee", "Processing fee"), ("deposit_amount", "Refundable deposit"),
               ("tip_amount", "Driver gratuity")]
 
@@ -93,7 +93,7 @@ def _notify(q: dict) -> None:
 async def _price(payload: dict, request: Request) -> dict:
     res = await _create_booking(_model(payload, True), request)
     b = res["booking"]
-    lines = [{"label": lbl, "amount": round(float(b[k]), 2) * (-1 if k in ("online_discount", "promotion_discount") else 1)}
+    lines = [{"label": lbl, "amount": round(float(b[k]), 2) * (-1 if k in ("online_discount", "promotion_discount", "admin_discount") else 1)}
              for k, lbl in PRICE_KEYS if b.get(k)]
     legs = b.get("trip_legs") or []
     if b.get("per_person_tour"):
@@ -228,6 +228,10 @@ def _manual_fields(p: dict, rates: dict) -> dict:
               ("Paradise Island bridge toll pass", 2.0 if p.get("bridge_toll") and p.get("service_type") == "taxi" else 0.0)]
     lines += [{"label": k, "amount": v} for k, v in extras if v]
     sub = round(sum(x["amount"] for x in lines), 2)
+    disc = round(min(max(0.0, float(p.get("admin_discount") or 0)), sub), 2)
+    if disc:
+        lines.append({"label": "Special discount", "amount": -disc})
+        sub = round(sub - disc, 2)
     fz = fees_module.compute_fees(sub, rates["processing"], rates, no_vat=bool(p.get("no_vat")), fee_on=p.get("processing_fee_on"))
     lines += fees_module.fee_line(fz)
     tip = round(max(0.0, float(p.get("tip_amount") or 0)), 2)
@@ -244,7 +248,7 @@ def _manual_fields(p: dict, rates: dict) -> dict:
             "stops": p.get("stops") or [], "trip_legs": p.get("trip_legs") or [], "passengers": pax,
             "dropoff_time": p.get("dropoff_time") or None, "no_vat": bool(p.get("no_vat")),
             "round_trip": rt, **({k: p.get(k) for k in RETURN_KEYS} if rt else {}),
-            "processing_fee_on": p.get("processing_fee_on"),
+            "processing_fee_on": p.get("processing_fee_on"), "admin_discount": disc,
             "per_person": per, "trip_cost": cost, "lines": lines, "total": total,
             "deposit_pct": dep_pct, "deposit_due": deposit, "balance_later": round(total - deposit, 2) if deposit else 0.0}
 
@@ -270,11 +274,14 @@ class AdminQuote(BaseModel):
     processing_fee_on: Optional[bool] = None
     allow_blackout: bool = False
     dropoff_time: Optional[str] = Field(None, max_length=10)
+    admin_discount: float = Field(0, ge=0, le=100000)
 
 
 @router.post("/admin/quotes")
 async def admin_create_quote(req: AdminQuote, request: Request, admin=Depends(_admin_dep)):
     ppt = req.payload.get("service_type") == "tour"
+    if req.admin_discount:
+        req.payload["admin_discount"] = req.admin_discount
     with fees_module.admin_overrides(req.no_vat, req.processing_fee_on, ppt, True, req.allow_blackout):
         fields = await _price(req.payload, request)
     q = await _save_quote(req.payload, "booking", {**fields, "created_by": admin, "no_vat": req.no_vat,
@@ -513,7 +520,7 @@ async def admin_quote_detail(qid: str, _admin=Depends(_admin_dep)):
 
 EDITABLE = ("customer_name", "customer_email", "customer_phone", "booking_date", "pickup_location", "dropoff_location",
             "passengers", "notes", "dropoff_time", "trip_cost", "per_person", "deposit_pct", "no_vat",
-            "processing_fee_on", "tip_amount", "item_name")
+            "processing_fee_on", "tip_amount", "item_name", "admin_discount")
 
 
 @router.put("/admin/quotes/{qid}")
@@ -545,6 +552,8 @@ async def admin_edit_quote(qid: str, body: dict, request: Request, admin=Depends
     else:
         for k in ("trip_cost", "per_person", "deposit_pct"):
             ch.pop(k, None)
+        if "admin_discount" in ch:
+            ch["admin_discount"] = max(0.0, float(ch["admin_discount"] or 0))
         if "passengers" in ch and p.get("adults") is not None:
             p.update({"adults": ch["passengers"], "kids": 0, "toddlers": 0})
         p.update(ch)

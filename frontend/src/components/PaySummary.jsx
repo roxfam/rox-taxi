@@ -14,7 +14,7 @@ function Line({ k, v, testid, tone = "" }) {
 export function PaySummary({ booking, total, dueNow, balanceLater, status, onCopyLink }) {
   const n = (k) => Number(booking[k] || 0);
   const vat = n("vat_amount"), fee = n("processing_fee"), tip = n("tip_amount");
-  const discounts = n("promotion_discount") + n("online_discount");
+  const discounts = n("promotion_discount") + n("online_discount") + n("admin_discount");
   const sub = Number(booking.subtotal_before_tax ?? (total - vat - fee - tip + n("gift_credit") + discounts));
   const adj = Math.round((total - (sub + vat + fee + tip - discounts - n("gift_credit"))) * 100) / 100;
   const date = booking.booking_date ? new Date(booking.booking_date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";

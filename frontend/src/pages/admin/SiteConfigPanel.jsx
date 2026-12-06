@@ -234,7 +234,7 @@ export default function SiteConfigPanel() {  const [cfg, setCfg] = useState({ fa
               testid="online-discount-toggle"
             />
             <div className="grid sm:grid-cols-2 gap-3">
-              <F l="Discount amount ($)" type="number" v={cfg.online_discount_usd ?? 5} on={(v) => setCfg({ ...cfg, online_discount_usd: v === "" ? null : Math.max(0, Number(v)) })} testid="online-discount-amount" />
+              <F l="Discount (% of the trip)" type="number" v={cfg.online_discount_pct ?? 5} on={(v) => setCfg({ ...cfg, online_discount_pct: v === "" ? null : Math.max(0, Math.min(50, Number(v))) })} testid="online-discount-amount" />
               <F l="Minimum booking ($)" type="number" v={cfg.online_discount_min_usd ?? 40} on={(v) => setCfg({ ...cfg, online_discount_min_usd: v === "" ? null : Math.max(0, Number(v)) })} testid="online-discount-min" />
             </div>
           </div>

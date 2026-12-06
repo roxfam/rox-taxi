@@ -18,7 +18,7 @@ const EMPTY = {
   extra_luggage: 0, luggage_price: 3, car_seats: 0, bridge_toll: false, stops: [], trip_legs: [],
   trip_cost: "", per_person: false, deposit_pct: "", total: "", payment: "unpaid", send_confirmation: true, send_pay_link: true, text_pay_link: true,
   no_vat: false, dropoff_time: "", processing_fee_on: null, tip_pct: null, tip_amount: "",
-  round_trip: false, return_date: "", return_time: "", return_pickup_location: "", return_dropoff_location: "", return_fare: 0,
+  round_trip: false, return_date: "", return_time: "", return_pickup_location: "", return_dropoff_location: "", return_fare: 0, admin_discount: "",
 };
 
 const input = "w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#0B3B5C]";
@@ -303,7 +303,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
     try {
       const { data } = await api.post("/admin/quotes/manual", {
         ...f, passengers: pax, trip_cost: Number(f.trip_cost) || 0, extra_luggage: Number(f.extra_luggage) || 0,
-        deposit_pct: Number(f.deposit_pct) || 0, tip_amount: Number(f.tip_amount) || 0,
+        deposit_pct: Number(f.deposit_pct) || 0, tip_amount: Number(f.tip_amount) || 0, admin_discount: Number(f.admin_discount) || 0,
         luggage_price: Number(f.luggage_price) || 0, car_seats: Number(f.car_seats) || 0,
         stops: f.stops.filter((s) => s && s.trim()), customer_email: f.customer_email || null, customer_phone: f.customer_phone || null,
         item_name: f.item_name || (f.service_type === "taxi" ? `Taxi: ${f.pickup_location || "pickup"} → ${f.dropoff_location || "drop-off"}` : "Custom trip"),
@@ -335,7 +335,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
         ...(f.service_type === "taxi" && f.round_trip ? { round_trip: true, return_date: f.return_date || "", return_time: f.return_time || "",
           return_pickup_location: f.return_pickup_location || null, return_dropoff_location: f.return_dropoff_location || null } : {}),
       };
-      const { data } = await api.post("/admin/quotes", { payload, text_guest: !!f.customer_phone?.trim(), no_vat: !!f.no_vat, processing_fee_on: f.processing_fee_on, allow_blackout: !!f.allow_blackout, dropoff_time: f.service_type === "tour" ? f.dropoff_time || null : null });
+      const { data } = await api.post("/admin/quotes", { payload, admin_discount: Number(f.admin_discount) || 0, text_guest: !!f.customer_phone?.trim(), no_vat: !!f.no_vat, processing_fee_on: f.processing_fee_on, allow_blackout: !!f.allow_blackout, dropoff_time: f.service_type === "tour" ? f.dropoff_time || null : null });
       toast.success(`Quote ${data.id} sent · ${money(data.total)}${data.text_sent ? " · texted" : ""}`);
       onClose();
     } catch (err) {
@@ -485,6 +485,13 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
             <label className="inline-flex items-center gap-2"><input type="checkbox" checked={!!f.text_pay_link} onChange={set("text_pay_link")} data-testid="new-booking-text-paylink" /> Text the guest a tap-to-pay link {!f.customer_phone?.trim() && <span className="text-xs text-[#94a3b8]">(add a phone number)</span>}</label>
           )}
         </div>
+        {(["taxi", "tour", "rental"].includes(f.service_type) || Number(f.trip_cost) > 0) && (
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-[#059669]/50 bg-emerald-50/50 px-3 py-2 text-sm text-[#0B3B5C]" data-testid="new-booking-quote-discount-row">
+            <span><b>Quote discount ($)</b> <span className="text-xs text-[#64748B]">optional · only used when you send as a quote</span></span>
+            <input type="number" min="0" step="0.5" value={f.admin_discount} onChange={(e) => setF((x) => ({ ...x, admin_discount: e.target.value }))}
+              className="w-24 px-2 py-1 border border-[#E2E8F0] rounded text-right" placeholder="0" data-testid="new-booking-quote-discount" />
+          </label>
+        )}
         <button type="submit" disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#0B3B5C] text-white py-2.5 text-sm font-bold disabled:opacity-60" data-testid="new-booking-submit">
           <Plus className="w-4 h-4" /> {busy ? "Creating…" : "Create booking"}
         </button>

@@ -472,8 +472,9 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const acctDiscount = activeDiscount(authUser);
   const discountPct = acctDiscount ? Number(acctDiscount.pct || 10) : 0;
   const welcomeAmt = acctDiscount ? Math.round(Math.max(0, total - rentalDeposit - tipAmount) * discountPct) / 100 : 0;
-  const ONLINE_DISCOUNT = siteCfg.online_discount_enabled === false ? 0 : Number(siteCfg.online_discount_usd ?? 5);
+  const ONLINE_PCT = siteCfg.online_discount_enabled === false ? 0 : Number(siteCfg.online_discount_pct ?? 5);
   const ONLINE_DISCOUNT_MIN = Number(siteCfg.online_discount_min_usd ?? 40);
+  const ONLINE_DISCOUNT = Math.round(Math.max(0, total - rentalDeposit - tipAmount) * ONLINE_PCT) / 100;
   const onlineEligible = ONLINE_DISCOUNT > 0 && (serviceType === "taxi" || serviceType === "tour") && (total - rentalDeposit - tipAmount) >= ONLINE_DISCOUNT_MIN;
   const holidayRaw = holidayCode ? Math.round(Math.max(0, total - rentalDeposit - tipAmount) * holidayCode.pct) / 100 : 0;
   const onlineAmt = onlineEligible && welcomeAmt <= ONLINE_DISCOUNT && holidayRaw < ONLINE_DISCOUNT ? ONLINE_DISCOUNT : 0;
@@ -1340,8 +1341,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
               </div>
 
               {!onlineAmt && <DiscountBadge variant="checkout" />}
-              {(serviceType === "taxi" || serviceType === "tour") && ONLINE_DISCOUNT > 0 && !onlineAmt && !discountAmt && !holidayAmt && (
-                <div className="text-[11px] text-[#64748B]" data-testid="online-discount-hint">Bookings of ${ONLINE_DISCOUNT_MIN}+ save ${ONLINE_DISCOUNT} when booked online.</div>
+              {(serviceType === "taxi" || serviceType === "tour") && ONLINE_PCT > 0 && !onlineAmt && !discountAmt && !holidayAmt && (
+                <div className="text-[11px] text-[#64748B]" data-testid="online-discount-hint">Bookings of ${ONLINE_DISCOUNT_MIN}+ save {ONLINE_PCT}% when booked online.</div>
               )}
 
               {isHolidayActive(siteCfg) && siteCfg.holiday_promo_code && (

@@ -1104,6 +1104,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Round trip return leg everywhere (online, admin manual booking, manual + catalogue quotes): return_date, return_time, return_pickup_location, return_dropoff_location (defaults reversed). Manual: return_fare auto-added (editable; auto-removed if service≠taxi or stops added). Manual quote adds "Return trip" line; catalogue uses server 10%-off rule. Shown on QuoteView, admin BookingDetailModal, confirmation email/SMS (notifications.return_leg_line), driver dispatch, 30-min return reminder now uses return pickup spot. Tested iteration_49.
 - Round-trip 10% saving now online-only: server.py create_booking skips round_trip_discount when _fees_px.ADMIN_MADE (admin catalogue quotes + their conversion). Admin quote airport-cablebeach RT fare 70 (was 63); public quote stays 63.
 - $5 online booking discount now skipped for admin-made quotes/bookings (ADMIN_MADE). Admin RT quote airport-cablebeach = $73.50 = manual booking; public quote unchanged $61.15.
+- Online booking discount is now a % (site_config online_discount_pct, default ONLINE_DISCOUNT_PCT=5) of the trip incl. fees (min $40 kept). Admin quote "Special discount" ($ off): AdminQuote.admin_discount → payload.admin_discount → BookingCreate.admin_discount (honoured only when ADMIN_MADE); manual quotes apply it before fees in _manual_fields; editable in EditQuoteDialog; carried to booking on conversion; shown in PaySummary/PrintReceipt.
+
 
 
 

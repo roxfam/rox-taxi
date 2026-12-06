@@ -159,6 +159,7 @@ def annotate_promo(doc: Dict[str, Any]) -> Dict[str, Any]:
 
 class BookingCreate(BaseModel):
     quote_only: bool = False
+    admin_discount: float = Field(0, ge=0, le=100000)  # honoured only for admin-made quotes
     service_type: str = Field(..., pattern="^(taxi|tour|rental)$")
     item_id: str
     item_name: str
@@ -267,7 +268,7 @@ CLOSED_APPLIES_TO = {"taxi", "rental"}
 # Default values; a `weekend_surcharge` dict in `site_config` can override:
 #   {enabled: bool, amount_usd: float, service_types: [str]}
 WEEKEND_SURCHARGE_USD = 15.0
-ONLINE_DISCOUNT_USD = 5.0
+ONLINE_DISCOUNT_PCT = 5.0
 ONLINE_DISCOUNT_MIN_USD = 40.0
 WEEKEND_SURCHARGE_APPLIES_TO = {"taxi", "tour"}
 
@@ -3307,13 +3308,14 @@ async def create_booking(req: BookingCreate, request: Request):
             booking["promotion_discount"] = promo_discount
             computed_total = round(computed_total - promo_discount, 2)
 
-    # ── $5 online-booking discount (taxi + tour, $40+, never stacked) ──
+    # ── Online-booking discount: % of the trip (taxi + tour, min spend, never stacked) ──
     online_discount = 0.0
-    _od_cfg = await db.site_config.find_one({"_id": "main"}, {"online_discount_enabled": 1, "online_discount_usd": 1, "online_discount_min_usd": 1}) or {}
-    _od_amt = float(_od_cfg.get("online_discount_usd") if _od_cfg.get("online_discount_usd") is not None else ONLINE_DISCOUNT_USD)
+    _od_cfg = await db.site_config.find_one({"_id": "main"}, {"online_discount_enabled": 1, "online_discount_pct": 1, "online_discount_min_usd": 1}) or {}
+    _od_pct = float(_od_cfg.get("online_discount_pct") if _od_cfg.get("online_discount_pct") is not None else ONLINE_DISCOUNT_PCT)
     _od_min = float(_od_cfg.get("online_discount_min_usd") if _od_cfg.get("online_discount_min_usd") is not None else ONLINE_DISCOUNT_MIN_USD)
-    if req.service_type in ("taxi", "tour") and not _fees_px.ADMIN_MADE.get() and _od_cfg.get("online_discount_enabled", True) and _od_amt > 0:
+    if req.service_type in ("taxi", "tour") and not _fees_px.ADMIN_MADE.get() and _od_cfg.get("online_discount_enabled", True) and _od_pct > 0:
         pre = round(max(0.0, computed_total + promo_discount - deposit_amount - tip_amount), 2)
+        _od_amt = round(pre * _od_pct / 100.0, 2)
         if pre >= _od_min and promo_discount < _od_amt:
             if promo_discount > 0:
                 computed_total = round(computed_total + promo_discount, 2)
@@ -3323,6 +3325,13 @@ async def create_booking(req: BookingCreate, request: Request):
             online_discount = round(min(_od_amt, pre), 2)
             booking["online_discount"] = online_discount
             computed_total = round(computed_total - online_discount, 2)
+
+    # ── Admin "special discount" on admin-made quotes (fixed $ off) ──
+    if _fees_px.ADMIN_MADE.get() and float(req.admin_discount or 0) > 0:
+        _ad = round(min(float(req.admin_discount), max(0.0, computed_total - deposit_amount - tip_amount)), 2)
+        if _ad > 0:
+            booking["admin_discount"] = _ad
+            computed_total = round(computed_total - _ad, 2)
 
     # ── One-time 10% signup welcome discount ────────────────────────────
     if req.quote_only:
@@ -3339,7 +3348,7 @@ async def create_booking(req: BookingCreate, request: Request):
         pct = float((_welcome_user.get("welcome_discount") or {}).get("pct") or 10)
         welcome_amt = round(discountable * pct / 100.0, 2)
         if welcome_amt <= online_discount:
-            _welcome_user = None  # $5 online saves more; keep their welcome offer for later
+            _welcome_user = None  # online discount saves more; keep their welcome offer for later
     if _welcome_user:
         claimed = await db.users.update_one(
             {"_id": _welcome_user["_id"], "welcome_discount.status": "available"},

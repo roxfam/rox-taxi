@@ -13,7 +13,7 @@ const pick = (q) => ({
   passengers: q.passengers || q.payload?.passengers || 1, notes: q.payload?.notes || "", dropoff_time: q.dropoff_time || "",
   item_name: q.item_name || "", trip_cost: q.trip_cost ?? q.payload?.trip_cost ?? "", per_person: !!(q.per_person ?? q.payload?.per_person),
   deposit_pct: q.deposit_pct ?? q.payload?.deposit_pct ?? "", no_vat: !!q.no_vat, processing_fee_on: q.processing_fee_on ?? q.payload?.processing_fee_on ?? ((q.lines || []).some((l) => /processing/i.test(l.label)) || null),
-  tip_amount: q.payload?.tip_amount || "",
+  tip_amount: q.payload?.tip_amount || "", admin_discount: q.payload?.admin_discount || "",
 });
 
 export default function EditQuoteDialog({ qid, onClose, onSaved }) {
@@ -32,7 +32,7 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, passengers: Number(f.passengers) || 1, tip_amount: Number(f.tip_amount) || 0,
+      const body = { ...f, passengers: Number(f.passengers) || 1, tip_amount: Number(f.tip_amount) || 0, admin_discount: Number(f.admin_discount) || 0,
         trip_cost: f.trip_cost === "" ? null : Number(f.trip_cost), deposit_pct: Number(f.deposit_pct) || 0 };
       const { data } = await api.put(`/admin/quotes/${qid}`, body);
       toast.success(`Quote ${qid} updated \u00b7 ${money(data.total)}`);
@@ -75,6 +75,7 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
               {manual && <Field label="Trip cost ($)"><input type="number" min="0" step="0.01" value={f.trip_cost} onChange={set("trip_cost")} className={inp} data-testid="edit-quote-cost" /></Field>}
               {manual && <Field label="Deposit %"><input type="number" min="0" max="90" value={f.deposit_pct} onChange={set("deposit_pct")} className={inp} data-testid="edit-quote-deposit" /></Field>}
               {!cb && <Field label="Gratuity ($)"><input type="number" min="0" step="0.01" value={f.tip_amount} onChange={set("tip_amount")} className={inp} data-testid="edit-quote-tip" /></Field>}
+              {!cb && <Field label="Quote discount ($)"><input type="number" min="0" step="0.5" value={f.admin_discount} onChange={set("admin_discount")} className={inp} data-testid="edit-quote-discount" /></Field>}
             </div>
             {cb ? <p className="text-[11px] text-[#64748B]">Cable Beach quotes: only guest details can change here. Create a new quote to change the price.</p> : (
             <div className="flex flex-wrap gap-4 text-sm text-[#0B3B5C]">
