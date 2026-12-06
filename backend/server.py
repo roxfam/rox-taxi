@@ -3131,9 +3131,11 @@ async def create_booking(req: BookingCreate, request: Request):
                 booking["round_trip_price_override"] = _rt_override
             else:
                 round_trip_fare_addition = base
-                round_trip_discount = round((base * 2) * ROUND_TRIP_DISCOUNT_PCT, 2)
+                # 10% round-trip saving is online-only; admin quotes charge full price both legs.
+                round_trip_discount = 0.0 if _fees_px.ADMIN_MADE.get() else round((base * 2) * ROUND_TRIP_DISCOUNT_PCT, 2)
                 booking["round_trip"] = True
-                booking["round_trip_discount"] = round_trip_discount
+                if round_trip_discount:
+                    booking["round_trip_discount"] = round_trip_discount
             # Optional return date + time — helps the driver plan the
             # double-run and lets the guest see it on their confirmation.
             # `return_date` (YYYY-MM-DD) is optional; when omitted the
