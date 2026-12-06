@@ -1100,6 +1100,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Auto IndexNow: seo.auto_ping_new_sitemap() runs 90s after startup; pings Bing/Yandex/Seznam/Naver once the live sitemap serves the current page set (hash stored in site_config.indexnow_sitemap_hash). Google requires owner Search Console submit (no ping API).
 - Google Search Console verification meta tag in public/index.html via %REACT_APP_GOOGLE_SITE_VERIFICATION% (frontend secret).
 - Pay page redesign: numbered steps (1 Extras: tip + gift card, 2 Payment method radio cards Card/PayPal/Zelle with one panel at a time), itemized sticky Order summary (components/PaySummary.jsx, PayMethods.jsx). Tested iteration_48 (100% functional); mobile margin + PayPal overlap fixed after.
+- Airport arrival perks (airport → hotel/rental only, not → cruise port): booking.airport_perks (complimentary snacks + water) and opt-in booking.drinks_stop (free 15-min liquor/grocery stop, extra $1/min). Helper is_airport_arrival in server.py + components/AirportPerks.jsx; shown on Taxi cards, BookingFlow tick box, confirmation emails/SMS (notifications.airport_perks_lines) and driver dispatch trip_sheet.
+
 
 
 

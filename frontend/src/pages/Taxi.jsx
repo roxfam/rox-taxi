@@ -11,6 +11,7 @@ const ALT = alternatesFor("taxi");
 import { Car, ArrowRight, Plane, Anchor, ShoppingBag, Utensils, Palmtree, MapPin, Ship, Hotel, ChevronDown, Trophy } from "lucide-react";
 import { PromoPrice } from "../components/PromoPrice";
 import { OnlineSaveBadge } from "../components/OnlineSaveBadge";
+import { AirportPerksBadge, isAirportArrival } from "../components/AirportPerks";
 
 /**
  * Popular Nassau destinations. Each entry is mapped to the taxi service that
@@ -269,6 +270,7 @@ export default function Taxi() {
             </div>
             <h3 className="serif text-2xl text-[#0B3B5C] mt-4 leading-tight">{s.name}</h3>
             <p className="text-sm text-[#64748B] mt-2 leading-relaxed">{s.description}</p>
+            {isAirportArrival(s.id) && <AirportPerksBadge className="mt-3" />}
             <div className="mt-5 flex items-center justify-between">
               <div className="flex items-baseline gap-1.5">
                 <PromoPrice price={s.price} promo={s.promo} />

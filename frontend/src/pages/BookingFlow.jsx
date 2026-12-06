@@ -14,6 +14,7 @@ import { HolidayCodeBox } from "../components/HolidayCodeBox";
 import { isHolidayActive } from "../components/Holiday";
 import { DiscountBadge, activeDiscount } from "../components/DiscountBadge";
 import { isQuoteMode } from "../components/QuoteModeBanner";
+import { AirportPerksBox, isAirportArrival } from "../components/AirportPerks";
 import { useAuth } from "../lib/auth";
 import { trackLead, trackPurchase, trackInitiateCheckout } from "../lib/fbpixel";
 
@@ -305,6 +306,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
     return () => clearTimeout(t);
   }, [isDistanceRide, form.pickup_location, form.dropoff_location]);
   const carSeatCount = serviceType === "taxi" ? Number(form.car_seats || 0) : 0;
+  const airportArrival = serviceType === "taxi" && isAirportArrival(item?.id, form.pickup_location, form.dropoff_location);
   const carSeatFee = carSeatCount * CAR_SEAT_FEE;
   const rawBase = hasStops
     ? Number(multiQuote?.total || 0)
@@ -544,6 +546,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         days: Number(form.days) || 1,
         extra_luggage: Number(form.extra_luggage) || 0,
         car_seats: carSeatCount,
+        drinks_stop: airportArrival && !!form.drinks_stop,
         additional_drivers: Number(form.additional_drivers) || 0,
         baby_seats: Number(form.baby_seats) || 0,
         rental_airport_dropoff: !!rentalAirportDropoff,
@@ -1137,6 +1140,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                         className="w-8 h-8 rounded-full border border-[#E2E8F0] disabled:opacity-40" data-testid="car-seats-plus">+</button>
                     </span>
                   </div>
+                  {airportArrival && <AirportPerksBox checked={!!form.drinks_stop} onChange={(v) => setForm({ ...form, drinks_stop: v })} />}
                   {isDistanceRide && (
                     <div className="mt-2 text-xs border-t border-[#E2E8F0] pt-2" data-testid="distance-fare-info">
                       {distQuote?.ok

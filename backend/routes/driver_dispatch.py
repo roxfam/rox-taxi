@@ -62,6 +62,10 @@ def trip_sheet(b: dict, header: str) -> str:
     lines.append(" · ".join(extras))
     if b.get("flight_number"):
         lines.append(f"Flight: {b['flight_number']}")
+    if b.get("airport_perks"):
+        lines.append("Give guest complimentary snacks + water")
+    if b.get("drinks_stop"):
+        lines.append("** DRINKS STOP: 15 min free at liquor/grocery store, then $1/min **")
     if b.get("notes"):
         lines.append(f"Notes: {str(b['notes'])[:160]}")
     from driver_link import driver_link_url  # noqa: PLC0415

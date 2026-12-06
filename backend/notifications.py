@@ -97,6 +97,24 @@ def _fmt_money(n: float) -> str:
     return f"${n:,.2f}"
 
 
+def airport_perks_lines(b: dict) -> list:
+    out = []
+    if b.get("airport_perks"):
+        out.append("Complimentary snacks & bottled water on board")
+    if b.get("drinks_stop"):
+        out.append("Free 15-min stop to buy drinks on the way (extra time $1/min)")
+    return out
+
+
+def _perks_html(b: dict) -> str:
+    lines = airport_perks_lines(b)
+    if not lines:
+        return ""
+    items = "".join(f'<div style="color:#0B3B5C;font-size:14px;margin-top:6px;">&#10003; {x.replace("&", "&amp;")}</div>' for x in lines)
+    return (f'<div style="background:#FBF7EF;border:1px solid #F1E3C2;border-radius:16px;padding:18px 20px;margin-top:16px;">'
+            f'<div style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#8a6b1f;font-weight:800;">Your arrival perks</div>{items}</div>')
+
+
 def _booking_summary_text(b: dict) -> str:
     return (
         f"Booking {b['id']}\n"
@@ -974,7 +992,8 @@ def notify_booking_received(booking: dict, prefs: Optional[dict] = None) -> dict
         f"  Pickup: {pickup}\n"
         f"  Dropoff: {dropoff}\n"
         f"  Passengers: {booking.get('passengers', 1)}\n"
-        f"  Total: {_fmt_money(booking.get('total', 0))}\n\n"
+        f"  Total: {_fmt_money(booking.get('total', 0))}\n"
+        + "".join(f"  + {x}\n" for x in airport_perks_lines(booking)) + "\n"
         f"Once payment is complete you'll receive a full confirmation. You can also finish paying anytime at\n"
         f"https://roxtaxi.com/pay?id={booking['id']}\n\n"
         f"Questions? WhatsApp us: https://wa.me/12424322587\n"
@@ -997,6 +1016,7 @@ def notify_booking_received(booking: dict, prefs: Optional[dict] = None) -> dict
         <div style="color:#64748B;font-size:14px;margin-top:8px;">Total: <span style="color:#E86A3C;font-weight:600;">{_fmt_money(booking.get('total',0))}</span></div>
         <a href="https://roxtaxi.com/pay?id={booking['id']}" style="display:inline-block;background:#0B3B5C;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;margin-top:18px;font-size:14px;">Complete payment →</a>
       </div>
+      {_perks_html(booking)}
       <p style="color:#94a3b8;font-size:11px;margin-top:24px;">Rox Taxi Service &amp; Tours · Nassau, Bahamas · 24/7 dispatch</p>
     </div>
     """
@@ -1999,6 +2019,7 @@ def notify_booking_confirmed(booking: dict, prefs: Optional[dict] = None) -> dic
               </div>
             </div>
           </div>
+          {_perks_html(booking)}
           {_invoice_html}
         </div>
 
@@ -2077,6 +2098,9 @@ def notify_booking_confirmed(booking: dict, prefs: Optional[dict] = None) -> dic
 
     if sms_enabled and booking.get("customer_phone"):
         _tail = f" · Invoice: {_invoice_url}" if _paid else ""
+        _perks = airport_perks_lines(booking)
+        if _perks:
+            _tail += " · Perks: " + "; ".join(_perks)
         sms = (
             f"Rox Taxi: Booking {booking['id']} confirmed for {booking['item_name']} on {booking['booking_date']}. "
             f"Total {_fmt_money(booking.get('total') or booking.get('total_price') or 0)}. Pickup pass (driver scans this): {_pass_url}{_tail}"

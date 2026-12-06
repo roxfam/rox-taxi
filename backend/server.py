@@ -189,6 +189,7 @@ class BookingCreate(BaseModel):
     return_date: Optional[str] = Field(None, max_length=16)
     tip_amount: Optional[float] = Field(0, ge=0, le=1000)
     flight_number: Optional[str] = Field(None, max_length=12)
+    drinks_stop: Optional[bool] = False  # airport→hotel: free 15-min liquor/grocery stop
     cruise_ship: Optional[str] = Field(None, max_length=60)
     gift_code: Optional[str] = Field(None, max_length=32)
     promo_code: Optional[str] = Field(None, max_length=32)
@@ -2941,6 +2942,7 @@ async def create_booking(req: BookingCreate, request: Request):
         if _list is not None:
             req.price = _list
     booking = req.model_dump()
+    booking.pop("drinks_stop", None)
     booking["id"] = str(uuid.uuid4())[:8].upper()
     booking["status"] = "pending_payment" if req.payment_method == "stripe" else "confirmed"
     booking["payment_status"] = "pending"
@@ -3057,6 +3059,10 @@ async def create_booking(req: BookingCreate, request: Request):
                                     + "Solo traveler — billed at the 2-person minimum for this route.").strip(" ·")
         if req.flight_number:
             booking["flight_number"] = req.flight_number.strip().upper().replace(" ", "")
+        if is_airport_arrival(req.item_id, req.pickup_location, req.dropoff_location):
+            booking["airport_perks"] = True
+            if req.drinks_stop:
+                booking["drinks_stop"] = True
         _stops = [s.strip()[:120] for s in (req.stops or []) if s and s.strip()]
         if _stops:
             if req.round_trip:
@@ -5123,6 +5129,15 @@ def _is_airport_departure(b: dict) -> bool:
             dest = name.split(sep, 1)[1]
             return "airport" in dest or "lpia" in dest
     return False
+
+
+def is_airport_arrival(item_id, pickup, dropoff) -> bool:
+    """Airport → hotel/rental rides (not airport → cruise port)."""
+    iid = str(item_id or "").lower()
+    p, d = str(pickup or "").lower(), str(dropoff or "").lower()
+    if iid.startswith("airport-") and iid != "airport-cruiseport":
+        return not any(k in d for k in ("cruise", "airport", "lpia"))
+    return ("airport" in p or "lpia" in p) and bool(d) and not any(k in d for k in ("cruise", "airport", "lpia"))
 
 
 def _is_airport_bound(b: dict) -> bool:
