@@ -18,6 +18,7 @@ const EMPTY = {
   extra_luggage: 0, luggage_price: 3, car_seats: 0, bridge_toll: false, stops: [], trip_legs: [],
   trip_cost: "", per_person: false, deposit_pct: "", total: "", payment: "unpaid", send_confirmation: true, send_pay_link: true, text_pay_link: true,
   no_vat: false, dropoff_time: "", processing_fee_on: null, tip_pct: null, tip_amount: "",
+  round_trip: false, return_date: "", return_time: "", return_pickup_location: "", return_dropoff_location: "", return_fare: 0,
 };
 
 const input = "w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#0B3B5C]";
@@ -87,6 +88,37 @@ function DayNotice({ f, setF }) {
 }
 
 const TIP_PCTS = [10, 15, 18, 20];
+
+const r2 = (n) => Math.round(n * 100) / 100;
+
+function RoundTripBlock({ f, setF, places, oneWay }) {
+  const toggle = (on) => setF((x) => ({
+    ...x, round_trip: on, return_fare: on ? oneWay : 0,
+    total: x.total === "" && on ? r2(oneWay * 2) : x.total === "" ? x.total : Math.max(0, r2(Number(x.total) - Number(x.return_fare || 0) + (on ? oneWay : 0))),
+    return_pickup_location: x.return_pickup_location || x.dropoff_location,
+    return_dropoff_location: x.return_dropoff_location || x.pickup_location,
+  }));
+  return (
+    <div className="sm:col-span-2 rounded-lg border border-[#D4A94A]/50 bg-[#FBF7EF] p-3 space-y-2" data-testid="new-booking-round-trip">
+      <label className="flex items-center gap-2 text-sm text-[#0B3B5C] font-semibold">
+        <input type="checkbox" checked={!!f.round_trip} onChange={(e) => toggle(e.target.checked)} data-testid="new-booking-round-trip-checkbox" />
+        Round trip {oneWay > 0 && <span className="text-xs font-normal text-[#64748B]">(adds the return fare {money(oneWay)} to the total)</span>}
+      </label>
+      {f.round_trip && (
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Field label="Return pickup date"><input type="date" value={f.return_date} onChange={(e) => setF((x) => ({ ...x, return_date: e.target.value }))} className={input} data-testid="new-booking-return-date" /></Field>
+          <Field label="Return pickup time"><input type="time" value={f.return_time} onChange={(e) => setF((x) => ({ ...x, return_time: e.target.value }))} className={input} data-testid="new-booking-return-time" /></Field>
+          <Field label="Return pickup from"><LocationSelect value={f.return_pickup_location} onChange={(v) => setF((x) => ({ ...x, return_pickup_location: v }))} places={places} testid="new-booking-return-pickup" /></Field>
+          <Field label="Return drop-off at"><LocationSelect value={f.return_dropoff_location} onChange={(v) => setF((x) => ({ ...x, return_dropoff_location: v }))} places={places} testid="new-booking-return-dropoff" /></Field>
+          <Field label="Return fare ($)">
+            <input type="number" step="0.5" min="0" value={f.return_fare} className={input} data-testid="new-booking-return-fare"
+              onChange={(e) => { const v = Number(e.target.value) || 0; setF((x) => ({ ...x, return_fare: v, total: x.total === "" ? v : Math.max(0, r2(Number(x.total) - Number(x.return_fare || 0) + v)) })); }} />
+          </Field>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function GratuityPicker({ f, setF, base }) {
   const pick = (p) => setF((x) => ({ ...x, tip_pct: x.tip_pct === p ? null : p, tip_amount: x.tip_pct === p ? "" : (base * p / 100).toFixed(2) }));
@@ -202,9 +234,9 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
   const pax = Number(f.passengers) || 1;
   useEffect(() => {
     if (f.trip_cost === "") return;
-    const t = Math.round(((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1) + luggageFee + seatFee + tollFee) * 100) / 100;
-    setF((x) => (Number(x.total) === t ? x : { ...x, total: t }));
-  }, [f.trip_cost, f.per_person, pax, luggageFee, seatFee, tollFee]);
+    const t = Math.round(((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1) * (f.round_trip ? 2 : 1) + luggageFee + seatFee + tollFee) * 100) / 100;
+    setF((x) => (Number(x.total) === t ? x : { ...x, total: t, return_fare: x.round_trip ? r2((Number(x.trip_cost) || 0) * (x.per_person ? pax : 1)) : 0 }));
+  }, [f.trip_cost, f.per_person, pax, luggageFee, seatFee, tollFee, f.round_trip]);
   const setToll = (e) => setF((x) => ({ ...x, bridge_toll: e.target.checked,
     total: x.total === "" ? x.total : Math.max(0, Math.round((Number(x.total) + (e.target.checked ? 2 : -2)) * 100) / 100) }));
   const [pricing, setPricing] = useState(false);
@@ -215,13 +247,13 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
     try {
       const { data } = await api.post("/taxi/multi-quote", { points: pts, passengers: Number(f.passengers) || 1 });
       if (!data.ok) { toast.error(data.error); return; }
-      setF((x) => ({ ...x, trip_legs: data.legs, total: Math.round((data.total + luggageFee + seatFee + tollFee) * 100) / 100 }));
+      setF((x) => ({ ...x, trip_legs: data.legs, return_fare: x.round_trip ? r2(data.total) : 0, total: Math.round((data.total * (x.round_trip ? 2 : 1) + luggageFee + seatFee + tollFee) * 100) / 100 }));
     } catch { toast.error("Couldn't price this route"); } finally { setPricing(false); }
   };
   const setLeg = (n, fare) => setF((x) => {
     const legs = x.trip_legs.map((lg, k) => (k === n ? { ...lg, fare: Number(fare) || 0 } : lg));
     const sum = legs.reduce((s, lg) => s + Number(lg.fare || 0), 0);
-    return { ...x, trip_legs: legs, total: Math.round((sum + luggageFee + seatFee + tollFee) * 100) / 100 };
+    return { ...x, trip_legs: legs, return_fare: x.round_trip ? r2(sum) : 0, total: Math.round((sum * (x.round_trip ? 2 : 1) + luggageFee + seatFee + tollFee) * 100) / 100 };
   });
   const setSeats = (e) => setF((x) => {
     const v = Math.max(0, Math.min(4, Number(e.target.value) || 0));
@@ -289,6 +321,8 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
         stops: f.stops.filter((s) => s && s.trim()), passengers: pax, adults: f.service_type === "tour" ? pax : undefined,
         extra_luggage: Number(f.extra_luggage) || 0, car_seats: Number(f.car_seats) || 0, days: 1,
         notes: f.notes || null, payment_method: "stripe", tip_amount: Number(f.tip_amount) || 0,
+        ...(f.service_type === "taxi" && f.round_trip ? { round_trip: true, return_date: f.return_date || "", return_time: f.return_time || "",
+          return_pickup_location: f.return_pickup_location || null, return_dropoff_location: f.return_dropoff_location || null } : {}),
       };
       const { data } = await api.post("/admin/quotes", { payload, text_guest: !!f.customer_phone?.trim(), no_vat: !!f.no_vat, processing_fee_on: f.processing_fee_on, allow_blackout: !!f.allow_blackout, dropoff_time: f.service_type === "tour" ? f.dropoff_time || null : null });
       toast.success(`Quote ${data.id} sent · ${money(data.total)}${data.text_sent ? " · texted" : ""}`);
@@ -381,6 +415,10 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
                 </div>
               ))}
             </div>
+          )}
+          {f.service_type === "taxi" && !f.stops.length && (
+            <RoundTripBlock f={f} setF={setF} places={places}
+              oneWay={f.trip_cost !== "" ? r2((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1)) : f.trip_legs.length ? r2(f.trip_legs.reduce((s, lg) => s + Number(lg.fare || 0), 0)) : Number(items.find((x) => x.id === f.item_id)?.price || 0)} />
           )}
           <Field label="Passengers"><input type="number" min="1" max="60" value={f.passengers} onChange={set("passengers")} className={input} data-testid="new-booking-passengers" /></Field>
           {f.service_type !== "tour" && <Field label="Flight # (optional)"><input value={f.flight_number} onChange={set("flight_number")} className={input} data-testid="new-booking-flight" /></Field>}

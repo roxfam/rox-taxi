@@ -401,7 +401,7 @@ export default function Taxi() {
                   data-testid="taxi-round-trip-checkbox"
                 />
                 <span className="flex-1">
-                  <span className="block text-sm font-semibold text-[#0B3B5C]">Round trip (same-day return)</span>
+                  <span className="block text-sm font-semibold text-[#0B3B5C]">Round trip (add your return ride)</span>
                   <span className="block text-xs text-[#64748B] mt-0.5">
                     Book pickup + return together and save 10% on both legs. Perfect for cruise days, dinner runs, or airport with wait.
                   </span>
@@ -446,6 +446,26 @@ export default function Taxi() {
                       Pick the date and time you'd like us back for the return leg — same day for cruise days + dinner runs, next-day for airport runs. We'll radio the driver so they swing back on the dot. Leave blank if flexible.
                     </span>
                   </label>
+                  <div className="grid sm:grid-cols-2 gap-3 mt-3" data-testid="taxi-return-route">
+                    <LocationSelect
+                      label="Return pickup from"
+                      icon={<MapPin className="w-4 h-4 text-[#0B3B5C]" />}
+                      value={form.return_pickup_location || form.dropoff_location}
+                      onChange={(v) => setForm({ ...form, return_pickup_location: v })}
+                      options={placeOptions}
+                      placeholder="Where we collect you…"
+                      testid="taxi-return-pickup"
+                    />
+                    <LocationSelect
+                      label="Return drop-off at"
+                      icon={<ArrowRight className="w-4 h-4 text-[#E86A3C]" />}
+                      value={form.return_dropoff_location || form.pickup_location}
+                      onChange={(v) => setForm({ ...form, return_dropoff_location: v })}
+                      options={placeOptions}
+                      placeholder="Where we take you…"
+                      testid="taxi-return-dropoff"
+                    />
+                  </div>
                 </div>
               )}
 

@@ -224,6 +224,12 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
               {booking.pickup_location && <Row icon={MapPin} label="Pickup">{booking.pickup_location}</Row>}
               {booking.dropoff_location && <Row icon={MapPin} label="Drop">{booking.dropoff_location}</Row>}
               {booking.dropoff_time && <Row icon={MapPin} label="Drop-off time">{booking.dropoff_time}</Row>}
+              {booking.round_trip && (
+                <div data-testid="booking-detail-return-leg">
+                  <Row icon={MapPin} label="Return">{[String(booking.return_date || "").slice(0, 10), booking.return_time].filter(Boolean).join(" ") || "Time TBC"}</Row>
+                  <Row icon={MapPin} label="Return route">{booking.return_pickup_location || booking.dropoff_location || "—"} → {booking.return_dropoff_location || booking.pickup_location || "—"}</Row>
+                </div>
+              )}
             </InfoCard>
           )}
 

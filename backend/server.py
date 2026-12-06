@@ -187,6 +187,8 @@ class BookingCreate(BaseModel):
     # outbound booking_date's calendar date for the swing-back.
     return_time: Optional[str] = Field(None, max_length=32)
     return_date: Optional[str] = Field(None, max_length=16)
+    return_pickup_location: Optional[str] = Field(None, max_length=300)
+    return_dropoff_location: Optional[str] = Field(None, max_length=300)
     tip_amount: Optional[float] = Field(0, ge=0, le=1000)
     flight_number: Optional[str] = Field(None, max_length=12)
     drinks_stop: Optional[bool] = False  # airport→hotel: free 15-min liquor/grocery stop

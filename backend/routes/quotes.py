@@ -210,6 +210,9 @@ async def _manual_rates(p: dict) -> dict:
     return {**await fees_module.fee_rates(_db), "processing": proc}
 
 
+RETURN_KEYS = ("return_date", "return_time", "return_pickup_location", "return_dropoff_location")
+
+
 def _manual_fields(p: dict, rates: dict) -> dict:
     """Admin-priced quote: trip cost (optionally × people) + luggage + baby seats + bridge toll."""
     pax = int(p.get("passengers") or 1)
@@ -217,6 +220,9 @@ def _manual_fields(p: dict, rates: dict) -> dict:
     per = bool(p.get("per_person"))
     base = round(cost * (pax if per else 1), 2)
     lines = [{"label": f"Trip cost (${cost:,.2f} × {pax} people)" if per else "Trip cost", "amount": base}]
+    rt = bool(p.get("round_trip")) and p.get("service_type") == "taxi"
+    if rt:
+        lines.append({"label": f"Return trip{(' ' + str(p.get('return_date') or '') + ' ' + str(p.get('return_time') or '')).rstrip()}", "amount": base})
     extras = [("Luggage", round(int(p.get("extra_luggage") or 0) * float(p.get("luggage_price") or 0), 2)),
               ("Baby car seats", round(int(p.get("car_seats") or 0) * 2.0, 2)),
               ("Paradise Island bridge toll pass", 2.0 if p.get("bridge_toll") and p.get("service_type") == "taxi" else 0.0)]
@@ -237,6 +243,7 @@ def _manual_fields(p: dict, rates: dict) -> dict:
             "pickup_location": p.get("pickup_location"), "dropoff_location": p.get("dropoff_location"),
             "stops": p.get("stops") or [], "trip_legs": p.get("trip_legs") or [], "passengers": pax,
             "dropoff_time": p.get("dropoff_time") or None, "no_vat": bool(p.get("no_vat")),
+            "round_trip": rt, **({k: p.get(k) for k in RETURN_KEYS} if rt else {}),
             "processing_fee_on": p.get("processing_fee_on"),
             "per_person": per, "trip_cost": cost, "lines": lines, "total": total,
             "deposit_pct": dep_pct, "deposit_due": deposit, "balance_later": round(total - deposit, 2) if deposit else 0.0}

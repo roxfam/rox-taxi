@@ -542,6 +542,12 @@ class ManualBooking(BaseModel):
     tip_amount: float = Field(0, ge=0, le=10000)
     allow_blackout: bool = False
     dropoff_time: Optional[str] = Field(None, max_length=10)
+    round_trip: bool = False
+    return_date: Optional[str] = Field(None, max_length=16)
+    return_time: Optional[str] = Field(None, max_length=10)
+    return_pickup_location: Optional[str] = Field(None, max_length=300)
+    return_dropoff_location: Optional[str] = Field(None, max_length=300)
+    return_fare: float = Field(0, ge=0, le=100000)
     payment: str = Field("unpaid", pattern="^(unpaid|cash|zelle|card_offline)$")
     send_confirmation: bool = True
     send_pay_link: bool = False
@@ -603,6 +609,9 @@ async def admin_create_booking(req: ManualBooking, admin: str = Depends(_admin_d
     if req.text_pay_link and req.payment == "unpaid" and not (req.customer_phone or "").strip():
         raise HTTPException(400, "Guest phone is required to text a pay link")
     doc = {k: v for k, v in req.model_dump().items() if k not in ("payment", "send_confirmation", "send_pay_link", "text_pay_link")}
+    if not (req.round_trip and req.service_type == "taxi"):
+        for k in ("round_trip", "return_date", "return_time", "return_pickup_location", "return_dropoff_location", "return_fare"):
+            doc.pop(k, None)
     import fees as fees_module  # noqa: PLC0415
     fz = fees_module.compute_fees(round(req.total, 2),
                                   await fees_module.is_processing(_db, req.service_type, req.item_id or "", req.item_name or ""),

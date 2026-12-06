@@ -64,6 +64,9 @@ def trip_sheet(b: dict, header: str) -> str:
         lines.append(f"Flight: {b['flight_number']}")
     if b.get("airport_perks"):
         lines.append("Give guest complimentary snacks + water")
+    if b.get("round_trip"):
+        from notifications import return_leg_line  # noqa: PLC0415
+        lines.append(f"** {return_leg_line(b).upper()} **")
     if b.get("drinks_stop"):
         lines.append("** DRINKS STOP: 15 min free at liquor/grocery store, then $1/min **")
     if b.get("notes"):

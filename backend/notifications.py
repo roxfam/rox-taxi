@@ -97,8 +97,17 @@ def _fmt_money(n: float) -> str:
     return f"${n:,.2f}"
 
 
+def return_leg_line(b: dict) -> str:
+    if not b.get("round_trip"):
+        return ""
+    when = " ".join(x for x in (str(b.get("return_date") or "").split("T")[0], str(b.get("return_time") or "")) if x) or "time TBC"
+    frm = b.get("return_pickup_location") or b.get("dropoff_location") or "drop-off"
+    to = b.get("return_dropoff_location") or b.get("pickup_location") or "pickup"
+    return f"Return trip: {when} · {frm} → {to}"
+
+
 def airport_perks_lines(b: dict) -> list:
-    out = []
+    out = [return_leg_line(b)] if b.get("round_trip") else []
     if b.get("airport_perks"):
         out.append("Complimentary snacks & bottled water on board")
     if b.get("drinks_stop"):
@@ -112,7 +121,7 @@ def _perks_html(b: dict) -> str:
         return ""
     items = "".join(f'<div style="color:#0B3B5C;font-size:14px;margin-top:6px;">&#10003; {x.replace("&", "&amp;")}</div>' for x in lines)
     return (f'<div style="background:#FBF7EF;border:1px solid #F1E3C2;border-radius:16px;padding:18px 20px;margin-top:16px;">'
-            f'<div style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#8a6b1f;font-weight:800;">Your arrival perks</div>{items}</div>')
+            f'<div style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#8a6b1f;font-weight:800;">Your trip details</div>{items}</div>')
 
 
 def _booking_summary_text(b: dict) -> str:
@@ -2100,7 +2109,7 @@ def notify_booking_confirmed(booking: dict, prefs: Optional[dict] = None) -> dic
         _tail = f" · Invoice: {_invoice_url}" if _paid else ""
         _perks = airport_perks_lines(booking)
         if _perks:
-            _tail += " · Perks: " + "; ".join(_perks)
+            _tail += " · " + "; ".join(_perks)
         sms = (
             f"Rox Taxi: Booking {booking['id']} confirmed for {booking['item_name']} on {booking['booking_date']}. "
             f"Total {_fmt_money(booking.get('total') or booking.get('total_price') or 0)}. Pickup pass (driver scans this): {_pass_url}{_tail}"
@@ -2282,7 +2291,7 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
             f"⏰ RETURN LEG in 30 min · Booking {booking['id']}\n"
             f"Return pickup: {return_time} today\n"
             f"Guest: {booking['customer_name']} · {guest_phone}\n"
-            f"Was: {booking.get('dropoff_location','—')} → back to {booking.get('pickup_location','—')}\n"
+            f"Return: {booking.get('return_pickup_location') or booking.get('dropoff_location','—')} → {booking.get('return_dropoff_location') or booking.get('pickup_location','—')}\n"
             f"Pax: {booking.get('passengers', 1)}\n"
             f"Trip page: {driver_link_url(booking['id'])}"
         )
@@ -2292,7 +2301,7 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
 
     # ── Guest leg — friendly heads-up, no dispatch noise. ──
     if sms_enabled and guest_phone:
-        pickup = booking.get("pickup_location") or "the pickup spot"
+        pickup = booking.get("return_pickup_location") or booking.get("dropoff_location") or "the pickup spot"
         first_name = (booking.get("customer_name") or "").split(" ")[0] or "there"
         # Google Maps universal deep-link — one tap on iOS/Android/desktop
         # opens the pickup address in Maps. Uses the /?q= form because it

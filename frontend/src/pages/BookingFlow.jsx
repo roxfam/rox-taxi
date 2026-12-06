@@ -555,6 +555,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         round_trip: !!form.round_trip,
         return_time: form.round_trip ? (form.return_time || "") : "",
         return_date: form.round_trip ? (form.return_date || "") : "",
+        return_pickup_location: form.round_trip ? (form.return_pickup_location || form.dropoff_location || null) : null,
+        return_dropoff_location: form.round_trip ? (form.return_dropoff_location || form.pickup_location || null) : null,
         flight_number: form.flight_number ? form.flight_number.trim().toUpperCase().replace(/\s+/g, "") : null,
         cruise_ship: form.cruise_ship?.trim() || null,
         selected_addon_ids: (serviceType === "taxi" || serviceType === "tour") ? selectedAddonIds : undefined,
