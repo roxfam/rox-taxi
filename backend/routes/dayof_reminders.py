@@ -356,12 +356,41 @@ class BookingEdit(BaseModel):
     return_pickup_location: Optional[str] = Field(None, max_length=300)
     return_dropoff_location: Optional[str] = Field(None, max_length=300)
     return_fare: Optional[float] = Field(None, ge=0, le=100000)
+    stops: Optional[List[str]] = Field(None, max_length=25)
+    stop_fare: Optional[float] = Field(None, ge=-100000, le=100000)
     notify_guest: bool = True
 
 
 NOTIFY_FIELDS = {"booking_date": "Date & time", "pickup_location": "Pickup", "dropoff_location": "Drop-off", "round_trip": "Return trip",
-                 "return_date": "Return trip", "return_time": "Return trip"}
+                 "return_date": "Return trip", "return_time": "Return trip", "stops": "Stops"}
 RT_KEYS = ("return_date", "return_time", "return_pickup_location", "return_dropoff_location")
+PAID_STATES = ("paid", "refunded", "partially_refunded", "authorized")
+
+
+def _reprice(b: dict, changes: dict, fare: float) -> None:
+    """Add (or remove, if negative) a fare on an unpaid booking; fee/VAT scale with the fare. Stacks with earlier changes."""
+    g = lambda k: float(changes.get(k, b.get(k)) or 0)  # noqa: E731
+    sub = g("subtotal_before_tax") or max(0.0, g("total") - g("processing_fee") - g("vat_amount") - g("tip_amount"))
+    fee_r, vat_r = (g("processing_fee") / sub, g("vat_amount") / sub) if sub else (0.0, 0.0)
+    changes["subtotal_before_tax"] = round(sub + fare, 2)
+    changes["processing_fee"] = round(g("processing_fee") + fare * fee_r, 2)
+    changes["vat_amount"] = round(g("vat_amount") + fare * vat_r, 2)
+    changes["total"] = round(max(0.0, g("total") + fare * (1 + fee_r + vat_r)), 2)
+
+
+def _stop_changes(b: dict, req: "BookingEdit", changes: dict) -> None:
+    changes.pop("stops", None)
+    changes.pop("stop_fare", None)
+    if req.stops is None or b.get("service_type") != "taxi":
+        return
+    new = [s.strip()[:120] for s in req.stops if s and s.strip()]
+    if new == list(b.get("stops") or []):
+        return
+    changes["stops"] = new
+    changes["trip_legs"] = []
+    if req.stop_fare and b.get("payment_status") not in PAID_STATES:
+        _reprice(b, changes, req.stop_fare)
+        changes["stops_fare_added"] = round(float(b.get("stops_fare_added") or 0) + req.stop_fare, 2)
 
 
 def _round_trip_changes(b: dict, req: "BookingEdit", changes: dict) -> None:
@@ -370,16 +399,11 @@ def _round_trip_changes(b: dict, req: "BookingEdit", changes: dict) -> None:
         changes.pop(k, None)
     if req.round_trip is None or b.get("service_type") != "taxi":
         return
-    paid = b.get("payment_status") in ("paid", "refunded", "partially_refunded", "authorized")
+    paid = b.get("payment_status") in PAID_STATES
     f = lambda k: float(b.get(k) or 0)  # noqa: E731
-    sub = f("subtotal_before_tax") or max(0.0, f("total") - f("processing_fee") - f("vat_amount") - f("tip_amount"))
-    fee_r, vat_r = (f("processing_fee") / sub, f("vat_amount") / sub) if sub else (0.0, 0.0)
 
     def reprice(fare: float) -> None:
-        changes["subtotal_before_tax"] = round(sub + fare, 2)
-        changes["processing_fee"] = round(f("processing_fee") + fare * fee_r, 2)
-        changes["vat_amount"] = round(f("vat_amount") + fare * vat_r, 2)
-        changes["total"] = round(f("total") + fare * (1 + fee_r + vat_r), 2)
+        _reprice(b, changes, fare)
 
     if req.round_trip:
         changes["round_trip"] = True
@@ -414,7 +438,7 @@ def _change_notice(b: dict, changed: list) -> dict:
         rows = "".join(
             f'<tr><td style="padding:6px 0;color:#64748B;font-size:12px;">{lbl}</td>'
             f'<td style="padding:6px 0;color:#0B3B5C;font-weight:700;text-align:right;">{e(val)}</td></tr>'
-            for lbl, val in (("Date & time", when), ("Pickup", pickup), ("Drop-off", dropoff), ("Return trip", ret)) if val)
+            for lbl, val in (("Date & time", when), ("Pickup", pickup), ("Stops", ", ".join(b.get("stops") or [])), ("Drop-off", dropoff), ("Return trip", ret)) if val)
         html = f"""<!DOCTYPE html><html><body style="margin:0;background:#F3F4F6;">
 <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;background:#FAF9F6;">
 <div style="background:linear-gradient(135deg,#0B3B5C,#132a4a);padding:30px;color:#fff;">
@@ -450,6 +474,7 @@ async def admin_edit_booking(booking_id: str, req: BookingEdit, admin: str = Dep
         amount = round(changes.pop("total"), 2)
         changes["total_price" if ("total_price" in b and "total" not in b) else "total"] = amount
     _round_trip_changes(b, req, changes)
+    _stop_changes(b, req, changes)
     diff = {k: {"from": b.get(k), "to": v} for k, v in changes.items() if b.get(k) != v}
     if not diff:
         return {"updated": False, "booking": b}

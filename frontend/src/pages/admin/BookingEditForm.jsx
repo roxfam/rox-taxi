@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Save, X } from "lucide-react";
+import { Plus, Save, X } from "lucide-react";
 import { api } from "../../lib/api";
 
 const FIELDS = [
@@ -25,9 +25,65 @@ function previewTotal(b, form) {
   const sub = n("subtotal_before_tax") || Math.max(0, cur - n("processing_fee") - n("vat_amount") - n("tip_amount"));
   const rate = sub ? (n("processing_fee") + n("vat_amount")) / sub : 0;
   if (PAID.includes(b.payment_status)) return null;
-  if (form.round_trip && !b.round_trip) return { cur, next: Math.round((cur + Number(form.return_fare || 0) * (1 + rate)) * 100) / 100 };
-  if (!form.round_trip && b.round_trip && n("return_fare_added")) return { cur, next: Math.round((cur - n("return_fare_added") * (1 + rate)) * 100) / 100 };
-  return null;
+  let fare = 0;
+  if (form.round_trip && !b.round_trip) fare += Number(form.return_fare || 0);
+  if (!form.round_trip && b.round_trip) fare -= n("return_fare_added");
+  const stopsChanged = JSON.stringify((form.stops || []).filter((s) => s.trim())) !== JSON.stringify(b.stops || []);
+  if (stopsChanged) fare += Number(form.stop_fare || 0);
+  if (!fare) return null;
+  return { cur, next: Math.max(0, Math.round((cur + fare * (1 + rate)) * 100) / 100) };
+}
+
+function TotalPreview({ booking, form }) {
+  const p = previewTotal(booking, form);
+  return p && (
+    <div className="flex items-center justify-between rounded-md bg-[#0B3B5C] text-white px-3 py-2 text-sm" data-testid="booking-edit-total-preview">
+      <span>New total after saving</span>
+      <span className="mono"><span className="line-through opacity-60 mr-2">${p.cur.toFixed(2)}</span><b>${p.next.toFixed(2)}</b></span>
+    </div>
+  );
+}
+
+function StopsEdit({ booking, form, setForm, input }) {
+  const [pricing, setPricing] = useState(false);
+  const paid = PAID.includes(booking.payment_status);
+  const setStop = (i, v) => setForm((f) => ({ ...f, stops: f.stops.map((s, k) => (k === i ? v : s)) }));
+  const price = async () => {
+    const route = (stops) => [form.pickup_location, ...stops, form.dropoff_location].map((p) => String(p || "").trim());
+    const now = route(form.stops.filter((s) => s.trim()));
+    if (now.some((p) => !p)) { toast.error("Fill in pickup, every stop and drop-off first"); return; }
+    setPricing(true);
+    try {
+      const [a, b] = await Promise.all([route(booking.stops || []), now].map((points) => api.post("/taxi/multi-quote", { points, passengers: Number(form.passengers) || 1 })));
+      if (!a.data.ok || !b.data.ok) { toast.error(a.data.error || b.data.error || "Couldn't price this route"); return; }
+      setForm((f) => ({ ...f, stop_fare: Math.round((b.data.total - a.data.total) * 100) / 100 }));
+    } catch { toast.error("Couldn't price this route"); } finally { setPricing(false); }
+  };
+  return (
+    <div className="rounded-lg border border-[#E2E8F0] bg-white p-3 space-y-2" data-testid="booking-edit-stops">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-[#0B3B5C] font-semibold">Stops on the way</span>
+        <button type="button" onClick={() => setForm((f) => ({ ...f, stops: [...f.stops, ""] }))} disabled={form.stops.length >= 10}
+          className="text-xs font-semibold text-[#0B3B5C] inline-flex items-center gap-1 disabled:opacity-40" data-testid="booking-edit-add-stop"><Plus className="w-3.5 h-3.5" /> Add stop</button>
+      </div>
+      {form.stops.map((s, i) => (
+        <div key={i} className="flex gap-2">
+          <input value={s} onChange={(e) => setStop(i, e.target.value)} placeholder={`Stop ${i + 1}`} className={input} data-testid={`booking-edit-stop-${i}`} />
+          <button type="button" onClick={() => setForm((f) => ({ ...f, stops: f.stops.filter((_, k) => k !== i) }))} className="px-2 text-[#B91C1C]" aria-label="Remove stop" data-testid={`booking-edit-remove-stop-${i}`}><X className="w-4 h-4" /></button>
+        </div>
+      ))}
+      {JSON.stringify(form.stops.filter((x) => x.trim())) !== JSON.stringify(booking.stops || []) && (paid ? (
+        <p className="text-xs text-[#B45309]" data-testid="booking-edit-stop-paid-note">This booking is already paid, so the price stays the same. Collect any extra fare separately or edit the total.</p>
+      ) : (
+        <div className="flex items-end gap-2">
+          <label className="flex-1 text-xs text-[#64748B] font-semibold">Fare change for the stops ($) <span className="font-normal">added with its fee/VAT; negative takes money off</span>
+            <input type="number" step="0.5" value={form.stop_fare} onChange={(e) => setForm((f) => ({ ...f, stop_fare: e.target.value }))} className={`${input} mt-1`} data-testid="booking-edit-stop-fare" />
+          </label>
+          <button type="button" onClick={price} disabled={pricing} className="rounded-full border border-[#0B3B5C] text-[#0B3B5C] px-3 py-2 text-xs font-bold disabled:opacity-50" data-testid="booking-edit-price-stops">{pricing ? "Pricing…" : "Calculate by distance"}</button>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function RoundTripEdit({ booking, form, setForm, input }) {
@@ -57,12 +113,6 @@ function RoundTripEdit({ booking, form, setForm, input }) {
           {adding && paid && <p className="sm:col-span-2 text-xs text-[#B45309]" data-testid="booking-edit-return-paid-note">This booking is already paid, so the price stays the same. Collect the return fare separately or edit the total.</p>}
         </div>
       )}
-      {(() => { const p = previewTotal(booking, form); return p && (
-        <div className="flex items-center justify-between rounded-md bg-[#0B3B5C] text-white px-3 py-2 text-sm" data-testid="booking-edit-total-preview">
-          <span>New total after saving</span>
-          <span className="mono"><span className="line-through opacity-60 mr-2">${p.cur.toFixed(2)}</span><b>${p.next.toFixed(2)}</b></span>
-        </div>
-      ); })()}
     </div>
   );
 }
@@ -85,6 +135,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
     return_date: String(booking.return_date || "").slice(0, 10), return_time: booking.return_time || "",
     return_pickup_location: booking.return_pickup_location || "", return_dropoff_location: booking.return_dropoff_location || "",
     return_fare: Number(booking.subtotal_before_tax || booking.price || 0) || "",
+    stops: [...(booking.stops || [])], stop_fare: "",
   });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -98,8 +149,10 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       body.total = body.total === "" ? null : Number(body.total);
       const rtChanged = form.round_trip !== !!booking.round_trip;
       if (rtChanged && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
-      if (booking.service_type !== "taxi") { ["round_trip", "return_date", "return_time", "return_pickup_location", "return_dropoff_location", "return_fare"].forEach((k) => delete body[k]); }
-      else body.return_fare = Number(body.return_fare) || 0;
+      if (booking.service_type !== "taxi") { ["round_trip", "return_date", "return_time", "return_pickup_location", "return_dropoff_location", "return_fare", "stops", "stop_fare"].forEach((k) => delete body[k]); }
+      else { body.return_fare = Number(body.return_fare) || 0; body.stop_fare = Number(body.stop_fare) || 0; body.stops = body.stops.filter((s) => s.trim()); }
+      const stopsChanged = booking.service_type === "taxi" && JSON.stringify(body.stops || []) !== JSON.stringify(booking.stops || []);
+      if (stopsChanged && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
       const { data } = await api.patch(`/admin/bookings/${booking.id}/details`, body);
       toast.success(data.updated ? `Saved: ${data.changed.join(", ")}${data.guest_notified ? " · guest notified" : ""}` : "No changes");
       onSaved?.(data.booking);
@@ -129,7 +182,9 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
           </label>
         ))}
       </div>
+      {booking.service_type === "taxi" && <StopsEdit booking={booking} form={form} setForm={setForm} input={input} />}
       {booking.service_type === "taxi" && <RoundTripEdit booking={booking} form={form} setForm={setForm} input={input} />}
+      <TotalPreview booking={booking} form={form} />
       <label className="block text-xs text-[#64748B] font-semibold">
         Notes
         <textarea value={form.notes} onChange={set("notes")} rows={2} className={`${input} mt-1`} data-testid="booking-edit-notes" />
@@ -142,7 +197,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
             onChange={(e) => setForm((f) => ({ ...f, notify_guest: e.target.checked }))}
             data-testid="booking-edit-notify-guest"
           />
-          Text + email the guest if date, time, pickup or return trip changes
+          Text + email the guest if date, time, pickup, stops or return trip changes
         </label>
         <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] px-4 py-2 text-xs font-bold text-[#64748B]" data-testid="booking-edit-cancel">
