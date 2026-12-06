@@ -350,22 +350,63 @@ class BookingEdit(BaseModel):
     total: Optional[float] = Field(None, ge=0, le=100000)
     item_name: Optional[str] = Field(None, max_length=200)
     dropoff_time: Optional[str] = Field(None, max_length=10)
+    round_trip: Optional[bool] = None
+    return_date: Optional[str] = Field(None, max_length=16)
+    return_time: Optional[str] = Field(None, max_length=10)
+    return_pickup_location: Optional[str] = Field(None, max_length=300)
+    return_dropoff_location: Optional[str] = Field(None, max_length=300)
+    return_fare: Optional[float] = Field(None, ge=0, le=100000)
     notify_guest: bool = True
 
 
-NOTIFY_FIELDS = {"booking_date": "Date & time", "pickup_location": "Pickup", "dropoff_location": "Drop-off"}
+NOTIFY_FIELDS = {"booking_date": "Date & time", "pickup_location": "Pickup", "dropoff_location": "Drop-off", "round_trip": "Return trip",
+                 "return_date": "Return trip", "return_time": "Return trip"}
+RT_KEYS = ("return_date", "return_time", "return_pickup_location", "return_dropoff_location")
+
+
+def _round_trip_changes(b: dict, req: "BookingEdit", changes: dict) -> None:
+    """Add/remove a return leg on an existing taxi booking; re-prices unpaid bookings (fee/VAT scaled to the fare)."""
+    for k in ("round_trip", "return_fare", *RT_KEYS):
+        changes.pop(k, None)
+    if req.round_trip is None or b.get("service_type") != "taxi":
+        return
+    paid = b.get("payment_status") in ("paid", "refunded", "partially_refunded", "authorized")
+    f = lambda k: float(b.get(k) or 0)  # noqa: E731
+    sub = f("subtotal_before_tax") or max(0.0, f("total") - f("processing_fee") - f("vat_amount") - f("tip_amount"))
+    fee_r, vat_r = (f("processing_fee") / sub, f("vat_amount") / sub) if sub else (0.0, 0.0)
+
+    def reprice(fare: float) -> None:
+        changes["subtotal_before_tax"] = round(sub + fare, 2)
+        changes["processing_fee"] = round(f("processing_fee") + fare * fee_r, 2)
+        changes["vat_amount"] = round(f("vat_amount") + fare * vat_r, 2)
+        changes["total"] = round(f("total") + fare * (1 + fee_r + vat_r), 2)
+
+    if req.round_trip:
+        changes["round_trip"] = True
+        for k in RT_KEYS:
+            v = getattr(req, k)
+            changes[k] = (v or "").strip() or (b.get("dropoff_location") if k == "return_pickup_location" else b.get("pickup_location") if k == "return_dropoff_location" else "")
+        if not b.get("round_trip") and not paid and req.return_fare:
+            changes["return_fare_added"] = round(req.return_fare, 2)
+            reprice(req.return_fare)
+    elif b.get("round_trip"):
+        changes["round_trip"] = False
+        if not paid and f("return_fare_added"):
+            reprice(-f("return_fare_added"))
+            changes["return_fare_added"] = 0.0
 
 
 def _change_notice(b: dict, changed: list) -> dict:
     """Email + SMS the guest that their date/time/pickup changed."""
-    from notifications import send_email, send_sms  # noqa: PLC0415
+    from notifications import return_leg_line, send_email, send_sms  # noqa: PLC0415
+    ret = return_leg_line(b).replace("Return trip: ", "")
     first = (b.get("customer_name") or "there").split(" ")[0] or "there"
     item = b.get("item_name") or "your Rox booking"
     dt = _local_dt(b.get("booking_date"))
     when = dt.strftime("%a %b %-d at %-I:%M %p") if dt else ""
     pickup = b.get("pickup_location") or ""
     dropoff = b.get("dropoff_location") or ""
-    what = ", ".join(NOTIFY_FIELDS[c].lower() for c in changed)
+    what = ", ".join(dict.fromkeys(NOTIFY_FIELDS[c].lower() for c in changed))
     track = f"{_site_url()}/track?id={b['id']}"
     report = {"email": {"sent": False}, "sms": {"sent": False}, "changed": changed}
     if b.get("customer_email"):
@@ -373,7 +414,7 @@ def _change_notice(b: dict, changed: list) -> dict:
         rows = "".join(
             f'<tr><td style="padding:6px 0;color:#64748B;font-size:12px;">{lbl}</td>'
             f'<td style="padding:6px 0;color:#0B3B5C;font-weight:700;text-align:right;">{e(val)}</td></tr>'
-            for lbl, val in (("Date & time", when), ("Pickup", pickup), ("Drop-off", dropoff)) if val)
+            for lbl, val in (("Date & time", when), ("Pickup", pickup), ("Drop-off", dropoff), ("Return trip", ret)) if val)
         html = f"""<!DOCTYPE html><html><body style="margin:0;background:#F3F4F6;">
 <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;background:#FAF9F6;">
 <div style="background:linear-gradient(135deg,#0B3B5C,#132a4a);padding:30px;color:#fff;">
@@ -392,7 +433,7 @@ def _change_notice(b: dict, changed: list) -> dict:
                                      category="confirmation")
     if b.get("customer_phone"):
         sms = (f"Rox: Hi {first}, your booking {b['id']} was updated — "
-               f"{when}{' from ' + pickup if pickup else ''}. Reply YES to confirm. {track}")
+               f"{when}{' from ' + pickup if pickup else ''}{'. Return: ' + ret if ret else ''}. Reply YES to confirm. {track}")
         report["sms"] = send_sms(b["customer_phone"], sms[:600])
     return report
 
@@ -408,12 +449,15 @@ async def admin_edit_booking(booking_id: str, req: BookingEdit, admin: str = Dep
     if "total" in changes:
         amount = round(changes.pop("total"), 2)
         changes["total_price" if ("total_price" in b and "total" not in b) else "total"] = amount
+    _round_trip_changes(b, req, changes)
     diff = {k: {"from": b.get(k), "to": v} for k, v in changes.items() if b.get(k) != v}
     if not diff:
         return {"updated": False, "booking": b}
     update = {"$set": changes, "$push": {"edit_history": {"at": _now_iso(), "by": admin, "changes": diff}}}
     if "booking_date" in diff:
         update["$unset"] = {"dayof_reminder_sent_at": ""}
+    if any(k in diff for k in ("round_trip", "return_date", "return_time")):
+        update.setdefault("$unset", {})["return_leg_nudge_sent_at"] = ""
     await _db.bookings.update_one({"id": booking_id}, update)
     fresh = await _db.bookings.find_one({"id": booking_id}, {"_id": 0})
     notice = None

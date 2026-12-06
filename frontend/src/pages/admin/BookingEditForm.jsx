@@ -17,6 +17,38 @@ const FIELDS = [
 ];
 
 const toLocalInput = (iso) => (iso ? String(iso).replace("Z", "").slice(0, 16) : "");
+const PAID = ["paid", "refunded", "partially_refunded", "authorized"];
+
+function RoundTripEdit({ booking, form, setForm, input }) {
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const adding = form.round_trip && !booking.round_trip;
+  const paid = PAID.includes(booking.payment_status);
+  const toggle = (e) => setForm((f) => ({ ...f, round_trip: e.target.checked,
+    return_pickup_location: f.return_pickup_location || f.dropoff_location, return_dropoff_location: f.return_dropoff_location || f.pickup_location }));
+  return (
+    <div className="rounded-lg border border-[#D4A94A]/50 bg-white p-3 space-y-2" data-testid="booking-edit-round-trip">
+      <label className="flex items-center gap-2 text-sm text-[#0B3B5C] font-semibold">
+        <input type="checkbox" checked={form.round_trip} onChange={toggle} data-testid="booking-edit-round-trip-checkbox" /> Round trip
+        {!form.round_trip && booking.round_trip && <span className="text-xs font-normal text-[#64748B]">(removing the return {paid ? "keeps the paid total" : "takes its fare off the total"})</span>}
+      </label>
+      {form.round_trip && (
+        <div className="grid sm:grid-cols-2 gap-3">
+          {[["return_date", "Return pickup date", "date"], ["return_time", "Return pickup time", "time"], ["return_pickup_location", "Return pickup from"], ["return_dropoff_location", "Return drop-off at"]].map(([k, l, t]) => (
+            <label key={k} className="text-xs text-[#64748B] font-semibold">{l}
+              <input type={t || "text"} value={form[k]} onChange={set(k)} className={`${input} mt-1`} data-testid={`booking-edit-${k.replace(/_/g, "-")}`} />
+            </label>
+          ))}
+          {adding && !paid && (
+            <label className="text-xs text-[#64748B] font-semibold">Return fare ($) <span className="font-normal">added to the total with its fee/VAT</span>
+              <input type="number" step="0.5" min="0" value={form.return_fare} onChange={set("return_fare")} className={`${input} mt-1`} data-testid="booking-edit-return-fare" />
+            </label>
+          )}
+          {adding && paid && <p className="sm:col-span-2 text-xs text-[#B45309]" data-testid="booking-edit-return-paid-note">This booking is already paid, so the price stays the same. Collect the return fare separately or edit the total.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function BookingEditForm({ booking, onSaved, onCancel }) {
   const [form, setForm] = useState({
@@ -32,6 +64,10 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
     total: booking.total || booking.total_price || "",
     notes: booking.notes || "",
     notify_guest: true,
+    round_trip: !!booking.round_trip,
+    return_date: String(booking.return_date || "").slice(0, 10), return_time: booking.return_time || "",
+    return_pickup_location: booking.return_pickup_location || "", return_dropoff_location: booking.return_dropoff_location || "",
+    return_fare: Number(booking.subtotal_before_tax || booking.price || 0) || "",
   });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -43,6 +79,10 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       const body = { ...form };
       body.passengers = body.passengers === "" ? null : Number(body.passengers);
       body.total = body.total === "" ? null : Number(body.total);
+      const rtChanged = form.round_trip !== !!booking.round_trip;
+      if (rtChanged && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
+      if (booking.service_type !== "taxi") { ["round_trip", "return_date", "return_time", "return_pickup_location", "return_dropoff_location", "return_fare"].forEach((k) => delete body[k]); }
+      else body.return_fare = Number(body.return_fare) || 0;
       const { data } = await api.patch(`/admin/bookings/${booking.id}/details`, body);
       toast.success(data.updated ? `Saved: ${data.changed.join(", ")}${data.guest_notified ? " · guest notified" : ""}` : "No changes");
       onSaved?.(data.booking);
@@ -72,6 +112,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
           </label>
         ))}
       </div>
+      {booking.service_type === "taxi" && <RoundTripEdit booking={booking} form={form} setForm={setForm} input={input} />}
       <label className="block text-xs text-[#64748B] font-semibold">
         Notes
         <textarea value={form.notes} onChange={set("notes")} rows={2} className={`${input} mt-1`} data-testid="booking-edit-notes" />
@@ -84,7 +125,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
             onChange={(e) => setForm((f) => ({ ...f, notify_guest: e.target.checked }))}
             data-testid="booking-edit-notify-guest"
           />
-          Text + email the guest if date, time or pickup changes
+          Text + email the guest if date, time, pickup or return trip changes
         </label>
         <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] px-4 py-2 text-xs font-bold text-[#64748B]" data-testid="booking-edit-cancel">

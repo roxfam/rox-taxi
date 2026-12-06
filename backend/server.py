@@ -2946,6 +2946,7 @@ async def create_booking(req: BookingCreate, request: Request):
             req.price = _list
     booking = req.model_dump()
     booking.pop("drinks_stop", None)
+    booking.pop("admin_discount", None)
     booking["id"] = str(uuid.uuid4())[:8].upper()
     booking["status"] = "pending_payment" if req.payment_method == "stripe" else "confirmed"
     booking["payment_status"] = "pending"
