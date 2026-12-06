@@ -3312,7 +3312,7 @@ async def create_booking(req: BookingCreate, request: Request):
     _od_cfg = await db.site_config.find_one({"_id": "main"}, {"online_discount_enabled": 1, "online_discount_usd": 1, "online_discount_min_usd": 1}) or {}
     _od_amt = float(_od_cfg.get("online_discount_usd") if _od_cfg.get("online_discount_usd") is not None else ONLINE_DISCOUNT_USD)
     _od_min = float(_od_cfg.get("online_discount_min_usd") if _od_cfg.get("online_discount_min_usd") is not None else ONLINE_DISCOUNT_MIN_USD)
-    if req.service_type in ("taxi", "tour") and _od_cfg.get("online_discount_enabled", True) and _od_amt > 0:
+    if req.service_type in ("taxi", "tour") and not _fees_px.ADMIN_MADE.get() and _od_cfg.get("online_discount_enabled", True) and _od_amt > 0:
         pre = round(max(0.0, computed_total + promo_discount - deposit_amount - tip_amount), 2)
         if pre >= _od_min and promo_discount < _od_amt:
             if promo_discount > 0:

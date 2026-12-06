@@ -1103,6 +1103,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Airport arrival perks (airport → hotel/rental only, not → cruise port): booking.airport_perks (complimentary snacks + water) and opt-in booking.drinks_stop (free 15-min liquor/grocery stop, extra $1/min). Helper is_airport_arrival in server.py + components/AirportPerks.jsx; shown on Taxi cards, BookingFlow tick box, confirmation emails/SMS (notifications.airport_perks_lines) and driver dispatch trip_sheet.
 - Round trip return leg everywhere (online, admin manual booking, manual + catalogue quotes): return_date, return_time, return_pickup_location, return_dropoff_location (defaults reversed). Manual: return_fare auto-added (editable; auto-removed if service≠taxi or stops added). Manual quote adds "Return trip" line; catalogue uses server 10%-off rule. Shown on QuoteView, admin BookingDetailModal, confirmation email/SMS (notifications.return_leg_line), driver dispatch, 30-min return reminder now uses return pickup spot. Tested iteration_49.
 - Round-trip 10% saving now online-only: server.py create_booking skips round_trip_discount when _fees_px.ADMIN_MADE (admin catalogue quotes + their conversion). Admin quote airport-cablebeach RT fare 70 (was 63); public quote stays 63.
+- $5 online booking discount now skipped for admin-made quotes/bookings (ADMIN_MADE). Admin RT quote airport-cablebeach = $73.50 = manual booking; public quote unchanged $61.15.
+
 
 
 
