@@ -14,7 +14,32 @@ const pick = (q) => ({
   item_name: q.item_name || "", trip_cost: q.trip_cost ?? q.payload?.trip_cost ?? "", per_person: !!(q.per_person ?? q.payload?.per_person),
   deposit_pct: q.deposit_pct ?? q.payload?.deposit_pct ?? "", no_vat: !!q.no_vat, processing_fee_on: q.processing_fee_on ?? q.payload?.processing_fee_on ?? ((q.lines || []).some((l) => /processing/i.test(l.label)) || null),
   tip_amount: q.payload?.tip_amount || "", admin_discount: q.payload?.admin_discount || "",
+  round_trip: !!(q.round_trip ?? q.payload?.round_trip),
+  return_date: String(q.return_date ?? q.payload?.return_date ?? "").slice(0, 10), return_time: q.return_time ?? q.payload?.return_time ?? "",
+  return_pickup_location: q.return_pickup_location ?? q.payload?.return_pickup_location ?? "",
+  return_dropoff_location: q.return_dropoff_location ?? q.payload?.return_dropoff_location ?? "",
 });
+
+function ReturnTrip({ f, setF, set }) {
+  const toggle = (e) => setF({ ...f, round_trip: e.target.checked,
+    return_pickup_location: f.return_pickup_location || f.dropoff_location, return_dropoff_location: f.return_dropoff_location || f.pickup_location });
+  return (
+    <div className="rounded-lg border border-[#D4A94A]/50 bg-[#FBF7EF] p-3 space-y-2" data-testid="edit-quote-round-trip">
+      <label className="flex items-center gap-2 text-sm text-[#0B3B5C] font-semibold">
+        <input type="checkbox" checked={f.round_trip} onChange={toggle} data-testid="edit-quote-round-trip-checkbox" />
+        Round trip <span className="text-xs font-normal text-[#64748B]">(the return fare is added when you save)</span>
+      </label>
+      {f.round_trip && (
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Field label="Return pickup date"><input type="date" value={f.return_date} onChange={set("return_date")} className={inp} data-testid="edit-quote-return-date" /></Field>
+          <Field label="Return pickup time"><input type="time" value={f.return_time} onChange={set("return_time")} className={inp} data-testid="edit-quote-return-time" /></Field>
+          <Field label="Return pickup from"><input value={f.return_pickup_location} onChange={set("return_pickup_location")} className={inp} data-testid="edit-quote-return-pickup" /></Field>
+          <Field label="Return drop-off at"><input value={f.return_dropoff_location} onChange={set("return_dropoff_location")} className={inp} data-testid="edit-quote-return-dropoff" /></Field>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function EditQuoteDialog({ qid, onClose, onSaved }) {
   const [q, setQ] = useState(null);
@@ -29,13 +54,19 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
   const editable = ["open", "expired"].includes(q.status) && ["manual", "booking", "cable_beach"].includes(q.kind);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
-  const save = async () => {
+  const save = async (resend = false) => {
     setBusy(true);
     try {
       const body = { ...f, passengers: Number(f.passengers) || 1, tip_amount: Number(f.tip_amount) || 0, admin_discount: Number(f.admin_discount) || 0,
         trip_cost: f.trip_cost === "" ? null : Number(f.trip_cost), deposit_pct: Number(f.deposit_pct) || 0 };
       const { data } = await api.put(`/admin/quotes/${qid}`, body);
-      toast.success(`Quote ${qid} updated \u00b7 ${money(data.total)}`);
+      if (resend) {
+        const { data: s } = await api.post(`/admin/quotes/${qid}/send-link`);
+        const how = [s.email && "emailed", s.text && "texted"].filter(Boolean).join(" + ") || "saved (no email or phone to send to)";
+        toast.success(`Revised quote ${qid} ${how} · ${money(data.total)}`);
+      } else {
+        toast.success(`Quote ${qid} updated \u00b7 ${money(data.total)}`);
+      }
       onSaved();
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Couldn't save the quote");
@@ -84,9 +115,13 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
               <label className="flex items-center gap-2"><input type="checkbox" checked={f.processing_fee_on ?? (q.lines || []).some((l) => /processing/i.test(l.label))} onChange={(e) => setF({ ...f, processing_fee_on: e.target.checked })} data-testid="edit-quote-processing" />Processing fee</label>
             </div>
             )}
+            {q.service_type === "taxi" && !(q.stops || []).length && <ReturnTrip f={f} setF={setF} set={set} />}
             <Field label="Notes"><textarea value={f.notes} onChange={set("notes")} rows={2} className={inp} data-testid="edit-quote-notes" /></Field>
             <p className="text-[11px] text-[#64748B]">Saving re-prices the quote and gives it another 48 hours. The guest&apos;s quote link stays the same.</p>
-            <button type="button" onClick={save} disabled={busy} className="w-full rounded-full bg-[#0B3B5C] text-white py-2.5 text-sm font-bold disabled:opacity-60" data-testid="edit-quote-save">{busy ? "Saving\u2026" : "Save quote"}</button>
+            <div className="grid sm:grid-cols-2 gap-2">
+              <button type="button" onClick={() => save(false)} disabled={busy} className="w-full rounded-full border border-[#0B3B5C] text-[#0B3B5C] py-2.5 text-sm font-bold disabled:opacity-60" data-testid="edit-quote-save">{busy ? "Saving…" : "Save quote"}</button>
+              <button type="button" onClick={() => save(true)} disabled={busy || !(f.customer_email || f.customer_phone)} className="w-full rounded-full bg-[#0B3B5C] text-white py-2.5 text-sm font-bold disabled:opacity-60" data-testid="edit-quote-save-resend">{busy ? "Sending…" : "Save & resend to guest"}</button>
+            </div>
           </>
         )}
       </div>

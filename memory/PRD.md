@@ -1105,6 +1105,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Round-trip 10% saving now online-only: server.py create_booking skips round_trip_discount when _fees_px.ADMIN_MADE (admin catalogue quotes + their conversion). Admin quote airport-cablebeach RT fare 70 (was 63); public quote stays 63.
 - $5 online booking discount now skipped for admin-made quotes/bookings (ADMIN_MADE). Admin RT quote airport-cablebeach = $73.50 = manual booking; public quote unchanged $61.15.
 - Online booking discount is now a % (site_config online_discount_pct, default ONLINE_DISCOUNT_PCT=5) of the trip incl. fees (min $40 kept). Admin quote "Special discount" ($ off): AdminQuote.admin_discount → payload.admin_discount → BookingCreate.admin_discount (honoured only when ADMIN_MADE); manual quotes apply it before fees in _manual_fields; editable in EditQuoteDialog; carried to booking on conversion; shown in PaySummary/PrintReceipt.
+- Fix: "Send as quote" from Add booking with a distance-calculated (Calculate price) or hand-typed taxi fare now sends an admin-priced manual quote (one leg = legs sum / typed total minus extras) so round trip doubles correctly. EditQuoteDialog: Round trip box (taxi, no stops) with return date/time/pickup/drop-off; backend EDITABLE includes round_trip + RETURN_KEYS and stores them on the quote; new "Save & resend to guest" button (PUT then /send-link).
+
 
 
 

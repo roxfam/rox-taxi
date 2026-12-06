@@ -520,7 +520,7 @@ async def admin_quote_detail(qid: str, _admin=Depends(_admin_dep)):
 
 EDITABLE = ("customer_name", "customer_email", "customer_phone", "booking_date", "pickup_location", "dropoff_location",
             "passengers", "notes", "dropoff_time", "trip_cost", "per_person", "deposit_pct", "no_vat",
-            "processing_fee_on", "tip_amount", "item_name", "admin_discount")
+            "processing_fee_on", "tip_amount", "item_name", "admin_discount", "round_trip", *RETURN_KEYS)
 
 
 @router.put("/admin/quotes/{qid}")
@@ -563,6 +563,8 @@ async def admin_edit_quote(qid: str, body: dict, request: Request, admin=Depends
             fields = await _price(p, request)
         fields.update({"dropoff_time": drop or None})
     exp = datetime.now(timezone.utc) + timedelta(hours=VALID_HOURS)
+    _rt = bool(p.get("round_trip")) and p.get("service_type") == "taxi"
+    fields.update({"round_trip": _rt, **{k: (p.get(k) if _rt else None) for k in RETURN_KEYS}})
     upd = {**fields, "payload": p, "no_vat": no_vat, "processing_fee_on": fee_on, "updated_at": _now_iso(),
            "edited_by": admin, "status": "open", "expires_at": exp.isoformat(),
            "expires_label": exp.astimezone(timezone(timedelta(hours=-4))).strftime("%b %d, %Y %I:%M %p") + " Nassau time"}

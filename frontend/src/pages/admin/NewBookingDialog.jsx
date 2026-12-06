@@ -297,12 +297,12 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
     setF((x) => ({ ...x, item_id: it?.id || "", item_name: it?.name || "", total: x.total || (it?.price ?? it?.price_per_day ?? "") }));
   };
 
-  const sendManualQuote = async () => {
+  const sendManualQuote = async (legCost) => {
     if (!f.customer_name.trim() || !(f.customer_email.trim() || f.customer_phone.trim()) || !f.booking_date) { toast.error("Guest name, email or phone, and date are needed for a quote"); return; }
     setBusy(true);
     try {
       const { data } = await api.post("/admin/quotes/manual", {
-        ...f, passengers: pax, trip_cost: Number(f.trip_cost) || 0, extra_luggage: Number(f.extra_luggage) || 0,
+        ...f, passengers: pax, trip_cost: legCost ?? (Number(f.trip_cost) || 0), per_person: legCost ? false : f.per_person, extra_luggage: Number(f.extra_luggage) || 0,
         deposit_pct: Number(f.deposit_pct) || 0, tip_amount: Number(f.tip_amount) || 0, admin_discount: Number(f.admin_discount) || 0,
         luggage_price: Number(f.luggage_price) || 0, car_seats: Number(f.car_seats) || 0,
         stops: f.stops.filter((s) => s && s.trim()), customer_email: f.customer_email || null, customer_phone: f.customer_phone || null,
@@ -320,6 +320,12 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
   const sendQuote = async () => {
     if (f.trip_cost !== "" && Number(f.trip_cost) > 0) { sendManualQuote(); return; }
     const it = items.find((x) => x.id === f.item_id);
+    // Distance-priced or hand-typed taxi fares have no catalogue price, so send them as an admin-priced quote.
+    if (f.service_type === "taxi" && (f.trip_legs.length || (!it && Number(f.total) > 0))) {
+      const oneLeg = f.trip_legs.length ? oneWay : Math.max(0, (Number(f.total) - luggageFee - seatFee - tollFee - (f.round_trip ? Number(f.return_fare || 0) : 0)));
+      if (!(oneLeg > 0)) { toast.error("Calculate the price or enter a trip cost first"); return; }
+      sendManualQuote(r2(oneLeg)); return;
+    }
     if (!it || !["taxi", "tour", "rental"].includes(f.service_type)) { toast.error("Pick a taxi route, tour or car from the list to send a quote"); return; }
     if (!f.customer_name.trim() || !f.customer_email.trim() || !f.customer_phone.trim() || !f.booking_date) { toast.error("Guest name, email, phone and date are needed for a quote"); return; }
     setBusy(true);
