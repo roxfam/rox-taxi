@@ -429,8 +429,25 @@ async def _get(qid: str) -> dict:
 
 
 @router.get("/quotes/{qid}")
-async def get_quote(qid: str):
-    return _public(await _get(qid))
+async def get_quote(qid: str, request: Request, authorization: Optional[str] = Header(None)):
+    q = await _get(qid)
+    if q.get("change_note_at") and _status(q) == "open" and (q.get("opened_alert_at") or "") < q["change_note_at"]:
+        try:
+            await _require_admin(request, authorization, None)
+            is_admin = True
+        except Exception:  # noqa: BLE001
+            is_admin = False
+        if not is_admin:
+            claim = await _db.quotes.update_one({"id": q["id"], "change_note_at": q["change_note_at"], "opened_alert_at": {"$in": [None, q.get("opened_alert_at")]}},
+                                                {"$set": {"opened_alert_at": _now_iso()}})
+            if claim.modified_count:
+                from notifications import notify_owner_activity  # noqa: PLC0415
+                from routes.payment_digest import _site_url  # noqa: PLC0415
+                first = (q.get("customer_name") or "The guest").split(" ")[0]
+                sms = (f"Rox: {first} just opened revised quote {q['id']} (${float(q.get('total') or 0):.2f}, {q.get('item_name', '')}). "
+                       f"Good time to follow up{' on ' + q['customer_phone'] if q.get('customer_phone') else ''}. {_site_url()}/admin/quotes")
+                asyncio.get_running_loop().run_in_executor(None, lambda: notify_owner_activity("quote_opened", sms))
+    return _public(q)
 
 
 @router.get("/quotes/{qid}/pdf")
@@ -512,6 +529,23 @@ async def book_quote(qid: str, request: Request, body: Optional[QuoteBookBody] =
              + (f" (deposit ${dep:.2f} now, balance before the trip)" if dep else "") + f". Pay securely: {pay}"),
         button=("Pay invoice", pay)))
     return {"booking_id": b["id"], "invoice_number": invoice_no}
+
+
+@router.post("/admin/quotes/{qid}/convert")
+async def admin_convert_quote(qid: str, request: Request, admin=Depends(_admin_dep)):
+    """Admin turns any open/expired quote into a booking (expired ones are re-opened first); guest gets the invoice."""
+    q = await _get(qid)
+    st = _status(q)
+    if st == "booked":
+        return {"booking_id": q["booking_id"], "already": True}
+    if st == "cancelled" or q.get("status") == "booking":
+        raise HTTPException(400, "This quote can't be converted")
+    if st == "expired":
+        exp = datetime.now(timezone.utc) + timedelta(hours=VALID_HOURS)
+        await _db.quotes.update_one({"id": q["id"]}, {"$set": {"expires_at": exp.isoformat(), "status": "open"}})
+    out = await book_quote(qid, request, None)
+    await _db.quotes.update_one({"id": q["id"]}, {"$set": {"converted_by": admin}})
+    return out
 
 
 @router.get("/admin/quotes")

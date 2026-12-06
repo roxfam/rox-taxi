@@ -16,8 +16,10 @@ function QuoteActions({ q, onChanged }) {
   };
   if (!["open", "expired"].includes(q.status)) return null;
   const sent = (d) => `Quote sent by ${[d.email?.sent && "email", d.text?.sent && "text"].filter(Boolean).join(" + ") || "nothing (check email/SMS settings)"}`;
+  const converted = (d) => (d.already ? `Already booked as ${d.booking_id}` : `Booking ${d.booking_id} created · invoice ${d.invoice_number} sent to the guest`);
   return (
     <div className="inline-flex gap-2">
+      <button type="button" disabled={busy} onClick={() => act(`/admin/quotes/${q.id}/convert`, converted, `Convert quote ${q.id} (${money(q.total)}) into a booking? The guest gets an invoice to pay.`)} className="rounded-full bg-[#0B3B5C] text-white px-2.5 py-0.5 font-semibold disabled:opacity-50" data-testid={`admin-quote-convert-${q.id}`}>Convert to booking</button>
       <button type="button" disabled={busy} onClick={() => act(`/admin/quotes/${q.id}/send-link`, sent, q.status === "expired" ? `Re-open quote ${q.id} for 48 hours and resend it?` : null)} className="underline text-[#E86A3C] font-semibold" data-testid={`admin-quote-send-link-${q.id}`}>Resend quote</button>
       <button type="button" disabled={busy} onClick={() => act(`/admin/quotes/${q.id}/cancel`, () => `Quote ${q.id} cancelled`, `Cancel quote ${q.id}? The guest can no longer pay it.`)} className="underline text-[#DC2626]" data-testid={`admin-quote-cancel-${q.id}`}>Cancel</button>
     </div>

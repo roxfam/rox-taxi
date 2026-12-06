@@ -161,8 +161,8 @@ def build_wedding_pdf(inquiry: dict) -> bytes:
     return buf.getvalue()
 
 
-def build_receipt_pdf(booking: dict) -> bytes:
-    """Render a booking receipt PDF from a `booking` dict."""
+def _legacy_receipt_pdf(booking: dict) -> bytes:
+    """Previous receipt layout (superseded by pdf_docs.build_receipt_pdf)."""
     buf = BytesIO()
     doc_pdf = SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.75 * inch, rightMargin=0.75 * inch, topMargin=0.75 * inch, bottomMargin=0.75 * inch)
     styles = getSampleStyleSheet()
@@ -480,8 +480,8 @@ def _route_map_drawing(q: dict):
     return d
 
 
-def build_quote_pdf(q: dict) -> bytes:
-    """Professional, printable price quote (no booking). `q` = public quote dict."""
+def _legacy_quote_pdf(q: dict) -> bytes:
+    """Previous quote layout (superseded by pdf_docs.build_quote_pdf)."""
     buf = BytesIO()
     doc_pdf = SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.7 * inch, rightMargin=0.7 * inch, topMargin=0.6 * inch, bottomMargin=0.6 * inch)
     styles = getSampleStyleSheet()
@@ -532,3 +532,7 @@ def build_quote_pdf(q: dict) -> bytes:
     story += [Spacer(1, 22), Paragraph("Rox Taxi Service &amp; Tours · Nassau &amp; Paradise Island, The Bahamas · Call / WhatsApp +1 (242) 432-2587", s)]
     doc_pdf.build(story)
     return buf.getvalue()
+
+
+
+from pdf_docs import build_quote_pdf, build_receipt_pdf  # noqa: E402,F401  modern layouts
