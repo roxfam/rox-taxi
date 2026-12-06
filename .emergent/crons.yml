@@ -96,3 +96,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/purge-old-quotes"
     method: POST
     enabled: true
+
+  - name: send-quote-followup-reminders
+    description: "Every 30 min: texts the owner once when a guest opened a quote 24h+ ago but hasn't booked it. Idempotent via `followup_reminded_at`."
+    cron: "5,35 * * * *"
+    endpoint: "{{BASE_URL}}/api/cron/send-quote-followup-reminders"
+    method: POST
+    enabled: true
+

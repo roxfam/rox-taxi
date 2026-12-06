@@ -396,6 +396,43 @@ async def send_quote_expiry_reminders() -> int:
     return sent
 
 
+FOLLOWUP_AFTER_HOURS = 24
+
+
+@router.post("/cron/send-quote-followup-reminders")
+async def cron_quote_followup_reminders(background: BackgroundTasks, authorization: Optional[str] = Header(None)):
+    from routes.cron import _check_cron_auth  # noqa: PLC0415
+    _check_cron_auth(authorization)
+    background.add_task(send_quote_followup_reminders)
+    return {"ok": True, "queued": True}
+
+
+async def send_quote_followup_reminders() -> int:
+    """Owner gets one text per quote the guest opened 24h+ ago but still hasn't booked."""
+    from notifications import notify_owner_activity  # noqa: PLC0415
+    from routes.payment_digest import _site_url  # noqa: PLC0415
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=FOLLOWUP_AFTER_HOURS)).isoformat()
+    sent = 0
+    async for q in _db.quotes.find({"status": "open", "first_opened_at": {"$nin": [None, ""], "$lte": cutoff},
+                                    "followup_reminded_at": None}, {"_id": 0, "payload": 0}):
+        claim = await _db.quotes.update_one({"id": q["id"], "followup_reminded_at": None}, {"$set": {"followup_reminded_at": _now_iso()}})
+        if not claim.modified_count:
+            continue
+        first = (q.get("customer_name") or "A guest").split(" ")[0]
+        contact = q.get("customer_phone") or q.get("customer_email") or ""
+        left = "expired" if _status(q) == "expired" else f"expires {q.get('expires_label', 'soon')}"
+        sms = (f"Rox follow-up: {first} opened quote {q['id']} ({q.get('item_name', '')}, ${float(q.get('total') or 0):.2f}) over 24h ago "
+               f"but hasn't booked. {('Reach them: ' + contact + '. ') if contact else ''}Quote {left}. {_site_url()}/admin/quotes")
+        try:
+            rep = await asyncio.to_thread(notify_owner_activity, "quote_followup", sms)
+            await _db.quotes.update_one({"id": q["id"]}, {"$set": {"followup_report": rep}})
+            sent += 1
+        except Exception as e:  # noqa: BLE001
+            logging.warning("quote follow-up reminder err: %s", e)
+    return sent
+
+
+
 async def purge_old_quotes() -> int:
     """Deletes un-booked quotes 3 days after they were sent (or last re-sent/edited)."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=PURGE_AFTER_DAYS) + timedelta(hours=VALID_HOURS)
@@ -431,13 +468,16 @@ async def _get(qid: str) -> dict:
 @router.get("/quotes/{qid}")
 async def get_quote(qid: str, request: Request, authorization: Optional[str] = Header(None)):
     q = await _get(qid)
-    if q.get("change_note_at") and _status(q) == "open" and (q.get("opened_alert_at") or "") < q["change_note_at"]:
+    revised = q.get("change_note_at") and _status(q) == "open" and (q.get("opened_alert_at") or "") < q["change_note_at"]
+    if revised or not q.get("first_opened_at"):
         try:
             await _require_admin(request, authorization, None)
             is_admin = True
         except Exception:  # noqa: BLE001
             is_admin = False
-        if not is_admin:
+        if not is_admin and not q.get("first_opened_at"):
+            await _db.quotes.update_one({"id": q["id"], "first_opened_at": None}, {"$set": {"first_opened_at": _now_iso()}})
+        if revised and not is_admin:
             claim = await _db.quotes.update_one({"id": q["id"], "change_note_at": q["change_note_at"], "opened_alert_at": {"$in": [None, q.get("opened_alert_at")]}},
                                                 {"$set": {"opened_alert_at": _now_iso()}})
             if claim.modified_count:

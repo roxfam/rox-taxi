@@ -1110,6 +1110,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Modern PDFs: backend/pdf_docs.py (build_quote_pdf, build_receipt_pdf) — navy header band w/ white logo + doc number, status pill (QUOTE/PAYMENT DUE/PAID), guest+trip cards, itinerary incl. return leg, line items summing to total, navy/green total panel, note boxes, QR+barcode, footer contact/page no. pdf_utils old versions renamed _legacy_* and re-exported from pdf_docs. Receipt policy text points to /refund-policy.
 - Quote opened alert: public GET /api/quotes/{id} texts owner (notify_owner_activity kind quote_opened) once per revised send (change_note_at > opened_alert_at), skipped for logged-in admin.
 - Convert to booking: POST /api/admin/quotes/{id}/convert (re-opens expired, reuses book_quote, invoice sent to guest, idempotent); QuotesPanel "Convert to booking" button on open/expired quotes.
+- Quote follow-up reminder: public GET /quotes/{id} stamps first_opened_at (non-admin); cron send-quote-followup-reminders (5,35 * * * *) texts owner once (followup_reminded_at) for open quotes opened 24h+ ago and not booked.
+
 
 
 
