@@ -19,6 +19,17 @@ const FIELDS = [
 const toLocalInput = (iso) => (iso ? String(iso).replace("Z", "").slice(0, 16) : "");
 const PAID = ["paid", "refunded", "partially_refunded", "authorized"];
 
+function previewTotal(b, form) {
+  const n = (k) => Number(b[k] || 0);
+  const cur = n("total") || n("total_price");
+  const sub = n("subtotal_before_tax") || Math.max(0, cur - n("processing_fee") - n("vat_amount") - n("tip_amount"));
+  const rate = sub ? (n("processing_fee") + n("vat_amount")) / sub : 0;
+  if (PAID.includes(b.payment_status)) return null;
+  if (form.round_trip && !b.round_trip) return { cur, next: Math.round((cur + Number(form.return_fare || 0) * (1 + rate)) * 100) / 100 };
+  if (!form.round_trip && b.round_trip && n("return_fare_added")) return { cur, next: Math.round((cur - n("return_fare_added") * (1 + rate)) * 100) / 100 };
+  return null;
+}
+
 function RoundTripEdit({ booking, form, setForm, input }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const adding = form.round_trip && !booking.round_trip;
@@ -46,6 +57,12 @@ function RoundTripEdit({ booking, form, setForm, input }) {
           {adding && paid && <p className="sm:col-span-2 text-xs text-[#B45309]" data-testid="booking-edit-return-paid-note">This booking is already paid, so the price stays the same. Collect the return fare separately or edit the total.</p>}
         </div>
       )}
+      {(() => { const p = previewTotal(booking, form); return p && (
+        <div className="flex items-center justify-between rounded-md bg-[#0B3B5C] text-white px-3 py-2 text-sm" data-testid="booking-edit-total-preview">
+          <span>New total after saving</span>
+          <span className="mono"><span className="line-through opacity-60 mr-2">${p.cur.toFixed(2)}</span><b>${p.next.toFixed(2)}</b></span>
+        </div>
+      ); })()}
     </div>
   );
 }

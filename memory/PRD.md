@@ -1112,6 +1112,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Convert to booking: POST /api/admin/quotes/{id}/convert (re-opens expired, reuses book_quote, invoice sent to guest, idempotent); QuotesPanel "Convert to booking" button on open/expired quotes.
 - Quote follow-up reminder: public GET /quotes/{id} stamps first_opened_at (non-admin); cron send-quote-followup-reminders (5,35 * * * *) texts owner once (followup_reminded_at) for open quotes opened 24h+ ago and not booked.
 - Round trip on existing bookings: PATCH /admin/bookings/{id}/details accepts round_trip + return_* + return_fare (taxi only). Adding on an unpaid booking adds the fare + proportional fee/VAT (stored return_fare_added); removing subtracts it; paid bookings keep their price. Resets return_leg_nudge_sent_at; guest change notice includes the return trip. UI: BookingEditForm RoundTripEdit (booking-edit-round-trip*).
+- BookingEditForm live total preview (booking-edit-total-preview) when adding/removing a round trip on unpaid bookings; mirrors backend fee/VAT scaling.
+
 
 
 
