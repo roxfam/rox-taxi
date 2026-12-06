@@ -126,6 +126,12 @@ export default function QuoteView() {
   return (
     <div className="max-w-3xl mx-auto px-6 py-14 print:py-0" data-testid="quote-view-page">
       <div className={`print:hidden mb-6 rounded-xl px-4 py-3 text-sm flex items-center gap-2 ${status[0]}`} data-testid={`quote-status-${q.status}`}><Icon className="w-4 h-4" />{status[2]}</div>
+      {q.change_note && q.status === "open" && (
+        <div className="print:hidden mb-6 rounded-xl border-l-4 border-[#D4A94A] bg-[#FBF7EF] px-4 py-3 text-sm text-[#0B3B5C]" data-testid="quote-change-note">
+          <div className="text-[10px] tracking-[0.25em] uppercase font-bold text-[#8a6b1f]">What changed</div>
+          <div className="mt-1">{q.change_note}</div>
+        </div>
+      )}
       <div className="rounded-3xl bg-white border border-[#EFE7D5] shadow-[0_30px_80px_-40px_rgba(11,25,44,0.35)] overflow-hidden print:shadow-none print:border-0">
         <div className="bg-[#0B192C] text-white px-8 py-7 flex items-start justify-between gap-6 print:bg-white print:text-[#0B3B5C]">
           <div>

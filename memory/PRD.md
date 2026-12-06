@@ -1106,6 +1106,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - $5 online booking discount now skipped for admin-made quotes/bookings (ADMIN_MADE). Admin RT quote airport-cablebeach = $73.50 = manual booking; public quote unchanged $61.15.
 - Online booking discount is now a % (site_config online_discount_pct, default ONLINE_DISCOUNT_PCT=5) of the trip incl. fees (min $40 kept). Admin quote "Special discount" ($ off): AdminQuote.admin_discount → payload.admin_discount → BookingCreate.admin_discount (honoured only when ADMIN_MADE); manual quotes apply it before fees in _manual_fields; editable in EditQuoteDialog; carried to booking on conversion; shown in PaySummary/PrintReceipt.
 - Fix: "Send as quote" from Add booking with a distance-calculated (Calculate price) or hand-typed taxi fare now sends an admin-priced manual quote (one leg = legs sum / typed total minus extras) so round trip doubles correctly. EditQuoteDialog: Round trip box (taxi, no stops) with return date/time/pickup/drop-off; backend EDITABLE includes round_trip + RETURN_KEYS and stores them on the quote; new "Save & resend to guest" button (PUT then /send-link).
+- Revised-quote "What changed" note: EditQuoteDialog auto-writes a plain summary (return trip added/removed/moved, pickup date/places, people, discount, price, gratuity), editable (edit-quote-change-note); Save & resend posts {note} to /admin/quotes/{id}/send-link → SMS "was updated: …", email "What changed" box + "Updated" subject; stored quote.change_note shown on QuoteView (quote-change-note) while open.
+
 
 
 

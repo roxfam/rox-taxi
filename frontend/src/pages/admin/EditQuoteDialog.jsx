@@ -20,6 +20,27 @@ const pick = (q) => ({
   return_dropoff_location: q.return_dropoff_location ?? q.payload?.return_dropoff_location ?? "",
 });
 
+const day = (d) => { const t = new Date(`${String(d).slice(0, 10)}T12:00`); return Number.isNaN(t.getTime()) ? String(d) : t.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+
+const hm = (t) => { const [h, m] = String(t || "").split(":").map(Number); return Number.isNaN(h) ? t : `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+
+// Plain-language summary of what the admin changed, sent with a revised quote.
+function describeChanges(o, f) {
+  const out = [];
+  if (f.round_trip && !o.round_trip) out.push(`Added your return trip${f.return_date ? ` on ${day(f.return_date)}` : ""}${f.return_time ? ` at ${hm(f.return_time)}` : ""}`);
+  else if (!f.round_trip && o.round_trip) out.push("Removed the return trip");
+  else if (f.round_trip && (f.return_date !== o.return_date || f.return_time !== o.return_time)) out.push(`Moved your return trip to ${day(f.return_date)}${f.return_time ? ` at ${hm(f.return_time)}` : ""}`);
+  if (f.booking_date !== o.booking_date) out.push(`Changed your pickup to ${day(f.booking_date)} at ${hm(String(f.booking_date).slice(11, 16))}`);
+  if (f.pickup_location !== o.pickup_location) out.push(`Pickup is now ${f.pickup_location}`);
+  if (f.dropoff_location !== o.dropoff_location) out.push(`Drop-off is now ${f.dropoff_location}`);
+  if (String(f.passengers) !== String(o.passengers)) out.push(`Updated to ${f.passengers} ${Number(f.passengers) === 1 ? "person" : "people"}`);
+  if (Number(f.admin_discount || 0) > Number(o.admin_discount || 0)) out.push(`Added a $${Number(f.admin_discount)} discount`);
+  else if (Number(f.admin_discount || 0) < Number(o.admin_discount || 0)) out.push(Number(f.admin_discount || 0) ? `Discount is now $${Number(f.admin_discount)}` : "Removed the discount");
+  if (String(f.trip_cost) !== String(o.trip_cost)) out.push("Updated the trip price");
+  if (Number(f.tip_amount || 0) !== Number(o.tip_amount || 0)) out.push(Number(f.tip_amount || 0) ? `Gratuity set to $${Number(f.tip_amount)}` : "Removed the gratuity");
+  return out.join("; ");
+}
+
 function ReturnTrip({ f, setF, set }) {
   const toggle = (e) => setF({ ...f, round_trip: e.target.checked,
     return_pickup_location: f.return_pickup_location || f.dropoff_location, return_dropoff_location: f.return_dropoff_location || f.pickup_location });
@@ -44,11 +65,15 @@ function ReturnTrip({ f, setF, set }) {
 export default function EditQuoteDialog({ qid, onClose, onSaved }) {
   const [q, setQ] = useState(null);
   const [f, setF] = useState(null);
+  const [orig, setOrig] = useState(null);
+  const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api.get(`/admin/quotes/${qid}`).then(({ data }) => { setQ(data); setF(pick(data)); }).catch(() => { toast.error("Quote not found"); onClose(); });
+    api.get(`/admin/quotes/${qid}`).then(({ data }) => { setQ(data); setF(pick(data)); setOrig(pick(data)); }).catch(() => { toast.error("Quote not found"); onClose(); });
   }, [qid, onClose]);
   if (!q || !f) return null;
+  const autoNote = orig ? describeChanges(orig, f) : "";
+  const changeNote = note ?? autoNote;
   const manual = q.kind === "manual";
   const cb = q.kind === "cable_beach";
   const editable = ["open", "expired"].includes(q.status) && ["manual", "booking", "cable_beach"].includes(q.kind);
@@ -61,7 +86,7 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
         trip_cost: f.trip_cost === "" ? null : Number(f.trip_cost), deposit_pct: Number(f.deposit_pct) || 0 };
       const { data } = await api.put(`/admin/quotes/${qid}`, body);
       if (resend) {
-        const { data: s } = await api.post(`/admin/quotes/${qid}/send-link`);
+        const { data: s } = await api.post(`/admin/quotes/${qid}/send-link`, { note: changeNote.trim() || null });
         const how = [s.email && "emailed", s.text && "texted"].filter(Boolean).join(" + ") || "saved (no email or phone to send to)";
         toast.success(`Revised quote ${qid} ${how} · ${money(data.total)}`);
       } else {
@@ -118,6 +143,9 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
             {q.service_type === "taxi" && !(q.stops || []).length && <ReturnTrip f={f} setF={setF} set={set} />}
             <Field label="Notes"><textarea value={f.notes} onChange={set("notes")} rows={2} className={inp} data-testid="edit-quote-notes" /></Field>
             <p className="text-[11px] text-[#64748B]">Saving re-prices the quote and gives it another 48 hours. The guest&apos;s quote link stays the same.</p>
+            <Field label="What changed (sent to the guest with “Save & resend”)">
+              <input value={changeNote} onChange={(e) => setNote(e.target.value)} maxLength={240} placeholder="e.g. Added your return trip on Dec 19" className={inp} data-testid="edit-quote-change-note" />
+            </Field>
             <div className="grid sm:grid-cols-2 gap-2">
               <button type="button" onClick={() => save(false)} disabled={busy} className="w-full rounded-full border border-[#0B3B5C] text-[#0B3B5C] py-2.5 text-sm font-bold disabled:opacity-60" data-testid="edit-quote-save">{busy ? "Saving…" : "Save quote"}</button>
               <button type="button" onClick={() => save(true)} disabled={busy || !(f.customer_email || f.customer_phone)} className="w-full rounded-full bg-[#0B3B5C] text-white py-2.5 text-sm font-bold disabled:opacity-60" data-testid="edit-quote-save-resend">{busy ? "Sending…" : "Save & resend to guest"}</button>

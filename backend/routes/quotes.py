@@ -174,10 +174,15 @@ async def admin_cancel_quote(qid: str, admin=Depends(_admin_dep)):
     return {"cancelled": True}
 
 
+class SendLinkBody(BaseModel):
+    note: Optional[str] = Field(None, max_length=240)
+
+
 @router.post("/admin/quotes/{qid}/send-link")
-async def admin_send_quote_link(qid: str, admin=Depends(_admin_dep)):
+async def admin_send_quote_link(qid: str, body: Optional[SendLinkBody] = None, admin=Depends(_admin_dep)):
     """Text + email (re-send) the guest the quote link + PDF. Expired quotes are re-opened for 48h."""
     q = await _get(qid)
+    note = " ".join(((body.note if body else None) or "").split())
     st = _status(q)
     if st not in ("open", "expired") or q.get("status") == "booking":
         raise HTTPException(400, "Only open or expired quotes can be sent")
@@ -195,13 +200,16 @@ async def admin_send_quote_link(qid: str, admin=Depends(_admin_dep)):
     out = {"link": link, "text": None, "email": None}
     if q.get("customer_phone"):
         out["text"] = await asyncio.to_thread(send_sms, q["customer_phone"],
-                                              f"Hi {first}, it's Rox Taxi. Your quote {q['id']} for {q['item_name']} is ${q['total']:.2f}. Tap to pay online: {link}")
+                                              f"Hi {first}, it's Rox Taxi. " + (f"Your quote {q['id']} was updated: {note}. New total ${q['total']:.2f}." if note else f"Your quote {q['id']} for {q['item_name']} is ${q['total']:.2f}.") + f" Tap to pay online: {link}")
     if q.get("customer_email"):
-        html = (f"<p>Hi {first},</p><p>Your quote <b>{q['id']}</b> for {q['item_name']} is <b>${q['total']:.2f}</b>.</p>"
+        import html as _h  # noqa: PLC0415
+        changed = (f"<div style='background:#FBF7EF;border-left:4px solid #D4A94A;padding:10px 14px;margin:12px 0;border-radius:8px'>"
+                   f"<b style='font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#8a6b1f'>What changed</b><br>{_h.escape(note)}</div>") if note else ""
+        html = (f"<p>Hi {first},</p><p>Your {'updated ' if note else ''}quote <b>{q['id']}</b> for {q['item_name']} is <b>${q['total']:.2f}</b>.</p>{changed}"
                 f"<p><a href='{link}' style='display:inline-block;padding:12px 20px;background:#E86A3C;color:#fff;border-radius:999px;text-decoration:none'>View quote &amp; pay</a></p>"
                 f"<p style='font-size:13px'><a href='{pdf}'>Download quote PDF</a> · valid until {q.get('expires_label', '')}</p>")
-        out["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"Your Rox quote {q['id']} — pay online", html)
-    await _db.quotes.update_one({"id": q["id"]}, {"$set": {"link_sent_at": _now_iso()}})
+        out["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"{'Updated' if note else 'Your'} Rox quote {q['id']} — pay online", html)
+    await _db.quotes.update_one({"id": q["id"]}, {"$set": {"link_sent_at": _now_iso(), **({"change_note": note, "change_note_at": _now_iso()} if note else {})}})
     return out
 
 
