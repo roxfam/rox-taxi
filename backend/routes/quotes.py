@@ -396,6 +396,7 @@ async def _save_quote(payload: dict, kind: str, fields: dict) -> dict:
     exp = now + timedelta(hours=VALID_HOURS)
     q = {
         "id": f"Q-{secrets.token_hex(3).upper()}", "kind": kind, "payload": payload, **fields,
+        **({"round_trip": True, **{k: payload.get(k) for k in RETURN_KEYS}} if payload.get("round_trip") and payload.get("service_type") == "taxi" else {}),
         "created_at": now.isoformat(), "expires_at": exp.isoformat(),
         "expires_label": exp.astimezone(timezone(timedelta(hours=-4))).strftime("%b %d, %Y %I:%M %p") + " Nassau time",
         "status": "open",

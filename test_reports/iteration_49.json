@@ -1,0 +1,49 @@
+{
+  "summary": "Tested round-trip return leg (return date/time/pickup/drop-off + return fare) across online taxi booking, admin New booking dialog, manual quote, catalogue quote and quote->booking conversion. Backend: 4/4 new pytest pass. UI: all requested flows work end-to-end; found 3 state edge-case bugs in NewBookingDialog plus a display gap on catalogue quotes.",
+  "verified_working": [
+    "Online /taxi airport-cablebeach: taxi-round-trip-checkbox shows taxi-return-time-block, taxi-return-datetime-input, taxi-return-pickup/dropoff selects; defaults reversed (Cable Beach -> LPIA). Captured POST /api/bookings payload: round_trip true, return_date 2027-02-18, return_time 18:30, return_pickup_location 'Baha Mar Resort' (edited), return_dropoff_location 'LPIA — Nassau Airport' (default). Request was intercepted, not sent, so the owner got no SMS. Saving is covered by the same _create_booking path as the catalogue quote conversion, and the main agent checked it with curl.",
+    "NewBookingDialog: the round-trip block shows for taxi only; return selects default to the reversed route; ticking the box takes the total from 35 to 70 (return fare 35); return fare 30 gives 65; unticking gives 35 and hides the block; Trip cost 35 + round trip gives 70; the block is hidden for tour.",
+    "A round-trip booking created in the UI (BF999808) shows booking-detail-return-leg: 'Return 2027-04-12 16:45 | Return route Nassau Cruise Port -> LPIA — Nassau Airport'. Total is $73.50.",
+    "Manual quote from the UI (Q-12A864) has these lines: Trip cost 35, Return trip 2027-04-12 16:45 35, fee 3.50, total 73.50. Accepting it on /quote/{id} created booking 991DAA2A with round_trip and all return_* fields, subtotal 70, total 73.50.",
+    "Catalogue quote from the UI (Q-760172, airport-cablebeach round trip): Fare 63 (35x2 less 10%), less the $5 online discount, plus fee, total 61.15. Accepting it created booking 2685D4DE with round_trip, all return_* fields and round_trip_discount 7, total 61.15.",
+    "On a manual booking for a tour, the backend drops the round_trip and return_* fields."
+  ],
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/quotes (catalogue, routes/quotes.py _price)", "issue": "The quote document has no round_trip or return_* fields and its lines show only 'Fare / service 63', with no round-trip or 10% discount line. GET /api/quotes/{id} returns round_trip=None, so the guest's quote page and PDF never say it is a round trip or give the return date, time or route. The data is in the payload, so the booking created on conversion is correct."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NewBookingDialog RoundTripBlock + pickItem", "issue": "If round trip is ticked before a catalogue route is picked, oneWay is 0, so return_fare stays 0. Picking the route then sets the total to 35, not 70, while round trip is still ticked. pickItem does not recompute return_fare.", "selector": "[data-testid=new-booking-round-trip-checkbox] then [data-testid=new-booking-item]", "priority": "MEDIUM"},
+      {"component": "NewBookingDialog service switch", "issue": "Switching Service from taxi to tour while round trip is on leaves the total at 70 with the return fare still in it, even though the block is now hidden. The backend drops the return fields for a tour, but the doubled total is still saved.", "selector": "[data-testid=new-booking-service]", "priority": "MEDIUM"},
+      {"component": "NewBookingDialog + Add a stop", "issue": "Adding a stop hides the round-trip block, but f.round_trip stays true and the return fare stays in the total. The trip_cost effect still doubles the total (f.round_trip ? 2 : 1), and submit/quote still send round_trip true. Code review finding; when tested, return_fare was 0 because of the first bug.", "selector": "[data-testid=new-booking-add-stop]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Admin catalogue round-trip: booking vs quote price", "issue": "For the same airport-cablebeach round trip, Add booking gives a $70 subtotal (no 10% off, total $73.50), while Send as quote gives $63 (10% off, plus the $5 online discount, total $61.15). The main agent should confirm this difference is intended.", "affected_selectors": ["new-booking-total", "new-booking-send-quote"]}
+    ],
+    "design_issues": [
+      {"screen": "QuoteView /quote/{id}", "issues": ["There is no Return row (date/time/route) for round-trip quotes. Manual quotes only show the return date/time inside a line label, and the return route is never shown."]},
+      {"screen": "NewBookingDialog round-trip block", "issues": ["Uses the browser's native date and time inputs, while the public form uses the shadcn DateTimePicker. This matches the rest of the dialog, so it is minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round_trip_return_leg.py", "/app/test_reports/pytest/round_trip.xml"],
+  "action_items": [
+    "In NewBookingDialog, recompute return_fare and total when pickItem changes the route while round trip is on.",
+    "Clear round_trip and return_fare, and take the return fare out of the total, when service_type changes away from taxi or a stop is added (or keep the block visible).",
+    "Store round_trip and the return_* fields in the catalogue quote document (_price) and add a round-trip/discount line, so the guest sees the return leg.",
+    "Add a Return row (date/time, from -> to) to QuoteView and the quote PDF when q.round_trip is set.",
+    "Optional: decide whether admin manual bookings for catalogue routes should apply the 10% round-trip discount, to match quotes."
+  ],
+  "critical_code_review_comments": [
+    "NewBookingDialog.jsx is 489 lines; total arithmetic is spread across several setF handlers (toggle, return fare, seats, toll, luggage, trip_cost effect). Deriving the total from the inputs would remove this class of bugs.",
+    "Taxi.jsx only shows the reversed defaults through the select value; BookingFlow applies the same fallback in the payload, which is correct."
+  ],
+  "updated_files": ["/app/backend/tests/test_round_trip_return_leg.py"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "90% (core flows pass; 3 state edge-case bugs)"},
+  "seed_data_creation": "My test bookings were deleted: BF999808, 991DAA2A, 2685D4DE, plus the bookings from the pytest run (fixture teardown). Quotes Q-12A864 and Q-760172, and the pytest quotes, remain with status 'booked' because there is no quote delete endpoint. The main agent's earlier TEST_RT bookings 7F12AA2D and B7B97A0E are still in the DB because I did not create them. Pay-link and quote emails went to test_rt@example.com; the catalogue quote text went to the fictional number +1 242 555 0100.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin API needs Bearer plus an X-CSRF-Token header (csrf_token from the login response), because the session cookie is also set. There is no admin GET for a single booking; use public GET /api/bookings/{id}. For the online form, intercept POST /api/bookings to avoid owner SMS. DateTimePicker testid is booking-date-trigger/-popover."
+}

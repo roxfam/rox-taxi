@@ -232,6 +232,17 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
     return () => clearTimeout(t);
   }, [tollPts, f.service_type]);
   const pax = Number(f.passengers) || 1;
+  const oneWay = f.trip_cost !== "" ? r2((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1)) : f.trip_legs.length ? r2(f.trip_legs.reduce((s, lg) => s + Number(lg.fare || 0), 0)) : Number(items.find((x) => x.id === f.item_id)?.price || 0);
+  const rtAllowed = f.service_type === "taxi" && !f.stops.length;
+  useEffect(() => {
+    setF((x) => {
+      if (!x.round_trip) return x;
+      const want = rtAllowed ? oneWay : 0;
+      if (Number(x.return_fare || 0) === want && (rtAllowed || !x.round_trip)) return x;
+      const total = x.total === "" ? x.total : Math.max(0, r2(Number(x.total) - Number(x.return_fare || 0) + want));
+      return rtAllowed ? { ...x, return_fare: want, total } : { ...x, round_trip: false, return_fare: 0, total };
+    });
+  }, [oneWay, rtAllowed]);
   useEffect(() => {
     if (f.trip_cost === "") return;
     const t = Math.round(((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1) * (f.round_trip ? 2 : 1) + luggageFee + seatFee + tollFee) * 100) / 100;
@@ -417,8 +428,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
             </div>
           )}
           {f.service_type === "taxi" && !f.stops.length && (
-            <RoundTripBlock f={f} setF={setF} places={places}
-              oneWay={f.trip_cost !== "" ? r2((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1)) : f.trip_legs.length ? r2(f.trip_legs.reduce((s, lg) => s + Number(lg.fare || 0), 0)) : Number(items.find((x) => x.id === f.item_id)?.price || 0)} />
+            <RoundTripBlock f={f} setF={setF} places={places} oneWay={oneWay} />
           )}
           <Field label="Passengers"><input type="number" min="1" max="60" value={f.passengers} onChange={set("passengers")} className={input} data-testid="new-booking-passengers" /></Field>
           {f.service_type !== "tour" && <Field label="Flight # (optional)"><input value={f.flight_number} onChange={set("flight_number")} className={input} data-testid="new-booking-flight" /></Field>}

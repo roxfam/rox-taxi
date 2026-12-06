@@ -1101,6 +1101,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Google Search Console verification meta tag in public/index.html via %REACT_APP_GOOGLE_SITE_VERIFICATION% (frontend secret).
 - Pay page redesign: numbered steps (1 Extras: tip + gift card, 2 Payment method radio cards Card/PayPal/Zelle with one panel at a time), itemized sticky Order summary (components/PaySummary.jsx, PayMethods.jsx). Tested iteration_48 (100% functional); mobile margin + PayPal overlap fixed after.
 - Airport arrival perks (airport → hotel/rental only, not → cruise port): booking.airport_perks (complimentary snacks + water) and opt-in booking.drinks_stop (free 15-min liquor/grocery stop, extra $1/min). Helper is_airport_arrival in server.py + components/AirportPerks.jsx; shown on Taxi cards, BookingFlow tick box, confirmation emails/SMS (notifications.airport_perks_lines) and driver dispatch trip_sheet.
+- Round trip return leg everywhere (online, admin manual booking, manual + catalogue quotes): return_date, return_time, return_pickup_location, return_dropoff_location (defaults reversed). Manual: return_fare auto-added (editable; auto-removed if service≠taxi or stops added). Manual quote adds "Return trip" line; catalogue uses server 10%-off rule. Shown on QuoteView, admin BookingDetailModal, confirmation email/SMS (notifications.return_leg_line), driver dispatch, 30-min return reminder now uses return pickup spot. Tested iteration_49.
+
 
 
 
