@@ -4694,6 +4694,14 @@ async def pay_balance(booking_id: str, t: str = Query(...)):
     return {"checkout_url": session.url, "session_id": session.session_id, "amount": balance}
 
 
+@api_router.get("/bookings/{booking_id}/pay-balance")
+async def pay_balance_link(booking_id: str, t: str = Query(...)):
+    """Links in emails/texts are opened with GET — start checkout and jump straight to Stripe."""
+    from fastapi.responses import RedirectResponse  # noqa: PLC0415
+    out = await pay_balance(booking_id, t)
+    return RedirectResponse(out["checkout_url"], status_code=303)
+
+
 @api_router.post("/cron/send-balance-reminders")
 async def cron_send_balance_reminders(request: Request):
     secret = (request.headers.get("x-cron-secret") or "").strip()

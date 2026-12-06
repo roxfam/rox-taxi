@@ -266,7 +266,9 @@ async def admin_manual_quote(payload: dict, admin=Depends(_admin_dep)):
     from routes.dayof_reminders import ManualBooking  # noqa: PLC0415
     p = {**payload, "total": 0, "payment": "unpaid", "send_confirmation": False, "send_pay_link": False, "text_pay_link": False}
     try:
-        ManualBooking(**p)
+        mb = ManualBooking(**p)
+        if mb.customer_phone:
+            p["customer_phone"] = mb.customer_phone
     except ValidationError as e:
         raise HTTPException(422, e.errors()[0].get("msg", "Invalid quote")) from e
     await fees_module.special_day_flags(_db, p.get("booking_date") or "", bool(p.get("allow_blackout")))
@@ -629,6 +631,9 @@ async def admin_edit_quote(qid: str, body: dict, request: Request, admin=Depends
     fee_on = ch.pop("processing_fee_on", q.get("processing_fee_on"))
     drop = ch.pop("dropoff_time", q.get("dropoff_time"))
     if q["kind"] == "manual":
+        if ch.get("customer_phone"):
+            from phone_utils import normalize_phone  # noqa: PLC0415
+            ch["customer_phone"] = normalize_phone(ch["customer_phone"])
         p.update({**ch, "no_vat": no_vat, "processing_fee_on": fee_on, "dropoff_time": drop})
         fields = _manual_fields(p, await _manual_rates(p))
     else:

@@ -91,8 +91,9 @@ const TIP_PCTS = [10, 15, 18, 20];
 
 const r2 = (n) => Math.round(n * 100) / 100;
 
-function RoundTripBlock({ f, setF, places, oneWay }) {
-  const toggle = (on) => setF((x) => ({
+function RoundTripBlock({ f, setF, places, oneWay, onAutoPrice }) {
+  const toggle = (on) => { if (on && !(oneWay > 0)) onAutoPrice?.(); setRT(on); };
+  const setRT = (on) => setF((x) => ({
     ...x, round_trip: on, return_fare: on ? oneWay : 0,
     total: x.total === "" && on ? r2(oneWay * 2) : x.total === "" ? x.total : Math.max(0, r2(Number(x.total) - Number(x.return_fare || 0) + (on ? oneWay : 0))),
     return_pickup_location: x.return_pickup_location || x.dropoff_location,
@@ -232,7 +233,10 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
     return () => clearTimeout(t);
   }, [tollPts, f.service_type]);
   const pax = Number(f.passengers) || 1;
-  const oneWay = f.trip_cost !== "" ? r2((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1)) : f.trip_legs.length ? r2(f.trip_legs.reduce((s, lg) => s + Number(lg.fare || 0), 0)) : Number(items.find((x) => x.id === f.item_id)?.price || 0);
+  const pickedItem = items.find((x) => x.id === f.item_id);
+  const itemOneWay = !pickedItem || pickedItem.pricing_mode === "distance" ? 0
+    : pickedItem.pricing_mode === "per_person" ? Number(pickedItem.price || 0) * Math.max(2, pax) : Number(pickedItem.price || 0);
+  const oneWay = f.trip_cost !== "" ? r2((Number(f.trip_cost) || 0) * (f.per_person ? pax : 1)) : f.trip_legs.length ? r2(f.trip_legs.reduce((s, lg) => s + Number(lg.fare || 0), 0)) : r2(itemOneWay);
   const rtAllowed = f.service_type === "taxi" && !f.stops.length;
   useEffect(() => {
     setF((x) => {
@@ -434,7 +438,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
             </div>
           )}
           {f.service_type === "taxi" && !f.stops.length && (
-            <RoundTripBlock f={f} setF={setF} places={places} oneWay={oneWay} />
+            <RoundTripBlock f={f} setF={setF} places={places} oneWay={oneWay} onAutoPrice={() => { if (f.pickup_location && f.dropoff_location) priceRoute(); }} />
           )}
           <Field label="Passengers"><input type="number" min="1" max="60" value={f.passengers} onChange={set("passengers")} className={input} data-testid="new-booking-passengers" /></Field>
           {f.service_type !== "tour" && <Field label="Flight # (optional)"><input value={f.flight_number} onChange={set("flight_number")} className={input} data-testid="new-booking-flight" /></Field>}

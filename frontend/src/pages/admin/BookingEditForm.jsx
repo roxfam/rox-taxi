@@ -24,21 +24,24 @@ function previewTotal(b, form) {
   const cur = n("total") || n("total_price");
   const sub = n("subtotal_before_tax") || Math.max(0, cur - n("processing_fee") - n("vat_amount") - n("tip_amount"));
   const rate = sub ? (n("processing_fee") + n("vat_amount")) / sub : 0;
-  if (PAID.includes(b.payment_status)) return null;
+  const paidB = PAID.includes(b.payment_status);
   let fare = 0;
-  if (form.round_trip && !b.round_trip) fare += Number(form.return_fare || 0);
-  if (!form.round_trip && b.round_trip) fare -= n("return_fare_added");
-  const stopsChanged = JSON.stringify((form.stops || []).filter((s) => s.trim())) !== JSON.stringify(b.stops || []);
+  if (!paidB && form.round_trip && !b.round_trip) fare += Number(form.return_fare || 0);
+  if (!paidB && !form.round_trip && b.round_trip) fare -= n("return_fare_added");
+  const stopsChanged = !paidB && JSON.stringify((form.stops || []).filter((s) => s.trim())) !== JSON.stringify(b.stops || []);
   if (stopsChanged) fare += Number(form.stop_fare || 0);
+  if (form.wait_minutes !== "" && Number(form.wait_minutes) !== Number(b.wait_minutes || 0)) fare += (Number(form.wait_minutes) - Number(b.wait_minutes || 0));
   if (!fare) return null;
-  return { cur, next: Math.max(0, Math.round((cur + fare * (1 + rate)) * 100) / 100) };
+  const next = Math.max(0, Math.round((cur + fare * (1 + rate)) * 100) / 100);
+  if (PAID.includes(b.payment_status)) return { cur, next, owed: Math.round((next - cur) * 100) / 100 };
+  return { cur, next };
 }
 
 function TotalPreview({ booking, form }) {
   const p = previewTotal(booking, form);
   return p && (
     <div className="flex items-center justify-between rounded-md bg-[#0B3B5C] text-white px-3 py-2 text-sm" data-testid="booking-edit-total-preview">
-      <span>New total after saving</span>
+      <span>{p.owed > 0 ? `Already paid — guest gets a pay link for $${p.owed.toFixed(2)}` : "New total after saving"}</span>
       <span className="mono"><span className="line-through opacity-60 mr-2">${p.cur.toFixed(2)}</span><b>${p.next.toFixed(2)}</b></span>
     </div>
   );
@@ -135,7 +138,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
     return_date: String(booking.return_date || "").slice(0, 10), return_time: booking.return_time || "",
     return_pickup_location: booking.return_pickup_location || "", return_dropoff_location: booking.return_dropoff_location || "",
     return_fare: Number(booking.subtotal_before_tax || booking.price || 0) || "",
-    stops: [...(booking.stops || [])], stop_fare: "",
+    stops: [...(booking.stops || [])], stop_fare: "", wait_minutes: booking.wait_minutes ?? "",
   });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -149,6 +152,8 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       body.total = body.total === "" ? null : Number(body.total);
       const rtChanged = form.round_trip !== !!booking.round_trip;
       if (rtChanged && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
+      if (body.wait_minutes === "" || Number(body.wait_minutes) === Number(booking.wait_minutes || 0)) delete body.wait_minutes; else body.wait_minutes = Math.max(0, Math.round(Number(body.wait_minutes)));
+      if (body.wait_minutes !== undefined && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
       if (booking.service_type !== "taxi") { ["round_trip", "return_date", "return_time", "return_pickup_location", "return_dropoff_location", "return_fare", "stops", "stop_fare"].forEach((k) => delete body[k]); }
       else { body.return_fare = Number(body.return_fare) || 0; body.stop_fare = Number(body.stop_fare) || 0; body.stops = body.stops.filter((s) => s.trim()); }
       const stopsChanged = booking.service_type === "taxi" && JSON.stringify(body.stops || []) !== JSON.stringify(booking.stops || []);
@@ -184,6 +189,10 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       </div>
       {booking.service_type === "taxi" && <StopsEdit booking={booking} form={form} setForm={setForm} input={input} />}
       {booking.service_type === "taxi" && <RoundTripEdit booking={booking} form={form} setForm={setForm} input={input} />}
+      <label className="block text-xs text-[#64748B] font-semibold" data-testid="booking-edit-wait-row">
+        Waiting time after the trip (minutes) <span className="font-normal">billed at $1 per minute</span>
+        <input type="number" min="0" max="600" step="1" value={form.wait_minutes} onChange={set("wait_minutes")} className={`${input} mt-1`} placeholder="0" data-testid="booking-edit-wait-minutes" />
+      </label>
       <TotalPreview booking={booking} form={form} />
       <label className="block text-xs text-[#64748B] font-semibold">
         Notes

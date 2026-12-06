@@ -358,6 +358,7 @@ class BookingEdit(BaseModel):
     return_fare: Optional[float] = Field(None, ge=0, le=100000)
     stops: Optional[List[str]] = Field(None, max_length=25)
     stop_fare: Optional[float] = Field(None, ge=-100000, le=100000)
+    wait_minutes: Optional[int] = Field(None, ge=0, le=600)
     notify_guest: bool = True
 
 
@@ -376,6 +377,48 @@ def _reprice(b: dict, changes: dict, fare: float) -> None:
     changes["processing_fee"] = round(g("processing_fee") + fare * fee_r, 2)
     changes["vat_amount"] = round(g("vat_amount") + fare * vat_r, 2)
     changes["total"] = round(max(0.0, g("total") + fare * (1 + fee_r + vat_r)), 2)
+
+
+WAIT_RATE_USD = 1.0
+
+
+def _wait_changes(b: dict, req: "BookingEdit", changes: dict) -> float:
+    """Waiting time at $1/min. Unpaid: added to the total (+fee/VAT). Paid: added as a balance the guest pays by link. Returns new balance owed."""
+    changes.pop("wait_minutes", None)
+    if req.wait_minutes is None or req.wait_minutes == int(b.get("wait_minutes") or 0):
+        return 0.0
+    fare = (req.wait_minutes - int(b.get("wait_minutes") or 0)) * WAIT_RATE_USD
+    changes["wait_minutes"] = req.wait_minutes
+    changes["wait_charge"] = round(req.wait_minutes * WAIT_RATE_USD, 2)
+    if b.get("payment_status") not in PAID_STATES:
+        _reprice(b, changes, fare)
+        return 0.0
+    before = dict(changes)
+    _reprice(b, changes, fare)
+    extra = round(changes["total"] - float(before.get("total", b.get("total")) or 0), 2)
+    changes["balance_due"] = round(max(0.0, float(b.get("balance_due") or 0) + extra), 2)
+    changes["balance_status"] = "due" if changes["balance_due"] > 0 else "paid"
+    return changes["balance_due"] if extra > 0 else 0.0
+
+
+def _wait_pay_notice(b: dict) -> dict:
+    """Email + text the guest a one-tap link to pay the waiting-time balance."""
+    from notifications import send_email, send_sms  # noqa: PLC0415
+    from routes.payment_digest import _site_url  # noqa: PLC0415
+    from server import _make_balance_token  # noqa: PLC0415
+    link = f"{_site_url()}/api/bookings/{b['id']}/pay-balance?t={_make_balance_token(b['id'])}"
+    first = (b.get("customer_name") or "there").split(" ")[0]
+    amt, mins = float(b.get("balance_due") or 0), int(b.get("wait_minutes") or 0)
+    out = {"email": {"sent": False}, "sms": {"sent": False}}
+    if b.get("customer_phone"):
+        out["sms"] = send_sms(b["customer_phone"], f"Hi {first}, it's Rox Taxi. Your trip {b['id']} had {mins} min of waiting time ($1/min). "
+                                                  f"Amount due: ${amt:.2f}. Pay securely: {link}")
+    if b.get("customer_email"):
+        out["email"] = send_email(b["customer_email"], f"Rox Taxi · waiting time for trip {b['id']} (${amt:.2f})",
+                                  f"<p>Hi {first},</p><p>Thanks for riding with Rox. Your trip <b>{b['id']}</b> included <b>{mins} minutes</b> of waiting time, "
+                                  f"billed at $1 per minute.</p><p>Amount due: <b>${amt:.2f}</b></p>"
+                                  f"<p><a href='{link}' style='background:#0B3B5C;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>Pay ${amt:.2f} securely</a></p>")
+    return out
 
 
 def _stop_changes(b: dict, req: "BookingEdit", changes: dict) -> None:
@@ -475,6 +518,7 @@ async def admin_edit_booking(booking_id: str, req: BookingEdit, admin: str = Dep
         changes["total_price" if ("total_price" in b and "total" not in b) else "total"] = amount
     _round_trip_changes(b, req, changes)
     _stop_changes(b, req, changes)
+    wait_due = _wait_changes(b, req, changes)
     diff = {k: {"from": b.get(k), "to": v} for k, v in changes.items() if b.get(k) != v}
     if not diff:
         return {"updated": False, "booking": b}
@@ -490,7 +534,11 @@ async def admin_edit_booking(booking_id: str, req: BookingEdit, admin: str = Dep
     if req.notify_guest and notify_changed and fresh.get("status") not in INACTIVE:
         notice = await asyncio.to_thread(_change_notice, fresh, notify_changed)
         await _db.bookings.update_one({"id": booking_id}, {"$set": {"change_notice_last": {"at": _now_iso(), **notice}}})
-    return {"updated": True, "changed": list(diff), "booking": fresh,
+    wait_notice = None
+    if wait_due > 0 and req.notify_guest:
+        wait_notice = await asyncio.to_thread(_wait_pay_notice, fresh)
+        await _db.bookings.update_one({"id": booking_id}, {"$set": {"wait_notice_last": {"at": _now_iso(), **wait_notice}}})
+    return {"updated": True, "changed": list(diff), "booking": fresh, "wait_pay_link_sent": bool(wait_notice and (wait_notice["email"].get("sent") or wait_notice["sms"].get("sent"))),
             "guest_notified": bool(notice and (notice["email"].get("sent") or notice["sms"].get("sent")))}
 
 

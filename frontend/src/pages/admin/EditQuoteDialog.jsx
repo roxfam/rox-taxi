@@ -41,7 +41,23 @@ function describeChanges(o, f) {
   return out.join("; ");
 }
 
-function ReturnTrip({ f, setF, set }) {
+function quotePreview(q, f) {
+  const was = !!(q.round_trip ?? q.payload?.round_trip);
+  if (was === f.round_trip) return null;
+  const lines = q.lines || [];
+  const isTax = (l) => /fee|vat/i.test(l.label);
+  const fareSum = lines.filter((l) => !isTax(l) && l.amount > 0).reduce((s, l) => s + l.amount, 0);
+  const rate = fareSum ? lines.filter(isTax).reduce((s, l) => s + l.amount, 0) / fareSum : 0;
+  const pax = Number(f.passengers) || 1;
+  const fareLine = lines.find((l) => /^(trip cost|fare \/ service)/i.test(l.label));
+  const leg = q.kind === "manual" && f.trip_cost !== "" ? Number(f.trip_cost) * (f.per_person ? pax : 1) : Number(fareLine?.amount || 0) / (was && q.kind !== "manual" ? 2 : 1);
+  if (!(leg > 0)) return null;
+  const next = Math.max(0, Number(q.total || 0) + (f.round_trip ? 1 : -1) * leg * (1 + rate));
+  return { cur: Number(q.total || 0), next: Math.round(next * 100) / 100 };
+}
+
+function ReturnTrip({ f, setF, set, q }) {
+  const p = q ? quotePreview(q, f) : null;
   const toggle = (e) => setF({ ...f, round_trip: e.target.checked,
     return_pickup_location: f.return_pickup_location || f.dropoff_location, return_dropoff_location: f.return_dropoff_location || f.pickup_location });
   return (
@@ -56,6 +72,12 @@ function ReturnTrip({ f, setF, set }) {
           <Field label="Return pickup time"><input type="time" value={f.return_time} onChange={set("return_time")} className={inp} data-testid="edit-quote-return-time" /></Field>
           <Field label="Return pickup from"><input value={f.return_pickup_location} onChange={set("return_pickup_location")} className={inp} data-testid="edit-quote-return-pickup" /></Field>
           <Field label="Return drop-off at"><input value={f.return_dropoff_location} onChange={set("return_dropoff_location")} className={inp} data-testid="edit-quote-return-dropoff" /></Field>
+        </div>
+      )}
+      {p && (
+        <div className="flex items-center justify-between rounded-md bg-[#0B3B5C] text-white px-3 py-2 text-sm" data-testid="edit-quote-total-preview">
+          <span>New total after saving (about)</span>
+          <span className="mono"><span className="line-through opacity-60 mr-2">${p.cur.toFixed(2)}</span><b>${p.next.toFixed(2)}</b></span>
         </div>
       )}
     </div>
@@ -140,7 +162,7 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
               <label className="flex items-center gap-2"><input type="checkbox" checked={f.processing_fee_on ?? (q.lines || []).some((l) => /processing/i.test(l.label))} onChange={(e) => setF({ ...f, processing_fee_on: e.target.checked })} data-testid="edit-quote-processing" />Processing fee</label>
             </div>
             )}
-            {q.service_type === "taxi" && !(q.stops || []).length && <ReturnTrip f={f} setF={setF} set={set} />}
+            {q.service_type === "taxi" && !(q.stops || []).length && <ReturnTrip f={f} setF={setF} set={set} q={q} />}
             <Field label="Notes"><textarea value={f.notes} onChange={set("notes")} rows={2} className={inp} data-testid="edit-quote-notes" /></Field>
             <p className="text-[11px] text-[#64748B]">Saving re-prices the quote and gives it another 48 hours. The guest&apos;s quote link stays the same.</p>
             <Field label="What changed (sent to the guest with “Save & resend”)">

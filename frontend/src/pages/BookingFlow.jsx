@@ -311,7 +311,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const rawBase = hasStops
     ? Number(multiQuote?.total || 0)
     : isDistanceRide
-    ? Number(distQuote?.fare || item?.price || 0)
+    ? Number(distQuote?.fare || item?.price || 0) * (isRoundTrip ? 2 : 1)
     : hasChildPricing
     ? perPersonBase
     : serviceType === "rental"
