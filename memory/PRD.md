@@ -1128,6 +1128,11 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Taxi location "Sea Breeze Lane (Sea Breeze Estates)" added (distance-priced).
 - Santa wave v5: arm/hand cut into its own layer (santa-hand.webp over sleigh-base.webp) rotating from the elbow, -9°↔13°, 1.1s ease-in-out — no more crossfade ghosting.
 - Santa v6: each of the 3 reindeer has its own gallop speed (.94/.87/.9s), phase, and slow independent float (translate) so they move individually.
+- Phones (2026-12-16): backend phone_utils uses `phonenumbers` (any country; +, 00, 011 prefixes, "(0)" trunk, extensions, digits-with-country-code; default region BS) → E.164; frontend lib/phone.js mirrors with libphonenumber-js + PhoneHint under booking phone ("✓ Texts go to …" / add country code warning).
+- Reindeer heads: deer-head-{1..3}.webp nod from the neck (rox-deer-nod), bodies deer-body-{p}-{n}.webp; gallop ~.78s with crossfade; stride pitch/surge synced with nod.
+- SEO: Tours + Taxi pages got expanded titles/descriptions/keywords, Blue Lagoon tours in ItemList JSON-LD, and visible FAQ sections with FAQPage schema (components/SeoFaq.jsx; tours-faq, taxi-faq).
+- Guest photos: "Moments from our guests" is a swipeable strip with prev/next buttons (home-guest-photos-prev/next), gentle auto-advance that pauses on hover/touch, each photo once (deduped by URL client-side and by file content hash in GET /api/gallery).
+
 
 
 

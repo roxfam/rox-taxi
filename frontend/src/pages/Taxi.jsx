@@ -9,6 +9,16 @@ import { alternatesFor } from "../lib/seoLocales";
 
 const ALT = alternatesFor("taxi");
 import { Car, ArrowRight, Plane, Anchor, ShoppingBag, Utensils, Palmtree, MapPin, Ship, Hotel, ChevronDown, Trophy } from "lucide-react";
+import { SeoFaq } from "../components/SeoFaq";
+
+const TAXI_FAQS = [
+  ["How much is a taxi from Nassau airport (LPIA)?", "Fixed routes start from $35 to Cable Beach and the West Bay hotels. Any other pickup or drop-off in Nassau is priced by distance: a $17 base plus $2 per km, with the $2 Paradise Island bridge toll added only when you cross the bridge."],
+  ["Do you pick up from Airbnbs and neighbourhoods, not just hotels?", "Yes — choose from popular Airbnb and vacation-rental areas such as Sears Hill, Sea Breeze, Emerald Wave on West Bay Street, Love Beach, Old Fort Bay, Lyford Cay and Paradise Island, or type your own address and see the fare instantly."],
+  ["Is there a round-trip taxi price in Nassau?", "Tick Round trip and the return fare is added automatically — online bookings also save 10% on the return leg."],
+  ["What do I get on an airport-to-hotel ride?", "Complimentary snacks and bottled water, plus an optional free 15-minute stop to pick up drinks on the way; extra stop time is $1 per minute."],
+  ["Can you take us to the Blue Lagoon Island ferry?", "Yes — we drop guests at the Paradise Island Ferry Terminal (One Marina Drive) for Dolphin Encounters and Blue Lagoon beach days, priced by distance."],
+  ["Do you track my flight?", "Yes. Add your flight number and your licensed driver watches it live, so delays and early arrivals are covered at no extra cost."],
+];
 import { PromoPrice } from "../components/PromoPrice";
 import { OnlineSaveBadge } from "../components/OnlineSaveBadge";
 import { AirportPerksBadge, isAirportArrival } from "../components/AirportPerks";
@@ -126,7 +136,7 @@ export default function Taxi() {
         description="Book a licensed Nassau taxi in the Bahamas — LPIA airport transfers from $35, Atlantis & Paradise Island from $45, Cable Beach, Baha Mar, cruise-port pickups. Fixed Bahamian tariff, live GPS tracking, 24/7 dispatch."
         canonical="https://roxtaxi.com/taxi"
         alternates={ALT}
-        keywords="Nassau taxi service, Nassau taxi Bahamas, LPIA airport taxi, taxi Nassau to Atlantis, Nassau to Paradise Island taxi, Baha Mar taxi, Cable Beach taxi, Nassau cruise port taxi, 24 hour Nassau taxi, licensed Bahamas taxi, book Nassau taxi online, Nassau airport shuttle, Rox Taxi Nassau, travel to Nassau, travel to Nassau Bahamas, Nassau vacation transportation, best way to get around Nassau, getting around Nassau, cruise stopover Nassau, Nassau layover taxi, Nassau day trip taxi, Nassau honeymoon transportation, Nassau family taxi, LPIA to Atlantis fare, Nassau tourist taxi, plan trip to Nassau"
+        keywords="Nassau taxi service, Nassau taxi Bahamas, LPIA airport taxi, taxi Nassau to Atlantis, Nassau to Paradise Island taxi, Baha Mar taxi, Cable Beach taxi, Nassau cruise port taxi, 24 hour Nassau taxi, licensed Bahamas taxi, book Nassau taxi online, Nassau airport shuttle, Rox Taxi Nassau, travel to Nassau, travel to Nassau Bahamas, Nassau vacation transportation, best way to get around Nassau, getting around Nassau, cruise stopover Nassau, Nassau layover taxi, Nassau day trip taxi, Nassau honeymoon transportation, Nassau family taxi, LPIA to Atlantis fare, Nassau tourist taxi, plan trip to Nassau, Sears Hill taxi, Sears Road taxi Nassau, Emerald Wave Cable Beach taxi, West Bay Street taxi, Sea Breeze taxi Nassau, Sea Breeze Estates taxi, eastern Nassau taxi, Airbnb taxi Nassau, vacation rental pickup Nassau, Paradise Island ferry terminal taxi, Blue Lagoon ferry taxi, taxi to Dolphin Encounters, Nassau taxi price per km, Nassau taxi fare calculator, how much is a taxi in Nassau, LPIA to Cable Beach taxi price, LPIA to Paradise Island taxi price, round trip taxi Nassau, Nassau taxi with drinks stop, airport taxi snacks water Nassau"
         ogImage="https://roxtaxi.com/og-cover.jpg"
         jsonLd={{
           "@context": "https://schema.org",
@@ -484,6 +494,9 @@ export default function Taxi() {
           )}
         />
       )}
+      <SeoFaq testid="taxi-faq" eyebrow="Nassau taxi FAQ" title="Taxi fares & rides around Nassau, Bahamas" faqs={TAXI_FAQS}
+        intro="Rox Taxi Service runs licensed 24/7 taxis across New Providence and Paradise Island — LPIA airport transfers, Nassau cruise port (Prince George Wharf) pickups, Atlantis, Baha Mar, Cable Beach, Downtown Nassau, Sears Hill, Sea Breeze, Emerald Wave on West Bay Street, Love Beach, Old Fort Bay, Lyford Cay, Airbnbs and vacation rentals, and the Paradise Island ferry terminal for Blue Lagoon Island and Dolphin Encounters." />
+
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { CreditCard, Wallet, CheckCircle2, Copy, X, AlertTriangle, HandCoins, Calendar, Lock } from "lucide-react";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
-import { normalizePhone } from "../lib/phone";
+import { normalizePhone, PhoneHint } from "../lib/phone";
 import { api, money, BACKEND_URL } from "../lib/api";
 import { TaxiTooSoonNotice, minutesUntilNassau } from "../components/TaxiTooSoonNotice";
 import { CruiseShipPicker } from "../components/CruiseShipPicker";
@@ -712,7 +712,10 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
               <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="Full name *" val={form.customer_name} on={setF("customer_name")} testid="booking-name" />
                 <Field label="Email *" type="email" val={form.customer_email} on={setF("customer_email")} testid="booking-email" />
-                <Field label="Phone * (include country code, e.g. +1 242…)" val={form.customer_phone} on={setF("customer_phone")} testid="booking-phone" />
+                <div>
+                  <Field label="Phone * (any country — include country code)" type="tel" val={form.customer_phone} on={setF("customer_phone")} testid="booking-phone" />
+                  <PhoneHint value={form.customer_phone} testid="booking-phone-hint" />
+                </div>
                 <div>
                   <label className="block text-xs tracking-[0.2em] uppercase text-[#64748B] mb-2">
                     {serviceType === "rental" ? "Pickup date *" : boatSlots.length ? "Date & boat time *" : "Date & time *"}

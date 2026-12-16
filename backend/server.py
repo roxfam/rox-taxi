@@ -2372,6 +2372,24 @@ async def taxi_custom_quote_request(req: TaxiCustomQuoteRequest):
     return clean(doc)
 
 
+_DIGESTS: dict = {}
+
+
+def _upload_digest(url: str):
+    """Content hash of a local upload so the same photo approved twice shows once."""
+    if not url.startswith("/api/uploads/"):
+        return None
+    p = UPLOAD_DIR / url.rsplit("/", 1)[-1]
+    try:
+        key = (str(p), p.stat().st_mtime)
+    except OSError:
+        return None
+    if key not in _DIGESTS:
+        import hashlib  # noqa: PLC0415
+        _DIGESTS[key] = hashlib.md5(p.read_bytes()).hexdigest()
+    return _DIGESTS[key]
+
+
 @api_router.get("/gallery")
 async def list_gallery():
     """Aggregated public photo feed — home carousel + catalog images + admin
@@ -2410,10 +2428,16 @@ async def list_gallery():
     # item_name so the Home lightbox can surface the trip name.
     guest_entries: list[dict] = []
     emails_seen: set[str] = set()
+    digests_seen: set[str] = set()
     async for d in _sorted_approved_submissions():
         entry_url = _canonicalise(d.get("url") or "")
         if not entry_url or entry_url in seen:
             continue
+        dg = _upload_digest(entry_url)
+        if dg and dg in digests_seen:
+            continue
+        if dg:
+            digests_seen.add(dg)
         entry = {
             "url": entry_url,
             "id": d.get("id"),

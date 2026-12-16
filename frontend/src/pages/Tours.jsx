@@ -7,6 +7,16 @@ import { alternatesFor } from "../lib/seoLocales";
 
 const ALT = alternatesFor("tours");
 import { Clock, ArrowRight, ExternalLink, Car, ArrowUpDown, MapPin, Star, Users, Ship, X as XIcon, CheckCircle2, Share2, Camera, Waves } from "lucide-react";
+import { SeoFaq } from "../components/SeoFaq";
+
+const TOUR_FAQS = [
+  ["How much is the Dolphin Encounter at Blue Lagoon Island?", "The Dolphin Encounter with lunch is $239.80 per tourist and $184.70 for Bahamas residents, plus 10% VAT. The Beach Day + Dolphin Encounter combo is $207.50 tourist / $152.80 resident, and the Island Beach Day is $154.90 tourist / $86.00 resident."],
+  ["What time do the Blue Lagoon Island boats leave?", "Ferries leave the Paradise Island Ferry Terminal (One Marina Drive) at 8:30 AM, 10:30 AM, 1:30 PM and 3:30 PM. Arrive 30 minutes early — the scenic ride through Nassau Harbour takes about 25 minutes."],
+  ["How do I get the Bahamas resident rate?", "Choose “Bahamas resident” for each local guest and enter their ID number. Residents must show a valid Bahamian government-issued photo ID at check-in, otherwise the tourist rate applies."],
+  ["Can kids do the Dolphin Encounter?", "Yes — the waist-deep Dolphin Encounter welcomes all ages; children 3 and under are free with a ticketed adult, and kids 12 and under must be in the water with an adult. The Island Beach Day has no age restrictions."],
+  ["Can you drive us to the Blue Lagoon ferry?", "Yes. Tick “Add a Rox taxi to the ferry terminal” when you book and we price the ride by distance from your hotel, Airbnb or cruise port, there & back or one way."],
+  ["What Nassau excursions are best for cruise passengers?", "Blue Lagoon Island, Atlantis Aquaventure, Rose Island snorkeling and Paradise Island jet skis all fit a Nassau port day. Pick your ship on this page and we flag every tour that fits your port hours."],
+];
 import { toast } from "sonner";
 import { cdn, cdnSrcSet } from "../lib/img";
 import { PromoPrice } from "../components/PromoPrice";
@@ -261,11 +271,11 @@ export default function Tours() {
   return (
     <div data-testid="tours-page">
       <Seo
-        title="Nassau Tours & Excursions Bahamas | Blue Lagoon, Atlantis, Jet Ski & ATV — Rox"
-        description="Book Nassau Bahamas tours & excursions — Blue Lagoon Island beach day, Atlantis Aquaventure, Rose Island snorkeling, Cabbage Beach jet ski, ATV tours, Paradise Island day trips. Instant confirmation, hotel pickup included."
+        title="Nassau Tours & Excursions Bahamas | Dolphin Encounters, Blue Lagoon Island, Atlantis — Rox"
+        description="Book Nassau Bahamas tours & excursions — Dolphin Encounter at Blue Lagoon Island, Island Beach Day, Atlantis Aquaventure, Rose Island snorkeling, Cabbage Beach jet ski, ATV tours. Bahamas resident & tourist rates, ferry boat times, optional taxi to the Paradise Island ferry terminal."
         canonical="https://roxtaxi.com/tours"
         alternates={ALT}
-        keywords="Nassau tours, Bahamas excursions, Blue Lagoon Island tour, Atlantis Nassau day pass, Rose Island snorkeling, Cabbage Beach jet ski, ATV tours Nassau, Paradise Island tours, Nassau shore excursions, cruise excursions Bahamas, Junkanoo party bus, Baha Mar day pass, book Nassau tour online, travel to Nassau Bahamas, Nassau travel guide, Nassau attractions, Nassau things to do, one day in Nassau, Nassau itinerary, Nassau layover tour, cruise stopover Nassau, Nassau honeymoon activities, Nassau family activities, Bahamas vacation excursions, Nassau tourism, visit Nassau, plan trip to Nassau, Nassau day trip ideas"
+        keywords="Nassau tours, Bahamas excursions, Blue Lagoon Island tour, Atlantis Nassau day pass, Rose Island snorkeling, Cabbage Beach jet ski, ATV tours Nassau, Paradise Island tours, Nassau shore excursions, cruise excursions Bahamas, Junkanoo party bus, Baha Mar day pass, book Nassau tour online, travel to Nassau Bahamas, Nassau travel guide, Nassau attractions, Nassau things to do, one day in Nassau, Nassau itinerary, Nassau layover tour, cruise stopover Nassau, Nassau honeymoon activities, Nassau family activities, Bahamas vacation excursions, Nassau tourism, visit Nassau, plan trip to Nassau, Nassau day trip ideas, Dolphin Encounters Nassau, Dolphin Encounter Blue Lagoon Island, dolphin encounter Bahamas price, dolphin encounter Nassau resident rate, Bahamas resident dolphin rate, meet dolphins Nassau, kids dolphin encounter Bahamas, Blue Lagoon Island tickets, Blue Lagoon Island beach day, Blue Lagoon Island ferry times, Blue Lagoon Island price, Blue Lagoon aquapark Nassau, Blue Lagoon Island lunch included, Paradise Island ferry terminal, One Marina Drive ferry, beach day and dolphin encounter combo, best excursion Nassau for kids, private island day trip Nassau, Nassau cruise excursion dolphins, taxi to Blue Lagoon ferry, things to do in Nassau with kids, Bahamas locals rate excursions"
         ogImage="https://roxtaxi.com/og-cover.jpg"
         jsonLd={{
           "@context": "https://schema.org",
@@ -278,7 +288,10 @@ export default function Tours() {
             { "@type": "ListItem", "position": 2, "item": { "@type": "TouristTrip", "name": "Atlantis Paradise Island Aquaventure Day Pass", "url": "https://roxtaxi.com/tours/atlantis", "touristType": "family, couples", "offers": { "@type": "Offer", "price": "195", "priceCurrency": "USD" } } },
             { "@type": "ListItem", "position": 3, "item": { "@type": "TouristTrip", "name": "Baha Mar Resort Day Pass", "url": "https://roxtaxi.com/tours/baha-mar", "touristType": "couples, families", "offers": { "@type": "Offer", "price": "150", "priceCurrency": "USD" } } },
             { "@type": "ListItem", "position": 4, "item": { "@type": "TouristTrip", "name": "Cabbage Beach Jet Ski Rental (1hr)", "touristType": "adventure travellers", "offers": { "@type": "Offer", "price": "120", "priceCurrency": "USD" } } },
-            { "@type": "ListItem", "position": 5, "item": { "@type": "TouristTrip", "name": "ATV Off-Road Tour of Nassau (with Lunch)", "touristType": "adventure travellers", "offers": { "@type": "Offer", "price": "149", "priceCurrency": "USD" } } }
+            { "@type": "ListItem", "position": 5, "item": { "@type": "TouristTrip", "name": "ATV Off-Road Tour of Nassau (with Lunch)", "touristType": "adventure travellers", "offers": { "@type": "Offer", "price": "149", "priceCurrency": "USD" } } },
+            { "@type": "ListItem", "position": 6, "item": { "@type": "TouristTrip", "name": "Dolphin Encounter — Blue Lagoon Island (Lunch Included)", "url": "https://roxtaxi.com/tours", "touristType": "families, kids, couples, cruisers", "offers": [{ "@type": "Offer", "name": "Tourist rate", "price": "239.80", "priceCurrency": "USD" }, { "@type": "Offer", "name": "Bahamas resident rate", "price": "184.70", "priceCurrency": "USD" }] } },
+            { "@type": "ListItem", "position": 7, "item": { "@type": "TouristTrip", "name": "Blue Lagoon Beach Day + Dolphin Encounter", "url": "https://roxtaxi.com/tours", "touristType": "families, couples, cruisers", "offers": [{ "@type": "Offer", "name": "Tourist rate", "price": "207.50", "priceCurrency": "USD" }, { "@type": "Offer", "name": "Bahamas resident rate", "price": "152.80", "priceCurrency": "USD" }] } },
+            { "@type": "ListItem", "position": 8, "item": { "@type": "TouristTrip", "name": "Island Beach Day — Blue Lagoon Island (Lunch Included)", "url": "https://roxtaxi.com/tours", "touristType": "families, all ages", "offers": [{ "@type": "Offer", "name": "Tourist rate", "price": "154.90", "priceCurrency": "USD" }, { "@type": "Offer", "name": "Bahamas resident rate", "price": "86.00", "priceCurrency": "USD" }] } }
           ]
         }}
       />
@@ -664,6 +677,9 @@ export default function Tours() {
       </section>
       </div>
       ))}
+
+      <SeoFaq testid="tours-faq" eyebrow="Good to know" title="Dolphin Encounters & Nassau tours — FAQ" faqs={TOUR_FAQS}
+        intro="Looking for the best things to do in Nassau, Bahamas? Book a Dolphin Encounter at Blue Lagoon Island, a full Island Beach Day with lunch and the inflatable aquapark, Atlantis Aquaventure, Rose Island snorkeling, Exuma day trips, jet skis on Cabbage Beach or an ATV adventure — with Rox Taxi Service & Tours handling your ride from the airport, cruise port, hotel or Airbnb anywhere on New Providence and Paradise Island." />
 
       {selected && (
         <BookingModal

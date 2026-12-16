@@ -47,6 +47,7 @@
     "html-to-image": "^1.11.13",
     "html2canvas": "^1.4.1",
     "input-otp": "1.4.2",
+    "libphonenumber-js": "^1.13.18",
     "lodash": "4.18.1",
     "lucide-react": "0.516.0",
     "next-themes": "0.4.6",
