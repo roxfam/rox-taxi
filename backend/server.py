@@ -2040,6 +2040,8 @@ async def gift_card_balance(code: str):
         "recipient_name": doc.get("recipient_name") or None,
         "expires_at": doc.get("expires_at"),
         "expired": gift_redeem_module.is_expired(doc),
+        "used": [{"at": str(r.get("at") or "")[:10], "amount": float(r.get("amount") or 0), "note": r.get("note")}
+                 for r in (doc.get("redemptions") or [])][-10:],
     }
 
 

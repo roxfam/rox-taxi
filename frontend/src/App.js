@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { lazy, Suspense, useEffect } from "react";
 
@@ -154,6 +154,7 @@ function AppRouter() {
       <Route path="/nassau-with-reagan" element={<CustomerShell><NassauWithReagan /></CustomerShell>} />
       <Route path="/refer" element={<CustomerShell><ReferFriend /></CustomerShell>} />
       <Route path="/gift-cards" element={<CustomerShell><GiftCards /></CustomerShell>} />
+      <Route path="/gift-balance" element={<Navigate to="/gift-cards#balance" replace />} />
       <Route path="/quote" element={<CustomerShell><QuoteStart /></CustomerShell>} />
       <Route path="/quote/:id" element={<CustomerShell><QuoteView /></CustomerShell>} />
       <Route path="/gift-cards/success" element={<CustomerShell><GiftCards /></CustomerShell>} />

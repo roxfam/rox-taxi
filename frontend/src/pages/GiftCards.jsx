@@ -7,6 +7,7 @@ import { PayPalPayButtons } from "../components/PayPalPayButtons";
 import { Gift, Send, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { XMAS_THEMES, XmasCardArt } from "../components/XmasGiftArt";
+import { GiftBalanceCheck } from "../components/GiftBalanceCheck";
 
 const AMOUNT_OPTIONS = [50, 100, 150, 250, 500];
 
@@ -92,7 +93,7 @@ export default function GiftCards() {
             <AlertCircle className="w-5 h-5 text-[#E86A3C] shrink-0" /> Checkout cancelled. No charge was made.
           </div>
         )}
-        <p className="text-[#64748B] mt-4 max-w-xl leading-relaxed">Surprise a friend, partner or loved one visiting The Bahamas with a gift they&apos;ll never forget: a smooth island ride, an unforgettable tour, or a sun-soaked day on the beach with us. Sent instantly by email, good on any taxi, tour, car rental, Cable Beach day or group booking, and valid for 12 months. Any unused balance carries over to their next booking. Non-refundable.</p>
+        <p className="text-[#64748B] mt-4 max-w-xl leading-relaxed">Surprise a friend, partner or loved one visiting The Bahamas with a gift they&apos;ll never forget: a smooth island ride, an unforgettable tour, or a sun-soaked day on the beach with us. Sent instantly by email, good on any taxi, tour, car rental, Cable Beach day or group booking, and valid for 12 months. Any unused balance carries over to their next booking. Non-refundable. <a href="#balance" className="text-[#0B3B5C] font-semibold underline" data-testid="gift-balance-link">Already have a card? Check your balance</a>.</p>
 
         <form onSubmit={submit} className="mt-10 grid lg:grid-cols-[1fr_360px] gap-8 items-start" data-testid="gift-purchase-form">
           <div className="space-y-6">
@@ -205,6 +206,7 @@ export default function GiftCards() {
             <p className="text-[10px] text-[#94a3b8] text-center mt-2">Secured by {payWith === "paypal" ? "PayPal" : "Stripe"} · funds go to Rox Taxi</p>
           </aside>
         </form>
+        <div className="mt-14"><GiftBalanceCheck /></div>
       </div>
     </div>
   );
