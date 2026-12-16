@@ -26,12 +26,15 @@ const CSS = `
 .rox-santa .rox-santa-in { position:relative; animation: rox-santa-bob 2.6s ease-in-out infinite }
 .rox-santa .rox-santa-run { position:relative; aspect-ratio: 1000/318 }
 .rox-santa .rox-deer { position:absolute; inset:0 }
-.rox-santa .rox-pair { position:absolute; inset:0; animation: rox-santa-stride .9s ease-in-out infinite; animation-delay: var(--o) }
-.rox-pair-1 { --o: -.3s; transform-origin: 45% 55% } .rox-pair-2 { --o: -.16s; transform-origin: 66% 55% } .rox-pair-3 { --o: 0s; transform-origin: 88% 55% }
+@keyframes rox-deer-float { 0%,100% { translate: 0 0 } 50% { translate: 0 var(--fy) } }
+.rox-santa .rox-pair { position:absolute; inset:0; animation: rox-santa-stride var(--g) ease-in-out infinite var(--o), rox-deer-float var(--f) ease-in-out infinite var(--o) }
+.rox-pair-1 { --o: -.35s; --g: .94s; --f: 3.1s; --fy: 3px; transform-origin: 45% 55% }
+.rox-pair-2 { --o: -.12s; --g: .87s; --f: 2.5s; --fy: -3px; transform-origin: 66% 55% }
+.rox-pair-3 { --o: -.6s; --g: .9s; --f: 2.8s; --fy: 3.5px; transform-origin: 88% 55% }
 .rox-santa .rox-sleigh { position:absolute; inset:0; transform-origin: 30% 85%; animation: rox-sleigh-tug .9s ease-in-out infinite; animation-delay: -.42s }
 .rox-santa img { position:absolute; inset:0; width:100%; height:100% }
-.rox-santa .rox-pair img { opacity:0; animation: rox-santa-gallop .9s linear infinite; animation-delay: var(--o) }
-.rox-santa .rox-pair img:nth-child(2) { animation-delay: calc(var(--o) - .675s) } .rox-santa .rox-pair img:nth-child(3) { animation-delay: calc(var(--o) - .45s) } .rox-santa .rox-pair img:nth-child(4) { animation-delay: calc(var(--o) - .225s) }
+.rox-santa .rox-pair img { opacity:0; animation: rox-santa-gallop var(--g) linear infinite; animation-delay: var(--o) }
+.rox-santa .rox-pair img:nth-child(2) { animation-delay: calc(var(--o) - var(--g) * .75) } .rox-santa .rox-pair img:nth-child(3) { animation-delay: calc(var(--o) - var(--g) * .5) } .rox-santa .rox-pair img:nth-child(4) { animation-delay: calc(var(--o) - var(--g) * .25) }
 .rox-santa .rox-sleigh .rox-hand { inset:auto; left:18%; top:0; width:6%; height:28.3%; transform-origin: 42% 88%; animation: rox-santa-wave 1.1s ease-in-out infinite }
 .rox-santa::after { content:''; position:absolute; right:84%; top:70%; width:50%; height:6px; border-radius:9px; background: linear-gradient(90deg, transparent, rgba(245,225,164,.75)); filter: blur(3px) }
 @media (prefers-reduced-motion: reduce) { .rox-santa, .rox-santa img, .rox-pair, .rox-sleigh { animation:none !important; } .rox-pair img:first-child { opacity:1 } .rox-santa { left:50%; } }

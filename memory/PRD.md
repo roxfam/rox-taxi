@@ -1127,6 +1127,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Tours page: Blue Lagoon Island section (blue-lagoon-section / tours-grid-blue-lagoon) groups ticket_only tours above the rest (tours-grid-all).
 - Taxi location "Sea Breeze Lane (Sea Breeze Estates)" added (distance-priced).
 - Santa wave v5: arm/hand cut into its own layer (santa-hand.webp over sleigh-base.webp) rotating from the elbow, -9°↔13°, 1.1s ease-in-out — no more crossfade ghosting.
+- Santa v6: each of the 3 reindeer has its own gallop speed (.94/.87/.9s), phase, and slow independent float (translate) so they move individually.
+
 
 
 
