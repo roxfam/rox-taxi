@@ -20,17 +20,21 @@ const CSS = `
 @keyframes rox-santa-bob { 0%,100% { margin-top: 0 } 50% { margin-top: 14px } }
 @keyframes rox-santa-gallop { 0% { opacity:0 } 4% { opacity:1 } 25% { opacity:1 } 30% { opacity:0 } 100% { opacity:0 } }
 @keyframes rox-santa-wave { 0%,15% { opacity:0 } 50%,62% { opacity:1 } 100% { opacity:0 } }
-@keyframes rox-santa-stride { 0%,100% { transform: translateY(0) } 25% { transform: translateY(-2.5px) } 50% { transform: translateY(0) } 75% { transform: translateY(2px) } }
+@keyframes rox-santa-stride { 0%,100% { transform: translateY(0) rotate(0) } 25% { transform: translateY(-3px) rotate(-.8deg) } 50% { transform: translateY(0) rotate(0) } 75% { transform: translateY(2.5px) rotate(.7deg) } }
+@keyframes rox-sleigh-tug { 0%,100% { transform: translate(0,0) rotate(0) } 35% { transform: translate(3px,-1.5px) rotate(-.6deg) } 70% { transform: translate(-1px,1px) rotate(.3deg) } }
 .rox-santa { position:absolute; top:12%; left:0; width:clamp(260px,42vw,640px); animation: rox-santa-fly 24s linear infinite; filter: drop-shadow(0 18px 24px rgba(0,0,0,.45)) brightness(.95); opacity:.95 }
 .rox-santa .rox-santa-in { position:relative; animation: rox-santa-bob 2.6s ease-in-out infinite }
 .rox-santa .rox-santa-run { position:relative; aspect-ratio: 1000/318 }
-.rox-santa .rox-deer { position:absolute; inset:0; animation: rox-santa-stride .9s ease-in-out infinite }
+.rox-santa .rox-deer { position:absolute; inset:0 }
+.rox-santa .rox-pair { position:absolute; inset:0; animation: rox-santa-stride .9s ease-in-out infinite; animation-delay: var(--o) }
+.rox-pair-1 { --o: -.3s; transform-origin: 45% 55% } .rox-pair-2 { --o: -.16s; transform-origin: 66% 55% } .rox-pair-3 { --o: 0s; transform-origin: 88% 55% }
+.rox-santa .rox-sleigh { position:absolute; inset:0; transform-origin: 30% 85%; animation: rox-sleigh-tug .9s ease-in-out infinite; animation-delay: -.42s }
 .rox-santa img { position:absolute; inset:0; width:100%; height:100% }
-.rox-santa .rox-deer img { opacity:0; animation: rox-santa-gallop .9s linear infinite }
-.rox-santa .rox-deer img:nth-child(2) { animation-delay: -.675s } .rox-santa .rox-deer img:nth-child(3) { animation-delay: -.45s } .rox-santa .rox-deer img:nth-child(4) { animation-delay: -.225s }
+.rox-santa .rox-pair img { opacity:0; animation: rox-santa-gallop .9s linear infinite; animation-delay: var(--o) }
+.rox-santa .rox-pair img:nth-child(2) { animation-delay: calc(var(--o) - .675s) } .rox-santa .rox-pair img:nth-child(3) { animation-delay: calc(var(--o) - .45s) } .rox-santa .rox-pair img:nth-child(4) { animation-delay: calc(var(--o) - .225s) }
 .rox-santa .rox-sleigh img + img { opacity:0; animation: rox-santa-wave 1.4s ease-in-out infinite }
 .rox-santa::after { content:''; position:absolute; right:84%; top:70%; width:50%; height:6px; border-radius:9px; background: linear-gradient(90deg, transparent, rgba(245,225,164,.75)); filter: blur(3px) }
-@media (prefers-reduced-motion: reduce) { .rox-santa, .rox-santa img, .rox-deer { animation:none !important; } .rox-deer img:first-child { opacity:1 } .rox-santa { left:50%; } }
+@media (prefers-reduced-motion: reduce) { .rox-santa, .rox-santa img, .rox-pair, .rox-sleigh { animation:none !important; } .rox-pair img:first-child { opacity:1 } .rox-santa { left:50%; } }
 @keyframes rox-hh-fall { 0% { transform: translate3d(0,-20px,0); opacity:0 } 10% { opacity:1 } 100% { transform: translate3d(var(--dx),720px,0); opacity:0 } }
 @keyframes rox-hh-swing { 0%,100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
 @keyframes rox-hh-twinkle { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
@@ -120,7 +124,7 @@ export function HolidayDecor() {
       <style>{CSS}</style>
       <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/85 via-[#0B192C]/45 to-transparent" />
       <Sparkle />
-      <div className="rox-santa" data-testid="holiday-flying-santa"><div className="rox-santa-in"><div className="rox-santa-run"><div className="rox-deer">{[1, 2, 3, 4].map((n) => <img key={n} src={`/images/deer-${n}.webp`} alt="" />)}</div><div className="rox-sleigh"><img src="/images/sleigh-1.webp" alt="" /><img src="/images/sleigh-2.webp" alt="" /></div></div></div></div>
+      <div className="rox-santa" data-testid="holiday-flying-santa"><div className="rox-santa-in"><div className="rox-santa-run"><div className="rox-deer">{[1, 2, 3].map((p) => <div key={p} className={`rox-pair rox-pair-${p}`}>{[1, 2, 3, 4].map((n) => <img key={n} src={`/images/deer-p${p}-${n}.webp`} alt="" />)}</div>)}</div><div className="rox-sleigh"><img src="/images/sleigh-1.webp" alt="" /><img src="/images/sleigh-2.webp" alt="" /></div></div></div></div>
       <Garland />
       <div className="hidden md:block">{ORNAMENTS.map((o) => <Ornament key={o.left} {...o} />)}</div>
     </div>
