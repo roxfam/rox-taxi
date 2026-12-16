@@ -1474,7 +1474,8 @@ def _build_booking_ics(booking: dict) -> bytes:
 
 def notify_paid_in_full(booking: dict, *, deposit_paid: float, balance_paid: float,
                         prefs: Optional[dict] = None,
-                        cc_emails: Optional[list] = None) -> dict:
+                        cc_emails: Optional[list] = None,
+                        payments: Optional[list] = None) -> dict:
     """Final "paid in full" receipt — fires once the balance Stripe
     webhook lands (closing the deposit → balance → confirmation loop)
     OR after any upfront full-pay checkout. Branded navy hero + orange
@@ -1714,6 +1715,15 @@ def notify_paid_in_full(booking: dict, *, deposit_paid: float, balance_paid: flo
             })
         except Exception as ex:  # noqa: BLE001
             logger.warning("paid-in-full invoice attachment err: %s", ex)
+        try:
+            from pdf_docs import build_full_receipt_pdf  # noqa: PLC0415
+            attachments.append({
+                "filename": f"Rox-Full-Receipt-{bid}.pdf",
+                "content": build_full_receipt_pdf(booking, payments or []),
+                "mime_type": "application/pdf",
+            })
+        except Exception as ex:  # noqa: BLE001
+            logger.warning("paid-in-full full receipt attachment err: %s", ex)
         # Attach the .ics so Apple Mail / Outlook auto-detect and offer
         # "Add to Calendar" without a round-trip to the webserver. Even
         # if the HTML CTA buttons strip in the client, this ensures the

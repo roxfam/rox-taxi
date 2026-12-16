@@ -162,10 +162,11 @@ async def _fire_paid_in_full(booking_id: str, *, deposit_paid: float, balance_pa
         from routes.secondary_contacts import get_consented_cc_emails  # noqa: PLC0415
         prefs = await _db.site_config.find_one({"_id": "main"}) or {}
         cc_emails = await get_consented_cc_emails(booking_id)
+        pays = await _db.payment_transactions.find({"booking_id": booking_id}, {"_id": 0}).sort("created_at", 1).to_list(50)
         report = notify_paid_in_full(
             _clean(dict(booking)),
             deposit_paid=deposit_paid, balance_paid=balance_paid, prefs=prefs,
-            cc_emails=cc_emails,
+            cc_emails=cc_emails, payments=pays,
         )
         await _db.bookings.update_one(
             {"id": booking_id},

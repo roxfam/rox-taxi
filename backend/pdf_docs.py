@@ -113,13 +113,36 @@ def _holiday_note():
                       "<b>Rox Taxi Service &amp; Tours</b>!", colors.HexColor("#C8102E"), pad=5), Spacer(1, 10)]
 
 
-def _page(kind: str, number: str, sub: str):
+def _watermark_logo():
+    cache = "/tmp/rox_logo_watermark.png"
+    try:
+        if not os.path.exists(cache):
+            from PIL import Image as PILImage  # noqa: PLC0415
+            for p in ("/app/frontend/public/logo-gold.webp", "/app/frontend/build/logo-gold.webp", "/app/frontend/public/logo-mark.png"):
+                if os.path.exists(p):
+                    im = PILImage.open(p).convert("RGBA")
+                    im.putalpha(im.getchannel("A").point(lambda a: int(a * 0.08)))
+                    im.save(cache, "PNG")
+                    break
+        return cache if os.path.exists(cache) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _page(kind: str, number: str, sub: str, watermark: bool = False):
     """Navy header band with logo + document number; footer rule with contact + page number."""
     logo = _white_logo()
     festive = holiday_on()
+    wm = _watermark_logo() if watermark else None
 
     def draw(c, doc):
         c.saveState()
+        if wm:
+            s = 4.6 * inch
+            c.drawImage(wm, (W - s) / 2, (H - BAND) / 2 - s / 2 + 0.3 * inch, width=s, height=s, mask="auto", preserveAspectRatio=True)
+            c.setFillColor(colors.Color(0.02, 0.47, 0.34, alpha=0.07))
+            c.setFont("Helvetica-Bold", 34)
+            c.drawCentredString(W / 2, (H - BAND) / 2 - s / 2 + 0.05 * inch, "P A I D   I N   F U L L")
         c.setFillColor(INK)
         c.rect(0, H - BAND, W, BAND, fill=1, stroke=0)
         c.setFillColor(GOLD)
@@ -429,7 +452,7 @@ def build_receipt_pdf(booking: dict) -> bytes:
     story += _signoff("Thank you for choosing Rox Taxi Service &amp; Tours" + (" — this booking is <b>paid in full</b>." if paid else ".")
                       + " Changes and cancellations follow our policy at <b>roxtaxi.com/refund-policy</b>.")
     sub = f"{'Ref ' + b.get('id', '') + '  ·  ' if b.get('invoice_number') else ''}Issued {issued}"
-    _doc(buf).build(story, onFirstPage=_page(kind, number, sub), onLaterPages=_page(kind, number, ""))
+    _doc(buf).build(story, onFirstPage=_page(kind, number, sub, paid), onLaterPages=_page(kind, number, "", paid))
     return buf.getvalue()
 
 
@@ -493,6 +516,6 @@ def build_full_receipt_pdf(b: dict, payments: list) -> bytes:
                                        "our booking policy at <b>roxtaxi.com/refund-policy</b>. Gratuity is never charged a processing fee.", NAVY)]
     story += _footer_codes(b)
     story += _signoff("Thank you for choosing Rox Taxi Service &amp; Tours. Keep this receipt for your records.")
-    _doc(buf).build(story, onFirstPage=_page("Full receipt", number, f"Booking {b.get('id', '')}  \u00b7  Printed {issued}"),
-                    onLaterPages=_page("Full receipt", number, ""))
+    _doc(buf).build(story, onFirstPage=_page("Full receipt", number, f"Booking {b.get('id', '')}  \u00b7  Printed {issued}", paid),
+                    onLaterPages=_page("Full receipt", number, "", paid))
     return buf.getvalue()
