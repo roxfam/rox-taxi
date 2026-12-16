@@ -640,7 +640,7 @@ export default function Tours() {
                 <Car className="w-3.5 h-3.5 text-[#D4A94A]" />
                 <span>
                   {t.ticket_only ? (
-                    <><span className="font-semibold text-[#0B3B5C]">Ticket only</span> — need a ride to the ferry terminal? Book a Rox taxi separately.</>
+                    <><span className="font-semibold text-[#0B3B5C]">Ticket only</span> — add a Rox taxi to the ferry terminal at checkout, priced by distance.</>
                   ) : (
                     <><span className="font-semibold text-[#0B3B5C]">Add taxi pickup &amp; dropoff</span> — from $20 each way. Select at checkout.</>
                   )}

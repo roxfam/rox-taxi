@@ -1120,6 +1120,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Holiday hero: realistic flying Santa + 8 reindeer & Rudolph (santa-team-a/b.webp two-frame gallop, waving), crosses the hero every 24s.
 - Santa reindeer: 4-frame gallop cycle (santa-run-1..4.webp, 0.56s, all legs move) + stride bob.
 - Taxi locations: added "Sears Hill / Sears Road" and "Emerald Wave (484 West Bay St, Cable Beach)" to geo.NASSAU_PLACES — distance-priced ($17 + $2/km) to/from anywhere.
+- Dock taxi add-on (2026-12-16): ticket_only dolphin tours offer "Add a Rox taxi to the ferry terminal" (DockTaxiBox) — pickup from taxi locations, there & back or one way, distance fare per leg + $2 bridge toll; server re-prices via dock_taxi_pickup/dock_taxi_round_trip into taxi_addon_fee, sets pickup/dropoff. Tip shows only when taxi added. New place "Paradise Island Ferry Terminal (Blue Lagoon / Dolphin Encounters)".
+
 
 
 

@@ -173,6 +173,8 @@ class TourGuest(BaseModel):
 class BookingCreate(BaseModel):
     quote_only: bool = False
     tour_guests: Optional[List[TourGuest]] = Field(None, max_length=20)
+    dock_taxi_pickup: Optional[str] = Field(None, max_length=200)
+    dock_taxi_round_trip: bool = True
     admin_discount: float = Field(0, ge=0, le=100000)  # honoured only for admin-made quotes
     service_type: str = Field(..., pattern="^(taxi|tour|rental)$")
     item_id: str
@@ -253,6 +255,7 @@ BABY_SEAT_FEE_USD = 7.0
 BABY_SEAT_MAX = 3
 BABY_SEAT_FREE_AFTER_DAYS = 14  # 14+ day rentals include baby seats free
 PARADISE_BRIDGE_TOLL_USD = 2.0  # $2 bridge toll auto-added to any taxi fare crossing to Paradise Island / Atlantis
+DOCK_TAXI_DEST = "Paradise Island Ferry Terminal (Blue Lagoon / Dolphin Encounters)"
 ROUND_TRIP_DISCOUNT_PCT = 0.10  # 10% off when a taxi is booked as a same-day round trip
 # Multi-day rental discount tiers — applied to price*days base (not deposit / add-ons).
 RENTAL_DISCOUNT_TIERS = [(14, 0.12), (7, 0.07), (5, 0.03)]
@@ -3011,6 +3014,18 @@ async def create_booking(req: BookingCreate, request: Request):
             booking["residents"] = n_res
             booking["resident_price"] = resident_price
             booking["tour_guests"] = [g.model_dump() for g in guests]
+            if tour_doc.get("ticket_only") and (req.dock_taxi_pickup or "").strip():
+                _pick = req.dock_taxi_pickup.strip()
+                _df = await geo.distance_fare(_pick, DOCK_TAXI_DEST, db)
+                if not _df["ok"]:
+                    raise HTTPException(400, _df["error"])
+                _legs = 2 if req.dock_taxi_round_trip else 1
+                _toll = PARADISE_BRIDGE_TOLL_USD if geo.crosses_paradise(_pick, DOCK_TAXI_DEST) else 0.0
+                taxi_addon_fee = round(_df["fare"] * _legs + _toll, 2)
+                booking.update({"taxi_addon_fee": taxi_addon_fee, "taxi_addon_selected": True,
+                                "taxi_addon_label": f"Rox taxi {'to & from' if _legs == 2 else 'to'} the ferry terminal ({_df['km']} km)",
+                                "pickup_location": _pick, "dropoff_location": DOCK_TAXI_DEST,
+                                "dock_taxi": {"pickup": _pick, "km": _df["km"], "fare_per_leg": _df["fare"], "legs": _legs, "toll": _toll}})
         elif child_price > 0 and (req.adults is not None or req.kids is not None):
             adults_n = max(0, int(req.adults or 0))
             kids_n = max(0, int(req.kids or 0))

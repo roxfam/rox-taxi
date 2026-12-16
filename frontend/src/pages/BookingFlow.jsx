@@ -15,7 +15,7 @@ import { isHolidayActive } from "../components/Holiday";
 import { DiscountBadge, activeDiscount } from "../components/DiscountBadge";
 import { isQuoteMode } from "../components/QuoteModeBanner";
 import { AirportPerksBox, isAirportArrival } from "../components/AirportPerks";
-import { BoatTimePicker, DolphinGuests, residentTourTotal } from "../components/DolphinBooking";
+import { BoatTimePicker, DolphinGuests, residentTourTotal, DockTaxiBox, useDockQuote } from "../components/DolphinBooking";
 import { useAuth } from "../lib/auth";
 import { trackLead, trackPurchase, trackInitiateCheckout } from "../lib/fbpixel";
 
@@ -268,6 +268,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const isResidentTour = serviceType === "tour" && Number(item?.resident_price || 0) > 0;
   const boatSlots = serviceType === "tour" ? (item?.time_slots || []) : [];
   const [tourGuests, setTourGuests] = useState([{ name: "", resident: false, id_number: "" }]);
+  const [dock, setDock] = useState({ on: false, pickup: "", round_trip: true });
+  const { q: dockQuote, fee: dockTaxiFee } = useDockQuote(dock);
   const childPrice     = Number(item?.child_price || 0);
   const childAgeMax    = Number(item?.child_age_max || 12);
   const childFreeUnder = Number(item?.child_free_under || 3);
@@ -412,7 +414,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const waitMinutes = serviceType === "taxi" ? Number(form.wait_minutes || 0) : 0;
   const waitFee = Math.max(0, waitMinutes - 5);
   const rawSubtotal = base + luggageFee + carSeatFee + passengerFee + additionalDriverFee + bridgeToll
-    + babySeatFee + taxiAddonFee + taxiExtrasFee + rentalAirportDropoffFee + waitFee;
+    + babySeatFee + taxiAddonFee + taxiExtrasFee + rentalAirportDropoffFee + waitFee + (item?.ticket_only ? dockTaxiFee : 0);
 
   // ── Friend-of-friend referral discount ──────────────────────────────
   // Captured by <ReferralCatcher> in Layout when the guest lands via
@@ -435,7 +437,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   // Optional tip pre-charged with the booking so the driver takes home
   // 100% (business absorbs no card-fee gap — Stripe processes tip inside
   // the same PaymentIntent). Rentals don't offer tipping (no driver).
-  const supportsTip = serviceType !== "rental" && !item?.ticket_only;
+  const supportsTip = serviceType !== "rental" && (!item?.ticket_only || dock.on);
   const [tipMode, setTipMode] = useState(() => {
     if (!supportsTip) return 0;
     if (typeof window === "undefined") return 18;
@@ -523,6 +525,10 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
       toast.error(distQuote?.error || "Please check your addresses.");
       return;
     }
+    if (item?.ticket_only && dock.on && !dockQuote?.ok) {
+      toast.error(dockQuote?.error || "Please enter your hotel or pickup location for the taxi.");
+      return;
+    }
     if (boatSlots.length && !boatSlots.includes(String(form.booking_date).slice(11, 16))) {
       toast.error("Please pick a boat departure time.");
       return;
@@ -554,6 +560,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
           ? (numAdults + numKids + numToddlers)
           : (Number(form.passengers) || 1),
         tour_guests: isResidentTour ? tourGuests.map((g) => ({ name: g.name.trim(), resident: !!g.resident, id_number: g.resident ? String(g.id_number || "").trim() : null })) : undefined,
+        dock_taxi_pickup: item?.ticket_only && dock.on ? dock.pickup : undefined,
+        dock_taxi_round_trip: item?.ticket_only && dock.on ? !!dock.round_trip : undefined,
         adults: hasChildPricing ? numAdults : undefined,
         kids: hasChildPricing ? numKids : undefined,
         toddlers: hasChildPricing ? numToddlers : undefined,
@@ -730,7 +738,10 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                     {isResidentTour ? "Guest names & rate *" : hasChildPricing ? "Passenger breakdown *" : "Passengers *"}
                   </label>
                   {isResidentTour ? (
+                    <>
                     <DolphinGuests guests={tourGuests} setGuests={setTourGuests} item={item} />
+                    {item?.ticket_only && <div className="mt-3"><DockTaxiBox dock={dock} setDock={setDock} quote={dockQuote} fee={dockTaxiFee} /></div>}
+                    </>
                   ) : hasChildPricing ? (
                     <div
                       className="rounded-2xl border border-[#D4A94A]/30 bg-[#FBF7EF] p-4 space-y-3"
