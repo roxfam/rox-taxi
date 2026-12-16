@@ -66,6 +66,7 @@ export default function InvoicesPanel() {
                 <td>{b.payment_status || "—"}</td>
                 <td className="whitespace-nowrap text-right">
                   <a href={PDF(b.id)} download={`rox-invoice-${b.id}.pdf`} className="inline-flex items-center gap-1 underline text-[#0B3B5C] mr-3" data-testid={`admin-invoice-download-${b.id}`}><Download className="w-3 h-3" />PDF</a>
+                  <a href={`${process.env.REACT_APP_BACKEND_URL}/api/bookings/${b.id}/full-receipt.pdf`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline text-[#0B3B5C] mr-3" data-testid={`admin-invoice-full-receipt-${b.id}`}><Download className="w-3 h-3" />Full receipt</a>
                   <SendInvoiceButton b={b} />
                   <button type="button" onClick={() => setEdit(b)} className="inline-flex items-center gap-1 underline text-[#E86A3C] font-semibold" data-testid={`admin-invoice-edit-${b.id}`}><Pencil className="w-3 h-3" />Edit</button>
                 </td>

@@ -6557,6 +6557,20 @@ async def booking_receipt_pdf(booking_id: str):
     )
 
 
+@api_router.get("/bookings/{booking_id}/full-receipt.pdf")
+async def booking_full_receipt_pdf(booking_id: str):
+    from fastapi.responses import Response
+    from pdf_docs import build_full_receipt_pdf  # noqa: PLC0415
+    booking = await db.bookings.find_one({"id": booking_id.upper()}, {"_id": 0})
+    if not booking:
+        raise HTTPException(404, "Booking not found")
+    pays = await db.payment_transactions.find({"booking_id": booking["id"]}, {"_id": 0}).sort("created_at", 1).to_list(50)
+    return Response(
+        content=build_full_receipt_pdf(booking, pays), media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="Rox-Full-Receipt-{booking["id"]}.pdf"'},
+    )
+
+
 # ---------------- Logo upload ----------------
 # NOTE: literal /admin route MUST be declared before /admin/{kind} to avoid shadowing.
 

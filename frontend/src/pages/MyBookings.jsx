@@ -481,6 +481,9 @@ export default function MyBookings() {
                   <a href={`${BACKEND_URL}/api/bookings/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer" data-testid={`mybookings-receipt-${b.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white hover:border-[#0B3B5C] text-[#0B3B5C] text-xs font-semibold px-3.5 py-2">
                     <Download className="w-3.5 h-3.5" /> Download receipt
                   </a>
+                  <a href={`${BACKEND_URL}/api/bookings/${b.id}/full-receipt.pdf`} target="_blank" rel="noreferrer" data-testid={`mybookings-full-receipt-${b.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#D4A94A] bg-[#FBF7EF] hover:border-[#0B3B5C] text-[#0B3B5C] text-xs font-semibold px-3.5 py-2">
+                    <Download className="w-3.5 h-3.5" /> Full receipt
+                  </a>
                   {canCancel && (
                     <button onClick={() => handleCancel(b)} disabled={cancelling === b.id} data-testid={`mybookings-cancel-${b.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] hover:border-[#B91C1C] text-[#B91C1C] text-xs font-semibold px-3.5 py-2 disabled:opacity-60">
                       <XCircle className="w-3.5 h-3.5" /> {cancelling === b.id ? "Cancelling…" : "Cancel"}

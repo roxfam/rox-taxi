@@ -140,6 +140,15 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
             >
               <Download className="w-3.5 h-3.5" /> Download
             </a>
+            <a
+              href={`${BACKEND_URL}/api/bookings/${bid}/full-receipt.pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4A94A] text-[#0B3B5C] bg-[#FBF7EF] px-4 py-2 text-xs font-black uppercase tracking-wider hover:bg-[#D4A94A] active:scale-95"
+              data-testid="booking-detail-full-receipt"
+            >
+              <FileText className="w-3.5 h-3.5" /> Full receipt (print)
+            </a>
             <button
               onClick={resendInvoice}
               disabled={resendBusy || !(booking.customer_email || booking.customer_phone)}

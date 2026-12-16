@@ -200,6 +200,14 @@ function PaidPanel({ booking }) {
         >
           Download receipt PDF
         </a>
+        <a
+          href={`${process.env.REACT_APP_BACKEND_URL}/api/bookings/${booking.id}/full-receipt.pdf`}
+          target="_blank" rel="noreferrer"
+          data-testid="pay-paid-full-receipt"
+          className="rounded-full border border-[#D4A94A] text-[#0B3B5C] bg-white px-6 py-3 text-sm font-semibold hover:bg-[#FBF7EF]"
+        >
+          Print full receipt
+        </a>
       </div>
     </div>
   );

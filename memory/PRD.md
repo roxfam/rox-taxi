@@ -1137,6 +1137,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Holiday docs (Dec 1 – Jan 15, pdf_docs.holiday_on): quote/invoice/receipt PDFs get Happy Holidays header lettering, snowflakes, holly, string of lights + Season's greetings note; quote email + payment/invoice email get holiday_email_banner(); QuoteView + Pay pages show HolidayDocBanner.
 - Speed: Google Translate script now loads only when a non-English googtrans cookie is set.
 - Reindeer slower (~1–1.05s stride); SantaReins.jsx draws leather reins between sleigh and each pair every frame (anchors on each moving layer), sagging as the gap changes.
+- PDFs v3 (2026-12-16): pdf_docs adds FROM/company + document-facts block (_meta/_doc_facts), numbered line items with Qty/Unit/Amount + zebra rows, amount paid/balance rows, KeepTogether totals, authorised sign-off; tour bookings itemise tourist vs resident rates + ferry taxi line. Quote, receipt and invoice fit on one page. New GET /api/bookings/{id}/full-receipt.pdf (build_full_receipt_pdf: guest, trip details, itinerary, guests list, charges, payment history from payment_transactions, policies, QR/barcode). "Full receipt" buttons on Pay (paid), PaymentReturn, MyBookings, admin BookingDetailModal and InvoicesPanel.
+
 
 
 

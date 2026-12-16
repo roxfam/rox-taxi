@@ -169,6 +169,14 @@ export function PaymentSuccess() {
               Download PDF
             </a>
             <a
+              href={`${process.env.REACT_APP_BACKEND_URL}/api/bookings/${booking.id}/full-receipt.pdf`}
+              target="_blank" rel="noreferrer"
+              data-testid="payment-success-full-receipt-btn"
+              className="inline-flex rounded-full border border-[#D4A94A] bg-[#FBF7EF] text-[#0B3B5C] px-6 py-3 text-sm font-semibold hover:border-[#0B3B5C]"
+            >
+              Print full receipt
+            </a>
+            <a
               href={`${process.env.REACT_APP_BACKEND_URL}/api/bookings/${booking.id}/calendar.ics`}
               target="_blank" rel="noreferrer"
               data-testid="payment-success-add-to-calendar"

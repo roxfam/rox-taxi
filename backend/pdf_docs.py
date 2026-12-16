@@ -8,7 +8,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from pdf_utils import CORAL, GOLD, GREY, INK, NAVY, SAND, _route_map_drawing
 
@@ -109,9 +109,8 @@ def holiday_email_banner() -> str:
 def _holiday_note():
     if not holiday_on():
         return []
-    return [_note_box("Season's greetings", "Warmest wishes for a joyful holiday season and a happy, healthy New Year from all of us at "
-                      "<b>Rox Taxi Service &amp; Tours</b>. Thank you for celebrating the season with us in the Bahamas!",
-                      colors.HexColor("#C8102E")), Spacer(1, 14)]
+    return [_note_box("Season's greetings", "Warmest wishes for a joyful holiday season and a happy New Year from all of us at "
+                      "<b>Rox Taxi Service &amp; Tours</b>!", colors.HexColor("#C8102E"), pad=5), Spacer(1, 10)]
 
 
 def _page(kind: str, number: str, sub: str):
@@ -150,7 +149,7 @@ def _page(kind: str, number: str, sub: str):
 
 
 def _doc(buf):
-    return SimpleDocTemplate(buf, pagesize=letter, leftMargin=M, rightMargin=M, topMargin=BAND + 0.35 * inch, bottomMargin=0.9 * inch)
+    return SimpleDocTemplate(buf, pagesize=letter, leftMargin=M, rightMargin=M, topMargin=BAND + 0.28 * inch, bottomMargin=0.8 * inch)
 
 
 def _p(text, style="txt"):
@@ -187,7 +186,7 @@ def _route(rows):
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE),
                            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
                            ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
-    return [Paragraph("ITINERARY", _S["lbl"]), Spacer(1, 4), t, Spacer(1, 16)]
+    return [Paragraph("ITINERARY", _S["lbl"]), Spacer(1, 4), t, Spacer(1, 12)]
 
 
 def _money(v: float) -> str:
@@ -195,21 +194,31 @@ def _money(v: float) -> str:
 
 
 def _items(lines: list, total_label: str, total: float, accent, extra_rows=()):
-    """Line-item table + right-aligned navy total panel."""
-    data = [[Paragraph("DESCRIPTION", _S["th"]), Paragraph("AMOUNT", ParagraphStyle("thr", parent=_S["th"], alignment=2))]]
-    for label, amt in lines:
+    """Numbered line-item table (qty · unit · amount, zebra rows) + right-aligned total panel."""
+    r = lambda s: ParagraphStyle("r" + s.name, parent=s, alignment=2)  # noqa: E731
+    data = [[Paragraph("#", _S["th"]), Paragraph("DESCRIPTION", _S["th"]), Paragraph("QTY", r(_S["th"])),
+             Paragraph("UNIT", r(_S["th"])), Paragraph("AMOUNT", r(_S["th"]))]]
+    n_item = 0
+    for ln in lines:
+        label, amt = ln[0], ln[1]
+        qty, unit = (ln[2], ln[3]) if len(ln) > 3 else (None, None)
         style = ParagraphStyle("neg", parent=_S["item"], textColor=GREEN) if amt < 0 else _S["item"]
-        data.append([Paragraph(escape(str(label)), style), Paragraph(_money(amt), ParagraphStyle("amt", parent=style, fontName="Courier", alignment=2))])
-    t = Table(data, colWidths=[W - 2 * M - 1.6 * inch, 1.6 * inch], hAlign="LEFT", repeatRows=1)
-    t.setStyle(TableStyle([
-        ("LINEBELOW", (0, 0), (-1, 0), 1, NAVY), ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINE),
-        ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
-        ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-    ]))
+        mono = ParagraphStyle("amt", parent=style, fontName="Courier", alignment=2)
+        n_item += 1
+        data.append([Paragraph(str(n_item), _S["mut"]), Paragraph(escape(str(label)), style),
+                     Paragraph(str(qty) if qty else "1" if amt >= 0 else "", r(_S["mut"])),
+                     Paragraph(_money(unit) if unit else (_money(amt) if amt >= 0 else ""), ParagraphStyle("u", parent=mono, textColor=GREY)),
+                     Paragraph(_money(amt), mono)])
+    t = Table(data, colWidths=[0.3 * inch, W - 2 * M - 3.3 * inch, 0.55 * inch, 1.1 * inch, 1.35 * inch], hAlign="LEFT", repeatRows=1)
+    st = [("BACKGROUND", (0, 0), (-1, 0), SAND), ("LINEBELOW", (0, 0), (-1, 0), 1, NAVY), ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINE),
+          ("TOPPADDING", (0, 0), (-1, -1), 5.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+          ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]
+    st += [("BACKGROUND", (0, i), (-1, i), colors.HexColor("#FCFBF8")) for i in range(2, len(data), 2)]
+    t.setStyle(TableStyle(st))
     tot_rows = [[_p(k, "mut"), Paragraph(v, ParagraphStyle("tv", parent=_S["txt"], fontName="Helvetica-Bold", alignment=2))] for k, v in extra_rows]
     tot_rows.append([Paragraph(total_label.upper(), ParagraphStyle("tl", parent=_S["lbl"], textColor=colors.white, fontSize=8)),
                      Paragraph(f"${total:,.2f}", ParagraphStyle("tt", fontName="Times-Bold", fontSize=20, leading=24, textColor=colors.white, alignment=2))])
-    tp = Table(tot_rows, colWidths=[1.6 * inch, 1.6 * inch], hAlign="RIGHT")
+    tp = Table(tot_rows, colWidths=[1.75 * inch, 1.6 * inch], hAlign="RIGHT")
     n = len(tot_rows) - 1
     tp.setStyle(TableStyle([
         ("BACKGROUND", (0, n), (-1, n), accent), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -218,6 +227,29 @@ def _items(lines: list, total_label: str, total: float, accent, extra_rows=()):
         ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("ROUNDEDCORNERS", [6, 6, 6, 6]),
     ]))
     return [t, Spacer(1, 10), tp]
+
+
+def _meta(rows):
+    """FROM (company) block on the left, document facts on the right."""
+    frm = [Paragraph("FROM", _S["lbl"]), Spacer(1, 3), _p("Rox Taxi Service & Tours", "big"),
+           _p("Nassau & Paradise Island, New Providence, The Bahamas", "mut"),
+           _p("+1 (242) 432-2587  ·  hello@roxtaxi.com  ·  roxtaxi.com", "mut")]
+    kv = Table([[Paragraph(k.upper(), _S["th"]), Paragraph(escape(str(v)), ParagraphStyle("mv", parent=_S["txt"], fontName="Helvetica-Bold", alignment=2))]
+                for k, v in rows if v], colWidths=[1.15 * inch, 1.95 * inch])
+    kv.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("TOPPADDING", (0, 0), (-1, -1), 2.2),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+    t = Table([[frm, kv]], colWidths=[W - 2 * M - 3.2 * inch, 3.2 * inch], hAlign="LEFT")
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+    return [t, Spacer(1, 10)]
+
+
+def _signoff(text: str):
+    t = Table([[Paragraph(text, _S["mut"]), [Spacer(1, 16), Paragraph("<font name='Times-Italic' size='13' color='#0B3B5C'>Rox Taxi Service &amp; Tours</font>", _S["txt"]),
+                                             Paragraph("AUTHORISED  ·  NASSAU, BAHAMAS", _S["th"])]]],
+              colWidths=[W - 2 * M - 2.4 * inch, 2.4 * inch])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LINEABOVE", (1, 0), (1, 0), 0.6, NAVY),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (1, 0), (1, 0), 4)]))
+    return [Spacer(1, 4), t]
 
 
 def _pill(text: str, bg):
@@ -230,11 +262,11 @@ def _pill(text: str, bg):
     return t
 
 
-def _note_box(title: str, html: str, border=GOLD):
+def _note_box(title: str, html: str, border=GOLD, pad=9):
     t = Table([[[Paragraph(title.upper(), _S["lbl"]), Spacer(1, 3), Paragraph(html, _S["note"])]]], colWidths=[W - 2 * M], hAlign="LEFT")
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SAND), ("LINEBEFORE", (0, 0), (0, 0), 3, border),
                            ("LEFTPADDING", (0, 0), (-1, -1), 12), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-                           ("TOPPADDING", (0, 0), (-1, -1), 9), ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
+                           ("TOPPADDING", (0, 0), (-1, -1), pad), ("BOTTOMPADDING", (0, 0), (-1, -1), pad)]))
     return t
 
 
@@ -270,7 +302,10 @@ def build_quote_pdf(q: dict) -> bytes:
     who = _card("PREPARED FOR", [q.get("customer_name"), q.get("customer_email"), q.get("customer_phone")])
     pax = f"{q['days']} rental day(s)" if q.get("service_type") == "rental" and q.get("days") else (f"{q['passengers']} guest(s)" if q.get("passengers") else "")
     trip = _card("YOUR TRIP", [q.get("item_name"), _when(q.get("booking_date")), pax])
-    story += [_pill("PRICE QUOTE  ·  NOT YET BOOKED", GOLD), Spacer(1, 10), *_holiday_note(), _cards(who, trip), Spacer(1, 16)]
+    story += [_pill("PRICE QUOTE  ·  NOT YET BOOKED", GOLD), Spacer(1, 10), *_holiday_note(),
+              *_meta([("Quote no.", q.get("id")), ("Issued", str(q.get("created_at", ""))[:10]), ("Valid until", q.get("expires_label")),
+                      ("Service", str(q.get("service_type") or "").title()), ("Currency", "USD")]),
+              _cards(who, trip), Spacer(1, 12)]
     if q.get("change_note"):
         story += [_note_box("What changed", escape(q["change_note"])), Spacer(1, 14)]
     rm = _route_map_drawing(q)
@@ -283,10 +318,12 @@ def build_quote_pdf(q: dict) -> bytes:
     if q.get("deposit_due"):
         extra = [("Deposit to book", f"${float(q['deposit_due']):,.2f}"), ("Balance before trip", f"${float(q.get('balance_later') or 0):,.2f}")]
     story += _items(lines, "Quote total (USD)", float(q.get("total") or 0), NAVY, extra)
-    story += [Spacer(1, 18), _note_box("How to book",
+    story += [Spacer(1, 12), _note_box("How to book",
               f"<b>This is a quote, not a booking</b> — nothing has been reserved or charged. Prices are held until "
               f"<b>{escape(str(q.get('expires_label', '')))}</b>. Open your quote online and press <b>Book this quote</b>, "
               f"or reply to the quote email. Gift cards and account discounts are applied at checkout.", NAVY)]
+    story += _signoff("Prices include all fees shown. Bahamas VAT applies to tours and rentals; taxi and city-tour rides carry a processing fee. "
+                      "Bookings follow our policy at <b>roxtaxi.com/refund-policy</b>.")
     _doc(buf).build(story, onFirstPage=_page("Price quote", q["id"], f"Issued {str(q.get('created_at', ''))[:10]}  ·  Valid until {q.get('expires_label', '')}"),
                     onLaterPages=_page("Price quote", q["id"], ""))
     return buf.getvalue()
@@ -319,6 +356,16 @@ def _receipt_lines(b: dict) -> list:
     if f("rental_airport_dropoff_fee"):
         inc.append("airport drop-off")
     out = [(f"{b.get('item_name') or 'Fare / service'}" + (f" — includes {', '.join(inc)}" if inc else ""), sub)]
+    guests = b.get("tour_guests") or []
+    if guests and b.get("resident_price"):
+        n_r = sum(1 for g in guests if g.get("resident"))
+        n_t = len(guests) - n_r
+        rp, tp = float(b["resident_price"]), float(b.get("price") or 0)
+        out = [x for x in ((f"{b.get('item_name')} — tourist rate", round(n_t * tp, 2), n_t, tp),
+                           (f"{b.get('item_name')} — Bahamas resident rate", round(n_r * rp, 2), n_r, rp)) if x[2]]
+        rest = round(sub - n_t * tp - n_r * rp, 2)
+        if rest > 0.005:
+            out.append((b.get("taxi_addon_label") or "Extras", rest))
     out += [(label, -f(k)) for k, label in disc if f(k)]
     if float(b.get("vat_amount") or 0):
         out.append((f"Bahamas VAT ({float(b.get('vat_pct') or 0.10) * 100:g}%)", float(b["vat_amount"])))
@@ -344,13 +391,13 @@ def _footer_codes(b: dict):
             url, cap = f"{_site_url()}/attendant/scan?b={b['id']}&t={tok}", "<b>Scan the QR</b> — beach attendants see your full order and check your party in."
         else:
             url, cap = f"{_site_url()}/booking/{b['id']}/pass", "<b>Scan the QR</b> for your live boarding pass and driver tracker."
-        qr = Image(BytesIO(qr_png_bytes(url, box_size=8)), width=1.1 * inch, height=1.1 * inch)
+        qr = Image(BytesIO(qr_png_bytes(url, box_size=8)), width=0.95 * inch, height=0.95 * inch)
         bc = code128.Code128(str(b.get("id", "")), barHeight=0.5 * inch, humanReadable=True, barWidth=0.013 * inch)
         t = Table([[qr, Paragraph(cap + "<br/><b>Show the barcode</b> at pickup so your driver can verify the booking in one tap.", _S["mut"]), bc]],
                   colWidths=[1.25 * inch, W - 2 * M - 3.05 * inch, 1.8 * inch])
         t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (2, 0), (2, 0), "RIGHT"),
                                ("LINEABOVE", (0, 0), (-1, 0), 0.4, LINE), ("TOPPADDING", (0, 0), (-1, -1), 10), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-        return [Spacer(1, 18), t]
+        return [Spacer(1, 8), t]
     except Exception:  # noqa: BLE001
         return []
 
@@ -366,21 +413,86 @@ def build_receipt_pdf(booking: dict) -> bytes:
     who = _card("BILLED TO" if is_invoice else "GUEST", [b.get("customer_name"), b.get("customer_email"), b.get("customer_phone")])
     drv = b.get("driver_name") or b.get("assigned_driver")
     trip = _card("SERVICE", [b.get("item_name"), _when(b.get("booking_date")),
-                             f"{b.get('passengers', 1)} passenger(s)" + (f" · Driver {drv}" if drv else ""), f"Booking ref {b.get('id', '')}"])
+                             f"{b.get('passengers', 1)} passenger(s)" + (f" · Driver {drv}" if drv else "")])
     pill = _pill("PAID IN FULL", GREEN) if paid else _pill("PAYMENT DUE", CORAL)
-    story = [pill, Spacer(1, 10), *_holiday_note(), _cards(who, trip), Spacer(1, 16)]
+    story = [pill, Spacer(1, 8), *_meta(_doc_facts(b, kind, number, issued, paid)), _cards(who, trip), Spacer(1, 12)]
     story += _route(_itinerary(b))
     total = float(b.get("total", 0) or 0)
-    extra = []
+    extra = [("Amount paid", f"${total:,.2f}"), ("Balance due", "$0.00")] if paid else []
     if not paid and b.get("balance_due") and b.get("quote_deposit"):
         extra = [("Deposit due now", f"${float(b['quote_deposit']):,.2f}"), ("Balance before trip", f"${float(b['balance_due']):,.2f}")]
-    story += _items(_receipt_lines(b), "Total paid (USD)" if paid else "Amount due (USD)", total, GREEN if paid else NAVY, extra)
-    pay_html = ("Thank you for riding with Rox — this booking is <b>paid in full</b>. Keep this receipt for your records."
-                if paid else "Pay securely online with card or PayPal using the link in your email or text, or message us on WhatsApp "
-                "<b>+1 (242) 432-2587</b>. Your booking is held once payment is received.")
-    story += [Spacer(1, 18), _note_box("Payment" if not paid else "Thank you", pay_html, GREEN if paid else CORAL), Spacer(1, 10),
-              Paragraph("Cancellations, changes and travel credits follow our booking policy at <b>roxtaxi.com/refund-policy</b>.", _S["mut"])]
+    story += [KeepTogether(_items(_receipt_lines(b), "Total paid (USD)" if paid else "Amount due (USD)", total, GREEN if paid else NAVY, extra))]
+    if not paid:
+        story += [Spacer(1, 12), _note_box("Payment", "Pay securely online with card or PayPal using the link in your email or text, or message us on WhatsApp "
+                                           "<b>+1 (242) 432-2587</b>. Your booking is held once payment is received.", CORAL, pad=6)]
     story += _footer_codes(b)
+    story += _signoff("Thank you for choosing Rox Taxi Service &amp; Tours" + (" — this booking is <b>paid in full</b>." if paid else ".")
+                      + " Changes and cancellations follow our policy at <b>roxtaxi.com/refund-policy</b>.")
     sub = f"{'Ref ' + b.get('id', '') + '  ·  ' if b.get('invoice_number') else ''}Issued {issued}"
     _doc(buf).build(story, onFirstPage=_page(kind, number, sub), onLaterPages=_page(kind, number, ""))
+    return buf.getvalue()
+
+
+
+PAY_NAMES = {"stripe": "Card (Stripe)", "card": "Card", "paypal": "PayPal", "zelle": "Zelle", "cash": "Cash", "gift_card": "Gift card", "bank": "Bank transfer"}
+
+
+def _paid_on(b: dict) -> str:
+    v = b.get("paid_at") or b.get("balance_paid_at") or (b.get("updated_at") if b.get("payment_status") == "paid" else "")
+    return str(v or "")[:10]
+
+
+def _doc_facts(b: dict, kind: str, number: str, issued: str, paid: bool):
+    return [(f"{kind} no.", number), ("Issued", issued), ("Booking ref", b.get("id") if b.get("id") != number else ""),
+            ("Service date", _when(b.get("booking_date"))), ("Payment", PAY_NAMES.get(str(b.get("payment_method") or "").lower(), str(b.get("payment_method") or "").title())),
+            ("Paid on", _paid_on(b) if paid else "")]
+
+
+def _kv_table(rows, label: str):
+    data = [[Paragraph(k.upper(), _S["th"]), _p(v, "item")] for k, v in rows if v not in (None, "", 0)]
+    if not data:
+        return []
+    t = Table(data, colWidths=[1.6 * inch, W - 2 * M - 1.6 * inch], hAlign="LEFT")
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE),
+                           ("TOPPADDING", (0, 0), (-1, -1), 4.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5), ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
+    return [Paragraph(label, _S["lbl"]), Spacer(1, 4), t, Spacer(1, 14)]
+
+
+def build_full_receipt_pdf(b: dict, payments: list) -> bytes:
+    """Complete printable receipt: every trip detail, guest list, itemised charges, payment history and policies."""
+    buf = BytesIO()
+    paid = b.get("payment_status") == "paid"
+    number = b.get("invoice_number") or b.get("id", "")
+    issued = datetime.now(timezone.utc).strftime("%b %d, %Y")
+    drv = b.get("driver_name") or b.get("assigned_driver")
+    story = [_pill("PAID IN FULL" if paid else "PAYMENT DUE", GREEN if paid else CORAL), Spacer(1, 10), *_holiday_note(),
+             *_meta(_doc_facts(b, "Receipt", number, issued, paid))]
+    story += _kv_table([("Name", b.get("customer_name")), ("Email", b.get("customer_email")), ("Phone", b.get("customer_phone"))], "GUEST")
+    story += _kv_table([("Service", b.get("item_name")), ("Type", str(b.get("service_type") or "").title()), ("Date & time", _when(b.get("booking_date"))),
+                        ("Passengers", b.get("passengers")), ("Rental days", b.get("days") if b.get("service_type") == "rental" else None),
+                        ("Flight", b.get("flight_number")), ("Cruise ship", b.get("cruise_ship")), ("Extra bags", b.get("extra_luggage")),
+                        ("Driver", drv), ("Vehicle", b.get("vehicle") or b.get("vehicle_name")), ("Booked on", str(b.get("created_at") or "")[:10]),
+                        ("Notes", b.get("notes"))], "TRIP DETAILS")
+    story += _route(_itinerary(b))
+    guests = b.get("tour_guests") or []
+    if guests:
+        story += _kv_table([(f"Guest {i}", f"{g.get('name')} \u2014 {'Bahamas resident' if g.get('resident') else 'Tourist'}") for i, g in enumerate(guests, 1)], "GUESTS")
+    total = float(b.get("total", 0) or 0)
+    story += [KeepTogether([Paragraph("CHARGES", _S["lbl"]), Spacer(1, 4)] + _items(_receipt_lines(b), "Total paid (USD)" if paid else "Amount due (USD)", total, GREEN if paid else NAVY,
+                    [("Amount paid", f"${total:,.2f}"), ("Balance due", "$0.00")] if paid else [("Balance due", f"${float(b.get('balance_due') or total):,.2f}")]))]
+    hist = [(str(p.get("updated_at") or p.get("created_at") or "")[:10], PAY_NAMES.get(str(p.get("provider") or "").lower(), str(p.get("provider") or "").title()),
+             f"\u2026{str(p.get('session_id') or '')[-6:]}", f"${float(p.get('amount') or 0):,.2f}", str(p.get("payment_status") or p.get("status") or "").title())
+            for p in payments if str(p.get("payment_status") or "").lower() in ("paid", "complete", "completed", "succeeded")]
+    if hist:
+        data = [[Paragraph(h, _S["th"]) for h in ("DATE", "METHOD", "REFERENCE", "AMOUNT", "STATUS")]] + [[_p(c, "item") for c in row] for row in hist]
+        t = Table(data, colWidths=[1.1 * inch, 1.5 * inch, 1.3 * inch, 1.2 * inch, W - 2 * M - 5.1 * inch], hAlign="LEFT")
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), SAND), ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE),
+                               ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
+        story += [Spacer(1, 16), Paragraph("PAYMENT HISTORY", _S["lbl"]), Spacer(1, 4), t]
+    story += [Spacer(1, 16), _note_box("Policies", "Changes and cancellations, no-shows and travel credits follow "
+                                       "our booking policy at <b>roxtaxi.com/refund-policy</b>. Gratuity is never charged a processing fee.", NAVY)]
+    story += _footer_codes(b)
+    story += _signoff("Thank you for choosing Rox Taxi Service &amp; Tours. Keep this receipt for your records.")
+    _doc(buf).build(story, onFirstPage=_page("Full receipt", number, f"Booking {b.get('id', '')}  \u00b7  Printed {issued}"),
+                    onLaterPages=_page("Full receipt", number, ""))
     return buf.getvalue()
