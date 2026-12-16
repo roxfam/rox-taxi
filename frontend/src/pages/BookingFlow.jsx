@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CreditCard, Wallet, CheckCircle2, Copy, X, AlertTriangle, HandCoins, Calendar, Lock } from "lucide-react";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { normalizePhone, PhoneHint } from "../lib/phone";
+import { PhoneCountryInput } from "../components/PhoneCountryInput";
 import { api, money, BACKEND_URL } from "../lib/api";
 import { TaxiTooSoonNotice, minutesUntilNassau } from "../components/TaxiTooSoonNotice";
 import { CruiseShipPicker } from "../components/CruiseShipPicker";
@@ -713,7 +714,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                 <Field label="Full name *" val={form.customer_name} on={setF("customer_name")} testid="booking-name" />
                 <Field label="Email *" type="email" val={form.customer_email} on={setF("customer_email")} testid="booking-email" />
                 <div>
-                  <Field label="Phone * (any country — include country code)" type="tel" val={form.customer_phone} on={setF("customer_phone")} testid="booking-phone" />
+                  <label className="block text-xs tracking-[0.2em] uppercase text-[#64748B] mb-2">Phone * (pick your country)</label>
+                  <PhoneCountryInput value={form.customer_phone} onChange={(v) => setForm((x) => ({ ...x, customer_phone: v }))} testid="booking-phone" />
                   <PhoneHint value={form.customer_phone} testid="booking-phone-hint" />
                 </div>
                 <div>

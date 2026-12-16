@@ -45,9 +45,79 @@ def _white_logo():
         return None
 
 
+def holiday_on(now=None) -> bool:
+    """Festive quotes/invoices from Dec 1 through Jan 15."""
+    d = now or datetime.now(timezone.utc)
+    return (d.month == 12) or (d.month == 1 and d.day <= 15)
+
+
+def _holiday_band(c):
+    """Happy Holidays lettering, snowflakes, holly and a string of lights on the header band."""
+    import math  # noqa: PLC0415
+    cx = W / 2 - 0.35 * inch
+    c.setFillColor(colors.HexColor("#FFFFFF"))
+    for i, (x, y, r) in enumerate([(2.1, .35, 2.2), (2.6, .95, 1.6), (3.4, .22, 1.4), (4.3, 1.05, 2), (5.0, .3, 1.5), (1.75, .8, 1.3), (4.75, .7, 1.2)]):
+        px, py = x * inch, H - BAND + y * inch
+        c.setStrokeColor(colors.Color(1, 1, 1, alpha=.55))
+        c.setLineWidth(.5)
+        for k in range(3):
+            a = math.pi / 3 * k
+            c.line(px - r * math.cos(a) * 1.6, py - r * math.sin(a) * 1.6, px + r * math.cos(a) * 1.6, py + r * math.sin(a) * 1.6)
+    c.setFillColor(GOLD)
+    c.setFont("Times-BoldItalic", 19)
+    c.drawCentredString(cx, H - 0.62 * inch, "Happy Holidays")
+    c.setFillColor(colors.HexColor("#E2E8F0"))
+    c.setFont("Helvetica", 7)
+    c.drawCentredString(cx, H - 0.8 * inch, "S E A S O N ' S   G R E E T I N G S   F R O M   N A S S A U")
+    hx, hy = cx - 1.08 * inch, H - 0.55 * inch
+    c.setFillColor(colors.HexColor("#1F7A4D"))
+    c.ellipse(hx - 11, hy - 3, hx - 1, hy + 3, fill=1, stroke=0)
+    c.ellipse(hx + 1, hy - 3, hx + 11, hy + 3, fill=1, stroke=0)
+    c.setFillColor(colors.HexColor("#C8102E"))
+    for bx, by in ((0, 3), (-3, 0), (3, 0)):
+        c.circle(hx + bx, hy + by, 2, fill=1, stroke=0)
+    y0 = H - BAND - 1.5
+    c.setStrokeColor(colors.HexColor("#2D3748"))
+    c.setLineWidth(.6)
+    p = c.beginPath()
+    p.moveTo(0, y0)
+    n = 30
+    for i in range(n + 1):
+        p.lineTo(W * i / n, y0 - 4 * abs(math.sin(math.pi * i / 3)))
+    c.drawPath(p, stroke=1, fill=0)
+    bulbs = ["#C8102E", "#D4A94A", "#1F7A4D", "#2B6CB0"]
+    for i in range(1, n):
+        if i % 3 == 0:
+            continue
+        c.setFillColor(colors.HexColor(bulbs[i % 4]))
+        x = W * i / n
+        c.ellipse(x - 2.2, y0 - 4 * abs(math.sin(math.pi * i / 3)) - 7, x + 2.2, y0 - 4 * abs(math.sin(math.pi * i / 3)) - 1, fill=1, stroke=0)
+
+
+def holiday_email_banner() -> str:
+    if not holiday_on():
+        return ""
+    return ("<div style='background:#0B192C;border-radius:14px;padding:16px 20px;margin:0 0 18px;text-align:center'>"
+            "<div style='font-size:13px;letter-spacing:6px'><span style='color:#C8102E'>&#9679;</span> <span style='color:#D4A94A'>&#9679;</span> "
+            "<span style='color:#1F7A4D'>&#9679;</span> <span style='color:#2B6CB0'>&#9679;</span> <span style='color:#C8102E'>&#9679;</span> "
+            "<span style='color:#D4A94A'>&#9679;</span> <span style='color:#1F7A4D'>&#9679;</span></div>"
+            "<div style='font-family:Georgia,serif;font-style:italic;font-size:24px;color:#D4A94A;margin-top:6px'>&#10052; Happy Holidays &#10052;</div>"
+            "<div style='font-family:Arial,sans-serif;font-size:10px;letter-spacing:3px;color:#CBD5E1;text-transform:uppercase;margin-top:4px'>"
+            "Season's greetings from all of us at Rox Taxi Service &amp; Tours</div></div>")
+
+
+def _holiday_note():
+    if not holiday_on():
+        return []
+    return [_note_box("Season's greetings", "Warmest wishes for a joyful holiday season and a happy, healthy New Year from all of us at "
+                      "<b>Rox Taxi Service &amp; Tours</b>. Thank you for celebrating the season with us in the Bahamas!",
+                      colors.HexColor("#C8102E")), Spacer(1, 14)]
+
+
 def _page(kind: str, number: str, sub: str):
     """Navy header band with logo + document number; footer rule with contact + page number."""
     logo = _white_logo()
+    festive = holiday_on()
 
     def draw(c, doc):
         c.saveState()
@@ -55,6 +125,8 @@ def _page(kind: str, number: str, sub: str):
         c.rect(0, H - BAND, W, BAND, fill=1, stroke=0)
         c.setFillColor(GOLD)
         c.rect(0, H - BAND - 3, W, 3, fill=1, stroke=0)
+        if festive:
+            _holiday_band(c)
         if logo:
             c.drawImage(logo, M, H - BAND + 0.15 * inch, width=1.0 * inch, height=1.0 * inch, mask="auto", preserveAspectRatio=True)
         c.setFillColor(GOLD)
@@ -198,7 +270,7 @@ def build_quote_pdf(q: dict) -> bytes:
     who = _card("PREPARED FOR", [q.get("customer_name"), q.get("customer_email"), q.get("customer_phone")])
     pax = f"{q['days']} rental day(s)" if q.get("service_type") == "rental" and q.get("days") else (f"{q['passengers']} guest(s)" if q.get("passengers") else "")
     trip = _card("YOUR TRIP", [q.get("item_name"), _when(q.get("booking_date")), pax])
-    story += [_pill("PRICE QUOTE  ·  NOT YET BOOKED", GOLD), Spacer(1, 10), _cards(who, trip), Spacer(1, 16)]
+    story += [_pill("PRICE QUOTE  ·  NOT YET BOOKED", GOLD), Spacer(1, 10), *_holiday_note(), _cards(who, trip), Spacer(1, 16)]
     if q.get("change_note"):
         story += [_note_box("What changed", escape(q["change_note"])), Spacer(1, 14)]
     rm = _route_map_drawing(q)
@@ -296,7 +368,7 @@ def build_receipt_pdf(booking: dict) -> bytes:
     trip = _card("SERVICE", [b.get("item_name"), _when(b.get("booking_date")),
                              f"{b.get('passengers', 1)} passenger(s)" + (f" · Driver {drv}" if drv else ""), f"Booking ref {b.get('id', '')}"])
     pill = _pill("PAID IN FULL", GREEN) if paid else _pill("PAYMENT DUE", CORAL)
-    story = [pill, Spacer(1, 10), _cards(who, trip), Spacer(1, 16)]
+    story = [pill, Spacer(1, 10), *_holiday_note(), _cards(who, trip), Spacer(1, 16)]
     story += _route(_itinerary(b))
     total = float(b.get("total", 0) or 0)
     extra = []

@@ -814,8 +814,10 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
         if owner_note else ""
     )
 
+    from pdf_docs import holiday_email_banner  # noqa: PLC0415
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;padding:32px;background:#FAF9F6;">
+      {holiday_email_banner()}
       <div style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#D4A94A;font-weight:800;">
         {"Paid in full" if paid else "Payment pending"}
       </div>

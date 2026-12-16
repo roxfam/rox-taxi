@@ -390,7 +390,16 @@
             }, 'google_translate_element');
           }
         </script>
-        <script src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" defer></script>
+        <script>
+          (function () {
+            var m = document.cookie.match(/googtrans=\/en\/([^;]+)/);
+            if (!m || m[1] === "en") return;
+            var s = document.createElement("script");
+            s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+            s.defer = true;
+            document.head.appendChild(s);
+          })();
+        </script>
         <style>
           /* Hide Google Translate's default toolbar and iframe banner — the
              header dropdown handles selection. */

@@ -58,13 +58,14 @@ class QuoteRequest(BaseModel):
 def _notify(q: dict) -> None:
     from notifications import notify_owner_activity, send_email  # noqa: PLC0415
     from pdf_utils import build_quote_pdf  # noqa: PLC0415
+    from pdf_docs import holiday_email_banner  # noqa: PLC0415
     from routes.payment_digest import _site_url  # noqa: PLC0415
     link = f"{_site_url()}/quote/{q['id']}"
     try:
         send_email(
             to_email=q["customer_email"],
             subject=f"Your Rox quote {q['id']} — {q['item_name']} (${q['total']:.2f})",
-            html=(f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>"
+            html=(f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{holiday_email_banner()}"
                   f"<h2 style='color:#0B3B5C'>Your quote is ready</h2><p>Hi {q['customer_name'].split(' ')[0]},</p>"
                   f"<p>Thanks for your interest in <b>{q['item_name']}</b>. Your quote total is <b>${q['total']:.2f}</b>. "
                   f"It is valid for 48 hours (until {q['expires_label']}). Your quote is attached as a PDF.</p>"

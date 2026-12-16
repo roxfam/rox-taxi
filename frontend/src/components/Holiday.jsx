@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { Anchors, SantaReins } from "./SantaReins";
 import { Link } from "react-router-dom";
 import { ArrowRight, Gift, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -24,13 +25,14 @@ const CSS = `
 @keyframes rox-sleigh-tug { 0%,100% { transform: translate(0,0) rotate(0) } 35% { transform: translate(3px,-1.5px) rotate(-.6deg) } 70% { transform: translate(-1px,1px) rotate(.3deg) } }
 .rox-santa { position:absolute; top:12%; left:0; width:clamp(260px,42vw,640px); animation: rox-santa-fly 24s linear infinite; filter: drop-shadow(0 18px 24px rgba(0,0,0,.45)) brightness(.95); opacity:.95 }
 .rox-santa .rox-santa-in { position:relative; animation: rox-santa-bob 2.6s ease-in-out infinite }
+.rox-santa .rox-reins { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
 .rox-santa .rox-santa-run { position:relative; aspect-ratio: 1000/318 }
 .rox-santa .rox-deer { position:absolute; inset:0 }
 @keyframes rox-deer-float { 0%,100% { translate: 0 0 } 50% { translate: 0 var(--fy) } }
 .rox-santa .rox-pair { position:absolute; inset:0; animation: rox-santa-stride var(--g) ease-in-out infinite var(--o), rox-deer-float var(--f) ease-in-out infinite var(--o) }
-.rox-pair-1 { --o: -.33s; --g: .8s; --f: 3.4s; --fy: 5px; transform-origin: 45% 60% }
-.rox-pair-2 { --o: -.14s; --g: .76s; --f: 2.9s; --fy: -4px; transform-origin: 66% 60% }
-.rox-pair-3 { --o: -.52s; --g: .78s; --f: 3.1s; --fy: 5px; transform-origin: 88% 60% }
+.rox-pair-1 { --o: -.33s; --g: 1.05s; --f: 3.4s; --fy: 5px; transform-origin: 45% 60% }
+.rox-pair-2 { --o: -.14s; --g: 1s; --f: 2.9s; --fy: -4px; transform-origin: 66% 60% }
+.rox-pair-3 { --o: -.52s; --g: 1.02s; --f: 3.1s; --fy: 5px; transform-origin: 88% 60% }
 @keyframes rox-deer-nod { 0%,100% { transform: rotate(-4deg) } 30% { transform: rotate(-1deg) } 55% { transform: rotate(5deg) } 80% { transform: rotate(1deg) } }
 .rox-santa .rox-pair img.rox-head { inset:auto; opacity:1; animation: rox-deer-nod var(--g) ease-in-out infinite var(--o) }
 .rox-santa .rox-pair-1 img.rox-head { left:43.8%; top:24.53%; width:12.7%; height:32.08%; transform-origin: 48.8% 80.4% }
@@ -126,13 +128,30 @@ function SantaHat() {
   );
 }
 
+function FlyingSanta() {
+  const runRef = useRef(null);
+  return (
+    <div className="rox-santa" data-testid="holiday-flying-santa"><div className="rox-santa-in"><div className="rox-santa-run" ref={runRef}>
+      <div className="rox-deer">{[1, 2, 3].map((p) => (
+        <div key={p} className={`rox-pair rox-pair-${p}`}>
+          {[1, 2, 3, 4].map((n) => <img key={n} src={`/images/deer-body-${p}-${n}.webp`} alt="" />)}
+          <img className="rox-head" src={`/images/deer-head-${p}.webp`} alt="" data-testid={`holiday-deer-head-${p}`} />
+          <Anchors layer={p} />
+        </div>
+      ))}</div>
+      <div className="rox-sleigh"><img src="/images/sleigh-base.webp" alt="" /><img className="rox-hand" src="/images/santa-hand.webp" alt="" data-testid="holiday-santa-hand" /><Anchors layer="sleigh" /></div>
+      <SantaReins runRef={runRef} />
+    </div></div></div>
+  );
+}
+
 export function HolidayDecor() {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none" data-testid="holiday-decor">
       <style>{CSS}</style>
       <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/85 via-[#0B192C]/45 to-transparent" />
       <Sparkle />
-      <div className="rox-santa" data-testid="holiday-flying-santa"><div className="rox-santa-in"><div className="rox-santa-run"><div className="rox-deer">{[1, 2, 3].map((p) => <div key={p} className={`rox-pair rox-pair-${p}`}>{[1, 2, 3, 4].map((n) => <img key={n} src={`/images/deer-body-${p}-${n}.webp`} alt="" />)}<img className="rox-head" src={`/images/deer-head-${p}.webp`} alt="" data-testid={`holiday-deer-head-${p}`} /></div>)}</div><div className="rox-sleigh"><img src="/images/sleigh-base.webp" alt="" /><img className="rox-hand" src="/images/santa-hand.webp" alt="" data-testid="holiday-santa-hand" /></div></div></div></div>
+      <FlyingSanta />
       <Garland />
       <div className="hidden md:block">{ORNAMENTS.map((o) => <Ornament key={o.left} {...o} />)}</div>
     </div>

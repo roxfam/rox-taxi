@@ -4,6 +4,7 @@ import { Download, Printer, CalendarCheck, Loader2, Clock, AlertCircle, CheckCir
 import { toast } from "sonner";
 import { API, api, money } from "../lib/api";
 import { QuoteTipPicker, tipValue } from "../components/QuoteTipPicker";
+import { HolidayDocBanner } from "../components/HolidayDocBanner";
 
 const left = (iso) => {
   const ms = new Date(iso) - new Date();
@@ -125,6 +126,7 @@ export default function QuoteView() {
   const shownTotal = newTip == null ? q.total : Number(q.total) - oldTip + newTip;
   return (
     <div className="max-w-3xl mx-auto px-6 py-14 print:py-0" data-testid="quote-view-page">
+      <HolidayDocBanner className="mb-6" />
       <div className={`print:hidden mb-6 rounded-xl px-4 py-3 text-sm flex items-center gap-2 ${status[0]}`} data-testid={`quote-status-${q.status}`}><Icon className="w-4 h-4" />{status[2]}</div>
       {q.change_note && q.status === "open" && (
         <div className="print:hidden mb-6 rounded-xl border-l-4 border-[#D4A94A] bg-[#FBF7EF] px-4 py-3 text-sm text-[#0B3B5C]" data-testid="quote-change-note">

@@ -1132,6 +1132,12 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Reindeer heads: deer-head-{1..3}.webp nod from the neck (rox-deer-nod), bodies deer-body-{p}-{n}.webp; gallop ~.78s with crossfade; stride pitch/surge synced with nod.
 - SEO: Tours + Taxi pages got expanded titles/descriptions/keywords, Blue Lagoon tours in ItemList JSON-LD, and visible FAQ sections with FAQPage schema (components/SeoFaq.jsx; tours-faq, taxi-faq).
 - Guest photos: "Moments from our guests" is a swipeable strip with prev/next buttons (home-guest-photos-prev/next), gentle auto-advance that pauses on hover/touch, each photo once (deduped by URL client-side and by file content hash in GET /api/gallery).
+- Country picker (components/PhoneCountryInput.jsx): flag + dial-code select (Bahamas default, popular countries first) next to booking phone; emits E.164.
+- Guest photo thumbs: approving shrinks original to ≤1600px and writes `<name>_t.webp` 480px (thumb_url); startup backfill; /api/gallery returns `thumb`; home strip uses it.
+- Holiday docs (Dec 1 – Jan 15, pdf_docs.holiday_on): quote/invoice/receipt PDFs get Happy Holidays header lettering, snowflakes, holly, string of lights + Season's greetings note; quote email + payment/invoice email get holiday_email_banner(); QuoteView + Pay pages show HolidayDocBanner.
+- Speed: Google Translate script now loads only when a non-English googtrans cookie is set.
+- Reindeer slower (~1–1.05s stride); SantaReins.jsx draws leather reins between sleigh and each pair every frame (anchors on each moving layer), sagging as the gap changes.
+
 
 
 

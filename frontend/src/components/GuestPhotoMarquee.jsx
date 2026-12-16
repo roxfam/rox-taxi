@@ -65,7 +65,7 @@ export default function GuestPhotoMarquee() {
             <button type="button" key={p.id || p.url} onClick={() => setOpen(i)}
               className="relative shrink-0 snap-start w-56 h-56 rounded-2xl overflow-hidden border border-[#EFE7D5] bg-white shadow-[0_6px_18px_rgba(11,25,44,0.08)] cursor-zoom-in"
               data-testid={`home-guest-photo-${i}`}>
-              <img src={resolveUrl(p.url)} alt={p.title || "Guest photo from a Rox trip"} loading="lazy" onError={() => drop(p.url)} onLoad={(e) => { if (e.currentTarget.naturalWidth < 50) drop(p.url); }} className="w-full h-full object-cover hover:scale-105 transition-transform duration-700" />
+              <img src={resolveUrl(p.thumb || p.url)} alt={p.title || "Guest photo from a Rox trip"} loading="lazy" onError={() => drop(p.url)} onLoad={(e) => { if (e.currentTarget.naturalWidth < 50) drop(p.url); }} className="w-full h-full object-cover hover:scale-105 transition-transform duration-700" />
             </button>
           ))}
         </div>

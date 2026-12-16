@@ -2444,6 +2444,7 @@ async def list_gallery():
             "category": "guests",
             "title": d.get("caption") or "Guest moment",
             "caption": d.get("caption") or "",
+            "thumb": d.get("thumb_url"),
             "submitter": d.get("submitter_name"),
             "submitter_email": (d.get("submitter_email") or "").lower(),
             "approved_at": d.get("approved_at"),
@@ -7391,6 +7392,7 @@ DOLPHIN_TOURS = [
 
 @app.on_event("startup")
 async def _seed_dolphin_tour():
+    asyncio.create_task(gallery_module.backfill_thumbs())
     for t in DOLPHIN_TOURS:
         cur = await db.tours.find_one({"id": t["id"]}, {"seed_v": 1})
         if cur and cur.get("seed_v") == t["seed_v"]:

@@ -57,6 +57,33 @@ def configure(*, db, clean, now_iso, require_admin, send_admin_push,
 router = APIRouter()
 
 
+def _make_thumb(url: str):
+    """Shrink an approved guest photo: cap the original at 1600px and write a 480px webp thumb for the home strip."""
+    if not (url or "").startswith("/api/uploads/") or _upload_dir is None:
+        return None
+    name = url.rsplit("/", 1)[-1]
+    src = _upload_dir / name
+    try:
+        with Image.open(src) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            if max(im.size) > 1600:
+                big = im.copy()
+                big.thumbnail((1600, 1600))
+                big.save(src, "JPEG" if name.lower().endswith((".jpg", ".jpeg")) else "WEBP", quality=82)
+            im.thumbnail((480, 480))
+            thumb = f"{name.rsplit('.', 1)[0]}_t.webp"
+            im.save(_upload_dir / thumb, "WEBP", quality=78)
+        return f"/api/uploads/{thumb}"
+    except Exception:  # noqa: BLE001
+        return None
+
+
+async def backfill_thumbs():
+    async for d in _db.gallery_submissions.find({"status": "approved", "thumb_url": {"$exists": False}}, {"id": 1, "url": 1}):
+        t = await asyncio.to_thread(_make_thumb, d.get("url", ""))
+        await _db.gallery_submissions.update_one({"id": d["id"]}, {"$set": {"thumb_url": t}})
+
+
 # Late-binding Depends wrapper — calls the current global _require_admin
 # at REQUEST time. Naive Depends(_require_admin) captures the initial
 # `lambda: None` at module-load time and bypasses auth.
@@ -167,6 +194,9 @@ async def admin_approve_submission(sub_id: str, _admin: str = _require()):
     )
     if r.matched_count == 0:
         raise HTTPException(404, "Submission not found or not pending")
+    _pre = await _db.gallery_submissions.find_one({"id": sub_id}, {"url": 1})
+    _t = await asyncio.to_thread(_make_thumb, (_pre or {}).get("url", ""))
+    await _db.gallery_submissions.update_one({"id": sub_id}, {"$set": {"thumb_url": _t}})
     # Auto-post to Facebook (best-effort — approval succeeds either way)
     doc = await _db.gallery_submissions.find_one({"id": sub_id})
     fb_result = {"ok": False, "post_id": None, "error": "not_attempted"}

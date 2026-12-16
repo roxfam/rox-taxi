@@ -8,6 +8,7 @@ import { Loader2, Lock, XCircle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { GiftCodeBox } from "../components/GiftCodeBox";
 import { TipPicker } from "../components/TipPicker";
+import { HolidayDocBanner } from "../components/HolidayDocBanner";
 
 // Shareable "Complete Payment" page — one URL per booking that a customer
 // (or the admin, via text/email) can bounce to at any time and finish
@@ -116,6 +117,7 @@ export default function Pay() {
       {/* Header */}
       <section className="bg-[#0B192C] text-white pt-12 pb-20 lg:pt-14 lg:pb-24">
         <div className="max-w-5xl mx-auto px-5 lg:px-10">
+          <HolidayDocBanner className="mb-6 border border-white/10" />
           <div className="flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#D4A94A]"><Lock className="w-3.5 h-3.5" /> Secure checkout</div>
           <h1 className="serif text-4xl sm:text-5xl mt-3 leading-[1]">
             {paid ? "Payment received." : cancelled ? "Booking cancelled." : <>Complete your <em className="italic text-[#F5E1A4]">payment.</em></>}
