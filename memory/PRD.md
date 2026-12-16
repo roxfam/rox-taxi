@@ -1139,6 +1139,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Reindeer slower (~1–1.05s stride); SantaReins.jsx draws leather reins between sleigh and each pair every frame (anchors on each moving layer), sagging as the gap changes.
 - PDFs v3 (2026-12-16): pdf_docs adds FROM/company + document-facts block (_meta/_doc_facts), numbered line items with Qty/Unit/Amount + zebra rows, amount paid/balance rows, KeepTogether totals, authorised sign-off; tour bookings itemise tourist vs resident rates + ferry taxi line. Quote, receipt and invoice fit on one page. New GET /api/bookings/{id}/full-receipt.pdf (build_full_receipt_pdf: guest, trip details, itinerary, guests list, charges, payment history from payment_transactions, policies, QR/barcode). "Full receipt" buttons on Pay (paid), PaymentReturn, MyBookings, admin BookingDetailModal and InvoicesPanel.
 - Paid receipts (receipt + full receipt) draw a faint gold Rox logo + "PAID IN FULL" watermark (_watermark_logo, _page(watermark=paid)). The paid-in-full email now attaches Rox-Full-Receipt-{id}.pdf alongside the paid invoice and .ics (payments history passed from routes/payments._fire_paid_in_full).
+- Gift card buyer receipt: pdf_docs.build_gift_receipt_pdf (watermarked, PAID IN FULL, buyer/recipient cards, gift value, fee/VAT, message, terms). server._send_gift_buyer_receipt emails it once (buyer_receipt_sent_at) when a gift card activates (Stripe/PayPal), covering scheduled deliveries too (replaced the old plain "queued" ack).
+
 
 
 

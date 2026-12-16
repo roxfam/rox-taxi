@@ -519,3 +519,40 @@ def build_full_receipt_pdf(b: dict, payments: list) -> bytes:
     _doc(buf).build(story, onFirstPage=_page("Full receipt", number, f"Booking {b.get('id', '')}  \u00b7  Printed {issued}", paid),
                     onLaterPages=_page("Full receipt", number, "", paid))
     return buf.getvalue()
+
+
+def build_gift_receipt_pdf(gc: dict) -> bytes:
+    """Buyer's watermarked purchase receipt for a Rox gift card."""
+    buf = BytesIO()
+    code = str(gc.get("code") or "")
+    issued = datetime.now(timezone.utc).strftime("%b %d, %Y")
+    paid_on = str(gc.get("activated_at") or gc.get("created_at") or "")[:10]
+    method = PAY_NAMES.get(str(gc.get("pay_with") or ("paypal" if gc.get("paypal") else "stripe")).lower(), "Card")
+    theme = str(gc.get("theme") or "classic").replace("_", " ").title()
+    sched = str(gc.get("scheduled_send_at") or "")[:16].replace("T", " ")
+    delivery = f"Scheduled for {sched} UTC" if sched and not gc.get("delivered_at") else "Delivered by email" + (" & text" if gc.get("recipient_phone") else "")
+    exp = gc.get("expires_at")
+    exp_label = datetime.fromisoformat(str(exp).replace("Z", "+00:00")).strftime("%b %d, %Y") if exp else "Never expires"
+    who = [Paragraph("PURCHASED BY", _S["lbl"]), Spacer(1, 4), _p(gc.get("buyer_name") or "Guest", "big"), _p(gc.get("buyer_email") or "", "txt")]
+    gift = [Paragraph("GIFT FOR", _S["lbl"]), Spacer(1, 4), _p(gc.get("recipient_name") or gc.get("recipient_email") or "Recipient", "big"),
+            _p(gc.get("recipient_email") or "", "txt"), _p(f"{theme} design \u00b7 {delivery}", "mut")]
+    story = [_pill("PAID IN FULL", GREEN), Spacer(1, 8), *_holiday_note(),
+             *_meta([("Receipt no.", f"GC-{code}"), ("Issued", issued), ("Payment", method), ("Paid on", paid_on), ("Gift valid", exp_label)]),
+             _cards(who, gift), Spacer(1, 12)]
+    amount = float(gc.get("amount") or 0)
+    lines = [(f"Rox gift card \u2014 {theme} design", amount, 1, amount)]
+    if float(gc.get("processing_fee") or 0):
+        lines.append(("Processing fee", float(gc["processing_fee"])))
+    if float(gc.get("vat_amount") or 0):
+        lines.append(("Bahamas VAT", float(gc["vat_amount"])))
+    total = float(gc.get("total_charged") or sum(ln[1] for ln in lines))
+    story += [KeepTogether(_items(lines, "Total paid (USD)", total, GREEN, [("Amount paid", f"${total:,.2f}"), ("Gift value", f"${amount:,.2f}")]))]
+    if gc.get("message"):
+        story += [Spacer(1, 12), _note_box("Your message", escape(str(gc["message"]))[:500], GOLD, pad=6)]
+    story += [Spacer(1, 10), _note_box("Good to know", f"Gift code <b>{escape(code)}</b> can be used on any Rox taxi ride, tour or rental at checkout. "
+                                       "Gift cards are non-refundable and cannot be exchanged for cash; any unused balance stays on the card.", NAVY, pad=6)]
+    story += _signoff("Thank you for gifting the Bahamas with Rox Taxi Service &amp; Tours. Keep this receipt for your records.")
+    _doc(buf).build(story, onFirstPage=_page("Gift card receipt", code, f"Issued {issued}", True),
+                    onLaterPages=_page("Gift card receipt", code, "", True))
+    return buf.getvalue()
+

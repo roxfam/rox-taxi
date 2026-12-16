@@ -4338,6 +4338,36 @@ async def _send_gift_voucher_email(gc: dict) -> dict:
         return {"sent": False, "error": str(e)}
 
 
+async def _send_gift_buyer_receipt(gc: dict) -> None:
+    """Email the buyer their watermarked gift-card purchase receipt PDF — once per card."""
+    res = await db.gift_cards.update_one({"code": gc["code"], "buyer_receipt_sent_at": {"$exists": False}},
+                                         {"$set": {"buyer_receipt_sent_at": now_iso()}})
+    if not res.modified_count or not gc.get("buyer_email"):
+        return
+    try:
+        from notifications import send_email  # noqa: PLC0415
+        from pdf_docs import build_gift_receipt_pdf, holiday_email_banner  # noqa: PLC0415
+        fresh = await db.gift_cards.find_one({"code": gc["code"]}, {"_id": 0}) or gc
+        pdf = await asyncio.to_thread(build_gift_receipt_pdf, fresh)
+        amt = float(fresh.get("amount") or 0)
+        sched = fresh.get("scheduled_send_at")
+        when = (f"It will deliver on <b>{str(sched)[:16].replace('T', ' ')} UTC</b>." if sched and not fresh.get("delivered_at")
+                else "It's on its way to their inbox now.")
+        html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{holiday_email_banner()}"
+                f"<h2 style='color:#0B3B5C;margin:0 0 8px'>Thank you, {fresh.get('buyer_name') or 'friend'}!</h2>"
+                f"<p>Your <b>${amt:,.0f}</b> Rox gift card for <b>{fresh.get('recipient_name') or fresh.get('recipient_email')}</b> is paid. {when}</p>"
+                f"<p>Gift code: <code style='font-family:monospace;background:#F8FAFC;padding:4px 8px;border-radius:6px'>{fresh.get('code', '')}</code></p>"
+                "<p>Your receipt is attached as a PDF for your records.</p>"
+                "<p style='color:#64748B;font-size:12px'>Rox Taxi Service &amp; Tours · Nassau, Bahamas · WhatsApp +1 (242) 432-2587</p></div>")
+        rep = await asyncio.to_thread(
+            send_email, fresh["buyer_email"], f"Your Rox gift card receipt — ${amt:,.0f}", html,
+            f"Your ${amt:,.0f} Rox gift card is paid. Code: {fresh.get('code', '')}. Receipt attached.", "confirmation",
+            [{"filename": f"Rox-Gift-Card-Receipt-{fresh['code']}.pdf", "content": pdf, "mime_type": "application/pdf"}])
+        await db.gift_cards.update_one({"code": gc["code"]}, {"$set": {"buyer_receipt_report": rep}})
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).warning("gift buyer receipt err: %s", e)
+
+
 async def _activate_gift_if_paid(session_id: str, gc: Optional[dict] = None) -> Optional[str]:
     """Called from Stripe webhook (or PayPal capture with `gc`). Upgrades the matching gift card to active
     and either sends the voucher now or defers to the scheduled date."""
@@ -4350,6 +4380,7 @@ async def _activate_gift_if_paid(session_id: str, gc: Optional[dict] = None) -> 
         {"code": gc["code"]},
         {"$set": {"status": "active", "activated_at": now_iso()}},
     )
+    await _send_gift_buyer_receipt(gc)
     scheduled = gc.get("scheduled_send_at")
     now = datetime.now(timezone.utc)
     due_now = True
@@ -4369,23 +4400,7 @@ async def _activate_gift_if_paid(session_id: str, gc: Optional[dict] = None) -> 
             {"$set": {"delivered_at": now_iso(), "delivery_report": rep}},
         )
         return gc["code"]
-    # Deferred — buyer gets an acknowledgment.
-    try:
-        from notifications import send_email
-        send_email(
-            to_email=gc.get("buyer_email"),
-            subject="🌴 Your Rox gift is queued for delivery",
-            html=(
-                f"<p>Hi {gc.get('buyer_name','')},</p>"
-                f"<p>Your <b>${float(gc.get('amount') or 0):.0f}</b> Rox gift for <b>{gc.get('recipient_email')}</b> is paid and queued. "
-                f"It will deliver on <b>{str(scheduled)[:16].replace('T',' ')} UTC</b>. We'll email you a copy the moment it fires.</p>"
-                f"<p>Code: <code style='font-family:monospace;background:#F8FAFC;padding:4px 8px;border-radius:6px'>{gc.get('code','')}</code></p>"
-            ),
-            text=f"Your Rox gift is scheduled to deliver on {scheduled}. Code: {gc.get('code','')}",
-            category="confirmation",
-        )
-    except Exception as e:  # noqa: BLE001
-        logging.getLogger(__name__).warning("gift buyer ack err: %s", e)
+    # Deferred — the buyer receipt email (sent above) already confirms the scheduled delivery date.
     return gc["code"]
 
 
