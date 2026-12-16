@@ -1123,6 +1123,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Dock taxi add-on (2026-12-16): ticket_only dolphin tours offer "Add a Rox taxi to the ferry terminal" (DockTaxiBox) — pickup from taxi locations, there & back or one way, distance fare per leg + $2 bridge toll; server re-prices via dock_taxi_pickup/dock_taxi_round_trip into taxi_addon_fee, sets pickup/dropoff. Tip shows only when taxi added. New place "Paradise Island Ferry Terminal (Blue Lagoon / Dolphin Encounters)".
 - Santa v3: split layers — deer-1..4.webp gallop (0.9s cycle, correct frame order, short cross-blend, synced stride) and sleigh-1/2.webp slow 2.4s wave crossfade independent of legs.
 - Santa v4: reindeer split into 3 pairs (deer-p{1..3}-{1..4}.webp) with staggered gallop phase + body pitch/bob; sleigh tug sway lagging the team; Santa smiling, wave 1.4s.
+- Island Beach Day tour (`blue-lagoon-beach-day`): tourist $154.90 / resident $86.00, content from dolphinencounters.com/programs/island-beach-day, same boat slots, guest names + resident ID, all ages (min_age 0), dock taxi add-on.
+
 
 
 

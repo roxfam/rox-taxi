@@ -7353,6 +7353,16 @@ DOLPHIN_TOURS = [
      "description": "The best of Blue Lagoon Island in one day: a waist-deep Dolphin Encounter with hugs, dances and hands-on time, plus a full island beach day — powder-white sand, a calm lagoon, the Bahamian Village and a grilled lunch. Kids 12 & under must be in the water with a ticketed adult (18+). Ticket only — taxi to the ferry terminal not included.",
      "includes": ["Dolphin Encounter", "Island beach day", *_DE_INCLUDES],
      "external_booking_url": "https://www.dolphinencounters.com/programs"},
+    {**_DE_COMMON, "id": "blue-lagoon-beach-day", "name": "Island Beach Day — Blue Lagoon Island (Lunch Included)",
+     "price": 154.90, "resident_price": 86.00, "seed_price": 154.90, "min_age": 0,
+     "age_requirement": "All ages welcome (no restrictions)",
+     "image_url": "/images/blue-lagoon-beach-day.webp",
+     "description": "Escape to Blue Lagoon Island, a private family-owned tropical haven three miles from Nassau: white sand beaches, a calm natural lagoon, comfy lounge chairs, a fun inflatable aquapark and a grilled lunch. Float on a complimentary tube, relax in a hammock, shop the Bahamian Village and see the island's dolphins and sea lions. Great for all ages. Ticket only — taxi to the ferry terminal not included (add one at checkout).",
+     "includes": ["25-min scenic ferry through Nassau Harbour (round trip)", "Grilled lunch",
+                  "Sandy beaches & calm lagoon", "Inflatable aquapark access",
+                  "Lounge chairs with umbrellas (based on availability)", "Floats or tubes (based on availability)",
+                  "Fresh-water showers & restrooms"],
+     "external_booking_url": "https://www.dolphinencounters.com/programs/island-beach-day"},
 ]
 
 @app.on_event("startup")

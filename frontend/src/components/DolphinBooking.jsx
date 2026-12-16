@@ -118,7 +118,7 @@ export function DolphinGuests({ guests, setGuests, item }) {
   const hasRes = guests.some((g) => g.resident);
   return (
     <div className="rounded-2xl border border-[#D4A94A]/30 bg-[#FBF7EF] p-4 space-y-3" data-testid="dolphin-guests">
-      <div className="text-[11px] text-[#64748B]">Add every guest's name (same price for kids 4+ and adults; 3 & under free — no need to add them).</div>
+      <div className="text-[11px] text-[#64748B]">{item.min_age === 0 ? "Add every guest's name, including children (same price for all ages)." : "Add every guest's name (same price for kids 4+ and adults; 3 & under free — no need to add them)."}</div>
       {guests.map((g, i) => <GuestRow key={i} g={g} i={i} item={item} onChange={change} onRemove={remove} canRemove={guests.length > 1} />)}
       {guests.length < 20 && (
         <button type="button" onClick={() => setGuests([...guests, { name: "", resident: false, id_number: "" }])}
