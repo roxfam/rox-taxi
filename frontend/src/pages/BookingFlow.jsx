@@ -435,7 +435,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   // Optional tip pre-charged with the booking so the driver takes home
   // 100% (business absorbs no card-fee gap — Stripe processes tip inside
   // the same PaymentIntent). Rentals don't offer tipping (no driver).
-  const supportsTip = serviceType !== "rental";
+  const supportsTip = serviceType !== "rental" && !item?.ticket_only;
   const [tipMode, setTipMode] = useState(() => {
     if (!supportsTip) return 0;
     if (typeof window === "undefined") return 18;
@@ -815,7 +815,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                   )}
                 </div>
               </div>
-              {extraFields && extraFields(form, setForm)}
+              {extraFields && !item?.ticket_only && extraFields(form, setForm)}
 
               {/* Request-a-driver checkbox — taxi only. Auto-checked
                   when the guest lands here from /drivers/:slug via the
@@ -870,7 +870,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
               {/* Popular Add-ons picker — taxi only, when the service ships
                   an `addons` catalog. Selecting/unselecting recomputes the
                   total live. Server re-prices from the catalog on submit. */}
-              {(serviceType === "taxi" || serviceType === "tour") && taxiAddonsCatalog.length > 0 && (
+              {(serviceType === "taxi" || serviceType === "tour") && !item?.ticket_only && taxiAddonsCatalog.length > 0 && (
                 <div
                   className="rounded-2xl border border-[#EFE7D5] bg-gradient-to-br from-[#FBF7EF] to-white p-4"
                   data-testid="taxi-popular-addons"

@@ -9,7 +9,7 @@ import re
 import geo
 import httpx
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from pydantic import BaseModel, Field, ConfigDict, EmailStr, field_validator
 from phone_utils import Phone
 from typing import List, Optional, Dict, Any
 import uuid
@@ -161,6 +161,13 @@ class TourGuest(BaseModel):
     name: str = Field(..., min_length=2, max_length=80)
     resident: bool = False
     id_number: Optional[str] = Field(None, max_length=40)
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        if len(v.strip()) < 2:
+            raise ValueError("Guest name is required")
+        return v.strip()
 
 
 class BookingCreate(BaseModel):
@@ -7308,29 +7315,45 @@ async def _migrate_base_fare_17():
     if not cfg.get("base_17_migrated"):
         await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 17.0, "base_17_migrated": True}}, upsert=True)
 
+_DE_COMMON = {
+    "category": "excursion", "active": True, "featured": True, "ticket_only": True,
+    "location": "Paradise Island Ferry Terminal, One Marina Drive",
+    "duration": "Varies by program & boat schedule",
+    "time_slots": ["08:30", "10:30", "13:30", "15:30"], "min_age": 4,
+    "age_requirement": "All ages · 3 & under free with a ticketed adult",
+    "child_price": 0, "taxi_addon_enabled": False, "addons": [], "seed_v": 2,
+}
+_DE_INCLUDES = ["25-min scenic ferry through Nassau Harbour (round trip)", "Grilled lunch",
+                "Beach access & lounge chairs (based on availability)", "Showers, restrooms & locker"]
+DOLPHIN_TOURS = [
+    {**_DE_COMMON, "id": "dolphin-encounter", "name": "Dolphin Encounter — Blue Lagoon Island (Lunch Included)",
+     "price": 239.80, "resident_price": 184.70, "seed_price": 239.80,
+     "image_url": "/images/dolphin-encounter-hug.webp",
+     "description": "Connect with playful Atlantic bottlenose dolphins in their natural marine habitat through hugs, dances and hands-on interactions on a waist-deep floating platform at Blue Lagoon Island, home of Dolphin Encounters. Kids 12 & under must be in the water with a ticketed adult (18+). Ticket only — taxi to the ferry terminal not included.",
+     "includes": ["Shallow-water dolphin encounter", *_DE_INCLUDES],
+     "external_booking_url": "https://www.dolphinencounters.com/programs/dolphin-encounter"},
+    {**_DE_COMMON, "id": "dolphin-encounter-beach-day", "name": "Blue Lagoon Beach Day + Dolphin Encounter",
+     "price": 207.50, "resident_price": 152.80, "seed_price": 207.50,
+     "image_url": "/images/blue-lagoon-beach-dolphin.webp",
+     "description": "The best of Blue Lagoon Island in one day: a waist-deep Dolphin Encounter with hugs, dances and hands-on time, plus a full island beach day — powder-white sand, a calm lagoon, the Bahamian Village and a grilled lunch. Kids 12 & under must be in the water with a ticketed adult (18+). Ticket only — taxi to the ferry terminal not included.",
+     "includes": ["Dolphin Encounter", "Island beach day", *_DE_INCLUDES],
+     "external_booking_url": "https://www.dolphinencounters.com/programs"},
+]
+
 @app.on_event("startup")
 async def _seed_dolphin_tour():
-    if await db.tours.find_one({"id": "dolphin-encounter"}, {"_id": 1}):
-        return
-    await db.tours.insert_one({
-        "id": "dolphin-encounter", "name": "Dolphin Encounters — Swim with the Dolphins",
-        "price": 239.80, "resident_price": 184.70, "seed_price": 239.80,
-        "duration": "Half day · varies by boat schedule",
-        "description": "Meet Atlantic bottlenose dolphins on Blue Lagoon Island with Dolphin Encounters — hugs, dances and hands-on time in a natural lagoon, plus the 25-minute scenic boat ride through Nassau Harbour, beach access and grilled lunch. Ages 6 and up; max 250 lbs; not for pregnant guests. Ticket only — taxi to the Paradise Island ferry terminal not included.",
-        "image_url": "/images/dolphin-encounters-swim.jpg", "category": "excursion", "active": True, "featured": True,
-        "location": "Paradise Island Ferry Terminal, One Marina Drive",
-        "time_slots": ["08:30", "10:30", "13:30", "15:30"], "min_age": 6,
-        "external_booking_url": "https://www.dolphinencounters.com/programs/dolphin-encounter",
-        "child_price": 0, "taxi_addon_enabled": False, "addons": [],
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    })
+    for t in DOLPHIN_TOURS:
+        cur = await db.tours.find_one({"id": t["id"]}, {"seed_v": 1})
+        if cur and cur.get("seed_v") == t["seed_v"]:
+            continue
+        await db.tours.update_one({"id": t["id"]}, {"$set": {**t, "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
 
 @app.on_event("startup")
 async def _migrate_tours_plus5():
     if await db.site_config.find_one({"_id": "main", "tours_plus5_dec2026": True}):
         return
     now = datetime.now(timezone.utc).isoformat()
-    async for t in db.tours.find({"price": {"$gt": 0}}, {"_id": 0, "id": 1, "price": 1}):
+    async for t in db.tours.find({"price": {"$gt": 0}, "resident_price": {"$exists": False}}, {"_id": 0, "id": 1, "price": 1}):
         old = float(t["price"])
         await db.tours.update_one({"id": t["id"]}, {"$set": {"price": old + 5}, "$push": {"price_history": {
             "old_price": old, "new_price": old + 5, "reason": "Dec 2026: +$5 across all tours", "changed_by": "system", "changed_at": now}}})
@@ -7348,7 +7371,8 @@ async def _migrate_addons_v2():
             await coll.update_many({}, {"$pull": {"addons": {"$or": [
                 {"id": "beach-picnic"}, {"label": {"$regex": "picnic snack|snack pack", "$options": "i"}}]}}})
         await db.taxi_services.update_many({"addons.id": {"$nin": ["meet-greet-sign", "wharf-greeter"]}}, {"$push": {"addons": sign}})
-        await db.tours.update_many({"addons.id": {"$ne": "meet-greet-sign"}}, {"$push": {"addons": sign}})
+        await db.tours.update_many({"addons.id": {"$ne": "meet-greet-sign"}, "ticket_only": {"$ne": True}}, {"$push": {"addons": sign}})
+        await db.tours.update_many({"ticket_only": True}, {"$set": {"addons": []}})
         if await db.site_config.find_one({"_id": "migrations", "addons_v2": True}):
             return
         await db.taxi_services.update_many(

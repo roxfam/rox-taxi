@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the Dolphin Encounters tour end to end (backend pytest: 10 of 11 pass; Playwright UI on desktop 1920 and mobile 390) and the flying Santa on the Christmas hero. Working: the tour is seeded at $239.80 (resident $184.70) with boat slots 08:30/10:30/13:30/15:30. The booking modal shows the BoatTimePicker; slots stay disabled until a date is picked. The guest list works: names, Tourist/Resident toggle, an ID input only for residents, resident notice, add/remove, and the subtotal (1R+2T = $664.30, which matches). Submit is blocked with toasts for a missing date, a missing name, or a resident without an ID. The backend rejects off-slot times, Saturday, empty guests and residents without an ID (all 400). It stores tour_guests, residents and passengers=len(guests), with base = sum of the rates, VAT 10% and the 5% online discount (taken off the VAT-inclusive total, the same as other tours). A real Zelle booking made through the UI (B98663A3) persisted, and the admin detail Guests card shows the names and the resident ID. The Santa sleigh animates across the hero behind the text, its layer has pointer-events:none, and it causes no horizontal overflow on mobile. MAIN PROBLEM: this is a ticket-only tour, but the checkout still adds a default 18% 'tip for your driver' ($119.57 on a $664.30 booking) and offers the 'Meet-with-sign at pickup' add-on and a hotel pickup field.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/bookings (tour_guests)", "issue": "TourGuest.name is not stripped, so a name of only spaces ('   ') passes min_length=2 and is accepted (200). The frontend trims names, but the API does not."},
+      {"endpoint": "startup _seed_dolphin_tour + _migrate_tours_plus5", "issue": "Risk for production: the seed runs before the one-time 'Dec 2026 +$5 on all tours' migration. On a database where that migration's flag is not set yet, the new Dolphin tour would become $244.80 while the resident rate stays $184.70. In preview the flag was already set, so the price is correct here."},
+      {"endpoint": "startup _migrate_addons_v2", "issue": "Runs on every boot and pushes the 'Meet-with-sign at pickup' $7 add-on onto every tour, including dolphin-encounter. The DB now has addons=[meet-greet-sign], which contradicts the seed's addons: []."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BookingFlow tip section (dolphin-encounter)", "issue": "A default 18% 'Add a tip for your driver' is applied to the ticket-only Dolphin tour, where there is no driver. Confirmed in the DB: tip_amount 119.57 on base 664.30, and the total rose from $694.19 to $813.76. supportsTip only excludes rentals.", "selector": "tip chips in booking modal", "priority": "HIGH"},
+      {"component": "BookingFlow (dolphin-encounter)", "issue": "The ticket-only tour (no taxi) still shows a 'Hotel / pickup location' field and the 'Popular add-ons: Meet-with-sign at pickup +$7' picker (taxi-popular-addons). The success screen also says 'Show this QR to your driver at pickup'.", "selector": "[data-testid=taxi-popular-addons]", "priority": "MEDIUM"},
+      {"component": "BoatTimePicker", "issue": "Picking a date silently selects 08:30 (the first slot), so the 'no boat time picked' guard can only fire when there is no date at all. A guest may book 8:30 without choosing it. Consider leaving the time empty until a slot is clicked.", "selector": "[data-testid=boat-slot-0830]", "priority": "LOW"},
+      {"component": "BoatTimePicker calendar", "issue": "Saturdays can be picked in the calendar (only past days are disabled). The booking is still rejected later by a toast and a 400, but it would be better to disable Saturdays in the calendar.", "selector": "[data-testid=booking-date-popover]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dolphin guest row (mobile 390)", "issues": ["The ID placeholder 'Bahamian ID / passport / NIB number' is cut off ('NIB numbe')."]},
+      {"screen": "Home holiday hero mobile", "issues": ["Santa crosses directly through the 'Happy Holidays' heading; the text stays readable and on top, which is acceptable. The 'Book a Taxi' secondary button on mobile has low contrast (grey on dark blue)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_dolphin_encounter.py", "/app/test_reports/pytest/pytest_dolphin.xml"],
+  "action_items": [
+    "HIGH: For ticket-only / resident-priced tours (item.resident_price > 0 or a no-taxi flag), turn the driver tip off (supportsTip false, tip 0) and make sure the backend ignores tip_amount for such tours.",
+    "Hide the 'Hotel / pickup location' field and the Popular add-ons (meet-with-sign) for dolphin-encounter, and stop _migrate_addons_v2 from pushing meet-greet-sign onto it (exclude ticket-only tours). Change the 'show QR to your driver' copy for these tours.",
+    "Strip TourGuest.name and id_number in Pydantic (a validator) so names made only of spaces are rejected.",
+    "Make the dolphin seed safe against the +$5 tour migration (for example, set the migration flag first or exclude dolphin-encounter in _migrate_tours_plus5).",
+    "Optional: don't auto-select 08:30 when a date is picked; disable Saturdays in the boat calendar."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 7,427 lines and should be split into modules.",
+    "On startup, the order of _seed_dolphin_tour, _migrate_tours_plus5 and _migrate_addons_v2 changes the seeded data (price risk, add-on is already applied).",
+    "residentTourTotal uses item.price from the client. The server reprices correctly from tour_doc, so there is no exploit."
+  ],
+  "updated_files": ["/app/backend/tests/test_dolphin_encounter.py"],
+  "success_rate": {"backend": "91% (10/11; the failure is the whitespace-name validation)", "frontend": "90% (all requested flows work; tip and add-on are wrongly applied to the ticket-only tour)"},
+  "seed_data_creation": "None left behind. Created bookings were removed by id (the pytest TEST_Dolphin booking, and UI booking B98663A3), along with 3 checkout_intents for test_dolphin_ui@example.com.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with '-n 0' (pytest.ini adds xdist). The test file uses quote_only=True for the validation cases and creates one cash booking, which it cleans up. In the UI: tour-book-btn-dolphin-encounter, then booking-date-trigger, then booking-date-popover (next month, pick a day), then boat-slot-XXXX and dolphin-guest-*; then booking-continue-payment-btn, pay-method-zelle, booking-submit-payment-btn. Guest-name and ID validation only fires on the final submit (step 2), not on Continue. Admin detail: admin-booking-search, then admin-booking-open-{id}, then booking-detail-tour-guests."
+}
