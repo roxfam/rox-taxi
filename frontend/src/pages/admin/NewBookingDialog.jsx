@@ -298,8 +298,16 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
 
   const pickItem = (e) => {
     const it = items.find((x) => x.id === e.target.value);
-    setF((x) => ({ ...x, item_id: it?.id || "", item_name: it?.name || "", total: x.total || (it?.price ?? it?.price_per_day ?? "") }));
+    setF((x) => ({ ...x, item_id: it?.id || "", item_name: it?.name || "",
+      total: it?.pricing_mode === "per_person" ? x.total : (x.total || (it?.price ?? it?.price_per_day ?? "")) }));
   };
+  useEffect(() => {
+    if (pickedItem?.pricing_mode !== "per_person" || f.trip_cost !== "" || f.trip_legs.length) return;
+    setF((x) => {
+      const t = r2(itemOneWay * (x.round_trip ? 2 : 1) + luggageFee + seatFee + tollFee);
+      return Number(x.total) === t ? x : { ...x, total: t, return_fare: x.round_trip ? r2(itemOneWay) : 0 };
+    });
+  }, [f.item_id, itemOneWay, f.round_trip, luggageFee, seatFee, tollFee]);
 
   const sendManualQuote = async (legCost) => {
     if (!f.customer_name.trim() || !(f.customer_email.trim() || f.customer_phone.trim()) || !f.booking_date) { toast.error("Guest name, email or phone, and date are needed for a quote"); return; }

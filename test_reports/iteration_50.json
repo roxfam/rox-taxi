@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the $1/min wait-time charge (admin booking edit, unpaid and paid), the GET pay-balance redirect, round-trip pricing on the online form (custom distance ride and catalogue route), on admin Add booking (auto distance pricing and per-person route) and on Edit quote, plus phone normalisation on manual quotes. Backend: 5/5 new pytest pass. UI: everything requested works except one bug: on a per-person route in Add booking, the outbound fare isn't multiplied by passengers, so the round-trip total is wrong.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/admin/bookings/{id}/details", "issue": "BookingEditForm always sends notes:'' and dropoff_time:''. When the booking has these as null/missing, the backend counts them as changes. So every save lists 'notes, dropoff_time' in the toast and adds noise to edit_history. Seen in the toast 'Saved: notes, dropoff_time, wait_minutes, ...'."},
+      {"endpoint": "PATCH /api/admin/bookings/{id}/details (_wait_changes)", "issue": "Online bookings already store wait_minutes for the pre-booked driver wait (first 5 min free, wait_fee priced at booking). Admin edit reuses that same field. So the 'Waiting time after the trip' box comes pre-filled with the pre-booked minutes, and wait_charge is overwritten as minutes x $1 with the 5 free minutes ignored. Suggest a separate field such as post_trip_wait_minutes."},
+      {"endpoint": "PATCH /api/admin/bookings/{id}/details", "issue": "The response's booking.wait_notice_last is missing because it is written after `fresh` is read. Cosmetic only; the DB row has it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NewBookingDialog per-person route + round trip", "issue": "Picked port-love-beach ($20 pp) with 2 passengers. pickItem fills Total with it.price=20, not price x max(2,pax)=40, and changing Passengers doesn't update it. Ticking round trip then adds return_fare 40, giving total 60 instead of 80. The outbound and return legs disagree.", "selector": "[data-testid='new-booking-item'], [data-testid='new-booking-total'], [data-testid='new-booking-round-trip-checkbox']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "BookingEditForm", "issues": ["The paid-booking preview shows only the new extra amount. If the booking already had a balance_due, the guest's pay link is for the whole balance_due, which is a bigger number than the one shown.", "The save toast doesn't say a wait-time pay link was sent (wait_pay_link_sent is ignored in the UI)."]},
+      {"screen": "Admin dialogs / online return pickup", "issues": ["Date and time fields use the browser's native datetime-local/date/time inputs, not the shadcn calendar (this was already the case before these changes)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_wait_time_and_rt_pricing.py", "/app/test_reports/pytest/pytest_wait_rt.xml"],
+  "action_items": [
+    "NewBookingDialog pickItem: for pricing_mode per_person set total = price x max(2,pax), and recompute when passengers change, so the round trip gives 2 x 20 x 2 = 80, not 60",
+    "Optional: per-person routes with round_trip_price_per_pax (e.g. paradise-love-beach $35 pp) are ignored by the admin round-trip auto-price, which uses price x pax",
+    "BookingEditForm: send notes/dropoff_time only when they actually changed, to stop spurious 'notes, dropoff_time' changes",
+    "Keep the post-trip wait charge separate from the pre-booked wait_minutes/wait_fee from online booking"
+  ],
+  "critical_code_review_comments": [
+    "server.py pay_balance looks up booking_id.upper(), but the HMAC token and Stripe metadata use the raw id. Harmless for uppercase ids, but a lowercase link gives 403 while the lookup would have worked.",
+    "_make_balance_token falls back to the hardcoded secret 'rox-balance-fallback' if the env secrets are missing. Fail fast instead.",
+    "server.py is 7388 lines and dayof_reminders.py is 1234 lines; both should be split."
+  ],
+  "updated_files": ["/app/backend/tests/test_wait_time_and_rt_pricing.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "~92% (12/13 checks; per-person admin round-trip total wrong)"},
+  "seed_data_creation": "Created TEST_ bookings (manual admin, one flagged paid in Mongo) and TEST_ quotes (Q-C3396B, Q-DE354F, Q-8F120B, Q-580FAA plus the pytest ones). All deleted by id afterwards. Quote and booking creation also fired the normal owner-activity SMS to the owner numbers. Guest SMS went to the test number +12425550100, which Twilio rejected as expected ('Invalid To +1242555XXXX' logged). Guest email went to example.com addresses.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin API needs Bearer plus an X-CSRF-Token header (csrf_token from the login response). Create bookings with POST /api/admin/bookings/manual (trip_cost 35 gives total 36.75 with a 5% fee). For a paid booking, set payment_status='paid' in Mongo. Online custom ride: on /taxi, use quote-from-select / quote-to-select, then quote-distance-book-btn. The fare summary has testids booking-total, fees-summary and round-trip-summary-line. Results: one-way LPIA to Port New Providence is 65, round trip 130 minus 13 = 117; catalogue airport-cablebeach round trip 70 minus 7 = 63. Admin catalogue quotes (POST /api/admin/quotes) need item_name, price, customer_phone and payment_method in the payload.",
+  "rca of the issue": "Per-person round trip in NewBookingDialog: itemOneWay correctly uses price x max(2,pax)=40, so return_fare=40. But pickItem sets total from it.price (20) and nothing recomputes the outbound when pax changes, so the total comes out at 20+40=60."
+}

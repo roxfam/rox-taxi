@@ -30,7 +30,7 @@ function previewTotal(b, form) {
   if (!paidB && !form.round_trip && b.round_trip) fare -= n("return_fare_added");
   const stopsChanged = !paidB && JSON.stringify((form.stops || []).filter((s) => s.trim())) !== JSON.stringify(b.stops || []);
   if (stopsChanged) fare += Number(form.stop_fare || 0);
-  if (form.wait_minutes !== "" && Number(form.wait_minutes) !== Number(b.wait_minutes || 0)) fare += (Number(form.wait_minutes) - Number(b.wait_minutes || 0));
+  if (form.post_trip_wait_minutes !== "" && Number(form.post_trip_wait_minutes) !== Number(b.post_trip_wait_minutes || 0)) fare += (Number(form.post_trip_wait_minutes) - Number(b.post_trip_wait_minutes || 0));
   if (!fare) return null;
   const next = Math.max(0, Math.round((cur + fare * (1 + rate)) * 100) / 100);
   if (PAID.includes(b.payment_status)) return { cur, next, owed: Math.round((next - cur) * 100) / 100 };
@@ -138,7 +138,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
     return_date: String(booking.return_date || "").slice(0, 10), return_time: booking.return_time || "",
     return_pickup_location: booking.return_pickup_location || "", return_dropoff_location: booking.return_dropoff_location || "",
     return_fare: Number(booking.subtotal_before_tax || booking.price || 0) || "",
-    stops: [...(booking.stops || [])], stop_fare: "", wait_minutes: booking.wait_minutes ?? "",
+    stops: [...(booking.stops || [])], stop_fare: "", post_trip_wait_minutes: booking.post_trip_wait_minutes ?? "",
   });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -152,8 +152,8 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       body.total = body.total === "" ? null : Number(body.total);
       const rtChanged = form.round_trip !== !!booking.round_trip;
       if (rtChanged && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
-      if (body.wait_minutes === "" || Number(body.wait_minutes) === Number(booking.wait_minutes || 0)) delete body.wait_minutes; else body.wait_minutes = Math.max(0, Math.round(Number(body.wait_minutes)));
-      if (body.wait_minutes !== undefined && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
+      if (body.post_trip_wait_minutes === "" || Number(body.post_trip_wait_minutes) === Number(booking.post_trip_wait_minutes || 0)) delete body.post_trip_wait_minutes; else body.post_trip_wait_minutes = Math.max(0, Math.round(Number(body.post_trip_wait_minutes)));
+      if (body.post_trip_wait_minutes !== undefined && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
       if (booking.service_type !== "taxi") { ["round_trip", "return_date", "return_time", "return_pickup_location", "return_dropoff_location", "return_fare", "stops", "stop_fare"].forEach((k) => delete body[k]); }
       else { body.return_fare = Number(body.return_fare) || 0; body.stop_fare = Number(body.stop_fare) || 0; body.stops = body.stops.filter((s) => s.trim()); }
       const stopsChanged = booking.service_type === "taxi" && JSON.stringify(body.stops || []) !== JSON.stringify(booking.stops || []);
@@ -191,7 +191,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       {booking.service_type === "taxi" && <RoundTripEdit booking={booking} form={form} setForm={setForm} input={input} />}
       <label className="block text-xs text-[#64748B] font-semibold" data-testid="booking-edit-wait-row">
         Waiting time after the trip (minutes) <span className="font-normal">billed at $1 per minute</span>
-        <input type="number" min="0" max="600" step="1" value={form.wait_minutes} onChange={set("wait_minutes")} className={`${input} mt-1`} placeholder="0" data-testid="booking-edit-wait-minutes" />
+        <input type="number" min="0" max="600" step="1" value={form.post_trip_wait_minutes} onChange={set("post_trip_wait_minutes")} className={`${input} mt-1`} placeholder="0" data-testid="booking-edit-wait-minutes" />
       </label>
       <TotalPreview booking={booking} form={form} />
       <label className="block text-xs text-[#64748B] font-semibold">

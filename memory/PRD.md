@@ -1114,6 +1114,9 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Round trip on existing bookings: PATCH /admin/bookings/{id}/details accepts round_trip + return_* + return_fare (taxi only). Adding on an unpaid booking adds the fare + proportional fee/VAT (stored return_fare_added); removing subtracts it; paid bookings keep their price. Resets return_leg_nudge_sent_at; guest change notice includes the return trip. UI: BookingEditForm RoundTripEdit (booking-edit-round-trip*).
 - BookingEditForm live total preview (booking-edit-total-preview) when adding/removing a round trip on unpaid bookings; mirrors backend fee/VAT scaling.
 - Stops on existing bookings: BookingEdit stops + stop_fare (signed); _reprice() shared with round trip (stacks); stores stops_fare_added, clears trip_legs; paid bookings keep price. UI StopsEdit (booking-edit-stops/add-stop/stop-N/stop-fare/price-stops "Calculate by distance" = multi-quote new route − old route); combined TotalPreview.
+- Post-trip waiting time: BookingEdit.post_trip_wait_minutes ($1/min, WAIT_RATE_USD; separate from pre-booked wait_minutes/wait_fee). Unpaid → added to total (+fee/VAT); paid → balance_due + email/SMS one-tap pay link. New GET /api/bookings/{id}/pay-balance?t= redirects 303 to Stripe (fixes emailed balance links that were POST-only). Edit form ignores ""→null noise.
+- Round-trip auto pricing: online distance (custom-ride) rides now ×2 in BookingFlow; admin Add booking auto-runs distance pricing when ticking round trip with no price, per-person routes priced price×max(2,pax) and update with passengers; EditQuoteDialog shows "New total after saving (about)" preview. Manual quote phones normalized to E.164 so quote texts send. Tested iteration_50.
+
 
 
 

@@ -358,7 +358,7 @@ class BookingEdit(BaseModel):
     return_fare: Optional[float] = Field(None, ge=0, le=100000)
     stops: Optional[List[str]] = Field(None, max_length=25)
     stop_fare: Optional[float] = Field(None, ge=-100000, le=100000)
-    wait_minutes: Optional[int] = Field(None, ge=0, le=600)
+    post_trip_wait_minutes: Optional[int] = Field(None, ge=0, le=600)
     notify_guest: bool = True
 
 
@@ -384,12 +384,13 @@ WAIT_RATE_USD = 1.0
 
 def _wait_changes(b: dict, req: "BookingEdit", changes: dict) -> float:
     """Waiting time at $1/min. Unpaid: added to the total (+fee/VAT). Paid: added as a balance the guest pays by link. Returns new balance owed."""
-    changes.pop("wait_minutes", None)
-    if req.wait_minutes is None or req.wait_minutes == int(b.get("wait_minutes") or 0):
+    changes.pop("post_trip_wait_minutes", None)
+    old = int(b.get("post_trip_wait_minutes") or 0)
+    if req.post_trip_wait_minutes is None or req.post_trip_wait_minutes == old:
         return 0.0
-    fare = (req.wait_minutes - int(b.get("wait_minutes") or 0)) * WAIT_RATE_USD
-    changes["wait_minutes"] = req.wait_minutes
-    changes["wait_charge"] = round(req.wait_minutes * WAIT_RATE_USD, 2)
+    fare = (req.post_trip_wait_minutes - old) * WAIT_RATE_USD
+    changes["post_trip_wait_minutes"] = req.post_trip_wait_minutes
+    changes["post_trip_wait_charge"] = round(req.post_trip_wait_minutes * WAIT_RATE_USD, 2)
     if b.get("payment_status") not in PAID_STATES:
         _reprice(b, changes, fare)
         return 0.0
@@ -408,7 +409,7 @@ def _wait_pay_notice(b: dict) -> dict:
     from server import _make_balance_token  # noqa: PLC0415
     link = f"{_site_url()}/api/bookings/{b['id']}/pay-balance?t={_make_balance_token(b['id'])}"
     first = (b.get("customer_name") or "there").split(" ")[0]
-    amt, mins = float(b.get("balance_due") or 0), int(b.get("wait_minutes") or 0)
+    amt, mins = float(b.get("balance_due") or 0), int(b.get("post_trip_wait_minutes") or 0)
     out = {"email": {"sent": False}, "sms": {"sent": False}}
     if b.get("customer_phone"):
         out["sms"] = send_sms(b["customer_phone"], f"Hi {first}, it's Rox Taxi. Your trip {b['id']} had {mins} min of waiting time ($1/min). "
@@ -510,7 +511,7 @@ async def admin_edit_booking(booking_id: str, req: BookingEdit, admin: str = Dep
     b = await _db.bookings.find_one({"id": booking_id}, {"_id": 0})
     if not b:
         raise HTTPException(404, "Booking not found")
-    changes = {k: v for k, v in req.model_dump(exclude_none=True).items() if k != "notify_guest"}
+    changes = {k: v for k, v in req.model_dump(exclude_none=True).items() if k != "notify_guest" and not (v == "" and not b.get(k))}
     if "booking_date" in changes and not _local_dt(changes["booking_date"]):
         raise HTTPException(400, "Invalid date/time")
     if "total" in changes:
