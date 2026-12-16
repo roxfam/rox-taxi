@@ -112,6 +112,11 @@ def airport_perks_lines(b: dict) -> list:
         out.append("Complimentary snacks & bottled water on board")
     if b.get("drinks_stop"):
         out.append("Free 15-min stop to buy drinks on the way (extra time $1/min)")
+    guests = b.get("tour_guests") or []
+    if guests:
+        out.append("Guests: " + ", ".join(f"{g.get('name')} ({'resident' if g.get('resident') else 'tourist'})" for g in guests))
+        if any(g.get("resident") for g in guests):
+            out.append("Residents: bring valid Bahamian government photo ID to check-in, or the tourist rate applies")
     return out
 
 

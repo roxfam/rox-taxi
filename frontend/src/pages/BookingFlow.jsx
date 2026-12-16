@@ -15,6 +15,7 @@ import { isHolidayActive } from "../components/Holiday";
 import { DiscountBadge, activeDiscount } from "../components/DiscountBadge";
 import { isQuoteMode } from "../components/QuoteModeBanner";
 import { AirportPerksBox, isAirportArrival } from "../components/AirportPerks";
+import { BoatTimePicker, DolphinGuests, residentTourTotal } from "../components/DolphinBooking";
 import { useAuth } from "../lib/auth";
 import { trackLead, trackPurchase, trackInitiateCheckout } from "../lib/fbpixel";
 
@@ -264,6 +265,9 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   // catalog item ships a `child_price`. Adults × fare + Kids × child_price
   // + toddlers × 0. Falls back to the flat-fare model for everything else.
   const hasChildPricing = Number(item?.child_price || 0) > 0;
+  const isResidentTour = serviceType === "tour" && Number(item?.resident_price || 0) > 0;
+  const boatSlots = serviceType === "tour" ? (item?.time_slots || []) : [];
+  const [tourGuests, setTourGuests] = useState([{ name: "", resident: false, id_number: "" }]);
   const childPrice     = Number(item?.child_price || 0);
   const childAgeMax    = Number(item?.child_age_max || 12);
   const childFreeUnder = Number(item?.child_free_under || 3);
@@ -312,6 +316,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
     ? Number(multiQuote?.total || 0)
     : isDistanceRide
     ? Number(distQuote?.fare || item?.price || 0) * (isRoundTrip ? 2 : 1)
+    : isResidentTour
+    ? residentTourTotal(tourGuests, item)
     : hasChildPricing
     ? perPersonBase
     : serviceType === "rental"
@@ -517,6 +523,14 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
       toast.error(distQuote?.error || "Please check your addresses.");
       return;
     }
+    if (boatSlots.length && !boatSlots.includes(String(form.booking_date).slice(11, 16))) {
+      toast.error("Please pick a boat departure time.");
+      return;
+    }
+    if (isResidentTour && tourGuests.some((g) => g.name.trim().length < 2 || (g.resident && !String(g.id_number || "").trim()))) {
+      toast.error("Please enter every guest's name, and the ID number for each resident.");
+      return;
+    }
     setLoading(true);
     try {
       const cfg = await api.get("/site-config").then((r) => r.data).catch(() => siteCfg);
@@ -534,9 +548,12 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         pickup_location: form.pickup_location || null,
         dropoff_location: form.dropoff_location || null,
         stops: hasStops ? stopsList : null,
-        passengers: hasChildPricing
+        passengers: isResidentTour
+          ? tourGuests.length
+          : hasChildPricing
           ? (numAdults + numKids + numToddlers)
           : (Number(form.passengers) || 1),
+        tour_guests: isResidentTour ? tourGuests.map((g) => ({ name: g.name.trim(), resident: !!g.resident, id_number: g.resident ? String(g.id_number || "").trim() : null })) : undefined,
         adults: hasChildPricing ? numAdults : undefined,
         kids: hasChildPricing ? numKids : undefined,
         toddlers: hasChildPricing ? numToddlers : undefined,
@@ -690,8 +707,11 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                 <Field label="Phone * (include country code, e.g. +1 242…)" val={form.customer_phone} on={setF("customer_phone")} testid="booking-phone" />
                 <div>
                   <label className="block text-xs tracking-[0.2em] uppercase text-[#64748B] mb-2">
-                    {serviceType === "rental" ? "Pickup date *" : "Date & time *"}
+                    {serviceType === "rental" ? "Pickup date *" : boatSlots.length ? "Date & boat time *" : "Date & time *"}
                   </label>
+                  {boatSlots.length ? (
+                    <BoatTimePicker value={form.booking_date} onChange={(v) => setForm({ ...form, booking_date: v })} slots={boatSlots} />
+                  ) : (
                   <DateTimePicker
                     value={form.booking_date}
                     onChange={(v) => setForm({ ...form, booking_date: v })}
@@ -699,6 +719,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                     testid="booking-date"
                     placeholder={serviceType === "rental" ? "Select pickup date" : "Select date & time"}
                   />
+                  )}
                   <WeekendSurchargePreview
                     bookingDate={form.booking_date}
                     serviceType={serviceType}
@@ -706,9 +727,11 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs tracking-[0.2em] uppercase text-[#64748B] mb-2">
-                    {hasChildPricing ? "Passenger breakdown *" : "Passengers *"}
+                    {isResidentTour ? "Guest names & rate *" : hasChildPricing ? "Passenger breakdown *" : "Passengers *"}
                   </label>
-                  {hasChildPricing ? (
+                  {isResidentTour ? (
+                    <DolphinGuests guests={tourGuests} setGuests={setTourGuests} item={item} />
+                  ) : hasChildPricing ? (
                     <div
                       className="rounded-2xl border border-[#D4A94A]/30 bg-[#FBF7EF] p-4 space-y-3"
                       data-testid="pax-breakdown-picker"

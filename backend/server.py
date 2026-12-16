@@ -157,8 +157,15 @@ def annotate_promo(doc: Dict[str, Any]) -> Dict[str, Any]:
 
 # ---------------- Models ----------------
 
+class TourGuest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    resident: bool = False
+    id_number: Optional[str] = Field(None, max_length=40)
+
+
 class BookingCreate(BaseModel):
     quote_only: bool = False
+    tour_guests: Optional[List[TourGuest]] = Field(None, max_length=20)
     admin_discount: float = Field(0, ge=0, le=100000)  # honoured only for admin-made quotes
     service_type: str = Field(..., pattern="^(taxi|tour|rental)$")
     item_id: str
@@ -2981,7 +2988,23 @@ async def create_booking(req: BookingCreate, request: Request):
                 booking["addons_selected"] = _tp
                 booking["addons_fee"] = round(_tf, 2)
         child_price = float(tour_doc.get("child_price") or 0.0)
-        if child_price > 0 and (req.adults is not None or req.kids is not None):
+        _slots = tour_doc.get("time_slots") or []
+        if _slots and not _fees_px.ADMIN_MADE.get() and (req.booking_date or "")[11:16] not in _slots:
+            raise HTTPException(400, "Please pick one of the boat departure times: " + ", ".join(_slots))
+        resident_price = float(tour_doc.get("resident_price") or 0.0)
+        if resident_price > 0:
+            guests = req.tour_guests or []
+            if not guests:
+                raise HTTPException(400, "Please add the name of every guest.")
+            if any(g.resident and not (g.id_number or "").strip() for g in guests):
+                raise HTTPException(400, "Please enter the Bahamian ID number for each resident.")
+            n_res = sum(1 for g in guests if g.resident)
+            base = round(n_res * resident_price + (len(guests) - n_res) * float(tour_doc.get("price") or req.price), 2)
+            booking["passengers"] = len(guests)
+            booking["residents"] = n_res
+            booking["resident_price"] = resident_price
+            booking["tour_guests"] = [g.model_dump() for g in guests]
+        elif child_price > 0 and (req.adults is not None or req.kids is not None):
             adults_n = max(0, int(req.adults or 0))
             kids_n = max(0, int(req.kids or 0))
             toddlers_n = max(0, int(req.toddlers or 0))
@@ -7284,6 +7307,23 @@ async def _migrate_base_fare_17():
     cfg = await db.site_config.find_one({"_id": "main"}, {"base_17_migrated": 1}) or {}
     if not cfg.get("base_17_migrated"):
         await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 17.0, "base_17_migrated": True}}, upsert=True)
+
+@app.on_event("startup")
+async def _seed_dolphin_tour():
+    if await db.tours.find_one({"id": "dolphin-encounter"}, {"_id": 1}):
+        return
+    await db.tours.insert_one({
+        "id": "dolphin-encounter", "name": "Dolphin Encounters — Swim with the Dolphins",
+        "price": 239.80, "resident_price": 184.70, "seed_price": 239.80,
+        "duration": "Half day · varies by boat schedule",
+        "description": "Meet Atlantic bottlenose dolphins on Blue Lagoon Island with Dolphin Encounters — hugs, dances and hands-on time in a natural lagoon, plus the 25-minute scenic boat ride through Nassau Harbour, beach access and grilled lunch. Ages 6 and up; max 250 lbs; not for pregnant guests. Ticket only — taxi to the Paradise Island ferry terminal not included.",
+        "image_url": "/images/dolphin-encounters-swim.jpg", "category": "excursion", "active": True, "featured": True,
+        "location": "Paradise Island Ferry Terminal, One Marina Drive",
+        "time_slots": ["08:30", "10:30", "13:30", "15:30"], "min_age": 6,
+        "external_booking_url": "https://www.dolphinencounters.com/programs/dolphin-encounter",
+        "child_price": 0, "taxi_addon_enabled": False, "addons": [],
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    })
 
 @app.on_event("startup")
 async def _migrate_tours_plus5():

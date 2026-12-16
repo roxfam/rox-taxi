@@ -233,6 +233,16 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
             </InfoCard>
           )}
 
+          {Array.isArray(booking.tour_guests) && booking.tour_guests.length > 0 && (
+            <InfoCard title="Guests">
+              <div data-testid="booking-detail-tour-guests" className="space-y-1 text-sm">
+                {booking.tour_guests.map((g, i) => (
+                  <div key={i}>{g.name} · <span className="text-[#64748B]">{g.resident ? `Resident (ID ${g.id_number || "—"})` : "Tourist"}</span></div>
+                ))}
+              </div>
+            </InfoCard>
+          )}
+
           {booking.flight_number && (
             <InfoCard title="Flight">
               <Row icon={Plane} label={booking.flight_number}>

@@ -16,6 +16,12 @@ export function isHolidayActive(cfg) {
 export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/holiday-hero.webp", title: "Happy Holidays." };
 
 const CSS = `
+@keyframes rox-santa-fly { 0% { transform: translate3d(-40vw,40px,0) rotate(-4deg) } 50% { transform: translate3d(55vw,-30px,0) rotate(-7deg) } 100% { transform: translate3d(130vw,10px,0) rotate(-3deg) } }
+@keyframes rox-santa-bob { 0%,100% { margin-top: 0 } 50% { margin-top: 14px } }
+.rox-santa { position:absolute; top:14%; left:0; width:clamp(220px,34vw,520px); animation: rox-santa-fly 22s linear infinite; filter: drop-shadow(0 18px 24px rgba(0,0,0,.45)) brightness(.95); opacity:.92 }
+.rox-santa img { width:100%; animation: rox-santa-bob 2.6s ease-in-out infinite }
+.rox-santa::after { content:''; position:absolute; right:88%; top:62%; width:60%; height:6px; border-radius:9px; background: linear-gradient(90deg, transparent, rgba(245,225,164,.75)); filter: blur(3px) }
+@media (prefers-reduced-motion: reduce) { .rox-santa { animation:none; left:55%; } }
 @keyframes rox-hh-fall { 0% { transform: translate3d(0,-20px,0); opacity:0 } 10% { opacity:1 } 100% { transform: translate3d(var(--dx),720px,0); opacity:0 } }
 @keyframes rox-hh-swing { 0%,100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
 @keyframes rox-hh-twinkle { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
@@ -105,6 +111,7 @@ export function HolidayDecor() {
       <style>{CSS}</style>
       <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/85 via-[#0B192C]/45 to-transparent" />
       <Sparkle />
+      <div className="rox-santa" data-testid="holiday-flying-santa"><img src="/images/santa-sleigh.webp" alt="" loading="lazy" /></div>
       <Garland />
       <div className="hidden md:block">{ORNAMENTS.map((o) => <Ornament key={o.left} {...o} />)}</div>
     </div>
