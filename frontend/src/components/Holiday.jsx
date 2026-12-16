@@ -28,7 +28,7 @@ const CSS = `
 .rox-santa img { position:absolute; inset:0; width:100%; height:100% }
 .rox-santa .rox-deer img { opacity:0; animation: rox-santa-gallop .9s linear infinite }
 .rox-santa .rox-deer img:nth-child(2) { animation-delay: -.675s } .rox-santa .rox-deer img:nth-child(3) { animation-delay: -.45s } .rox-santa .rox-deer img:nth-child(4) { animation-delay: -.225s }
-.rox-santa .rox-sleigh img + img { opacity:0; animation: rox-santa-wave 2.4s ease-in-out infinite }
+.rox-santa .rox-sleigh img + img { opacity:0; animation: rox-santa-wave 1.4s ease-in-out infinite }
 .rox-santa::after { content:''; position:absolute; right:84%; top:70%; width:50%; height:6px; border-radius:9px; background: linear-gradient(90deg, transparent, rgba(245,225,164,.75)); filter: blur(3px) }
 @media (prefers-reduced-motion: reduce) { .rox-santa, .rox-santa img, .rox-deer { animation:none !important; } .rox-deer img:first-child { opacity:1 } .rox-santa { left:50%; } }
 @keyframes rox-hh-fall { 0% { transform: translate3d(0,-20px,0); opacity:0 } 10% { opacity:1 } 100% { transform: translate3d(var(--dx),720px,0); opacity:0 } }
