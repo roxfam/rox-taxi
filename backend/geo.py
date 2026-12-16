@@ -35,6 +35,8 @@ NASSAU_PLACES = [
     ("Sears Hill / Sears Road", 25.0727, -77.3299, ["sears hill", "sears road", "sears addition", "montrose avenue"], False),
     ("Emerald Wave (484 West Bay St, Cable Beach)", 25.0761, -77.4166, ["emerald wave", "emerald waves", "484 west bay"], False),
     ("Paradise Island Ferry Terminal (Blue Lagoon / Dolphin Encounters)", 25.0812, -77.3252, ["ferry terminal", "blue lagoon ferry", "dolphin encounters", "one marina drive"], False),
+    ("Sea Breeze Lane (Sea Breeze Estates)", 25.0258, -77.3144, ["sea breeze", "seabreeze", "sea breeze lane", "sea breeze estates"], False),
+
 
 
 

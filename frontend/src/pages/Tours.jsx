@@ -6,7 +6,7 @@ import Seo from "../components/Seo";
 import { alternatesFor } from "../lib/seoLocales";
 
 const ALT = alternatesFor("tours");
-import { Clock, ArrowRight, ExternalLink, Car, ArrowUpDown, MapPin, Star, Users, Ship, X as XIcon, CheckCircle2, Share2, Camera } from "lucide-react";
+import { Clock, ArrowRight, ExternalLink, Car, ArrowUpDown, MapPin, Star, Users, Ship, X as XIcon, CheckCircle2, Share2, Camera, Waves } from "lucide-react";
 import { toast } from "sonner";
 import { cdn, cdnSrcSet } from "../lib/img";
 import { PromoPrice } from "../components/PromoPrice";
@@ -531,8 +531,20 @@ export default function Tours() {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-6 lg:px-10 pb-24 grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {filteredTours.map((t) => (
+      {[["blue-lagoon", filteredTours.filter((t) => t.ticket_only)], ["all", filteredTours.filter((t) => !t.ticket_only)]].map(([g, list]) => list.length > 0 && (
+      <div key={g}>
+      {g === "blue-lagoon" && (
+        <div className="max-w-7xl mx-auto px-6 lg:px-10 pb-6" data-testid="blue-lagoon-section">
+          <div className="rounded-3xl bg-[#0B3B5C] text-white px-6 sm:px-10 py-8 relative overflow-hidden">
+            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#2BB3C0]/20 blur-3xl" />
+            <span className="inline-flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#D4A94A] font-bold"><Waves className="w-3.5 h-3.5" /> Blue Lagoon Island · Dolphin Encounters</span>
+            <h2 className="serif text-3xl sm:text-4xl mt-2 tracking-tight relative">Dolphins, beaches & <em className="italic text-[#D4A94A]">island days</em>.</h2>
+            <p className="text-sm text-white/75 mt-3 max-w-2xl relative">Book your Blue Lagoon Island tickets with us — resident and tourist rates, boat times at 8:30, 10:30, 1:30 & 3:30, and an optional Rox taxi to the Paradise Island ferry terminal.</p>
+          </div>
+        </div>
+      )}
+      <section className={`max-w-7xl mx-auto px-6 lg:px-10 grid md:grid-cols-2 lg:grid-cols-3 gap-8 ${g === "all" ? "pb-24" : "pb-16"}`} data-testid={`tours-grid-${g}`}>
+        {list.map((t) => (
           <div key={t.id} className={`group rounded-2xl overflow-hidden bg-white border transition-transform relative ${t.__fits ? "border-[#E2E8F0] hover:-translate-y-1 hover:shadow-[0_20px_50px_rgba(212,169,74,0.15)]" : "border-dashed border-[#E2E8F0] opacity-70"} ${t.__bestFit ? "ring-2 ring-[#D4A94A] shadow-[0_20px_50px_rgba(212,169,74,0.25)]" : ""}`} data-testid={`tour-card-${t.id}`}>
             {t.__bestFit && (
               <div
@@ -650,6 +662,8 @@ export default function Tours() {
           </div>
         ))}
       </section>
+      </div>
+      ))}
 
       {selected && (
         <BookingModal

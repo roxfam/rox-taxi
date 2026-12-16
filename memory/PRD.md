@@ -1124,6 +1124,10 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Santa v3: split layers — deer-1..4.webp gallop (0.9s cycle, correct frame order, short cross-blend, synced stride) and sleigh-1/2.webp slow 2.4s wave crossfade independent of legs.
 - Santa v4: reindeer split into 3 pairs (deer-p{1..3}-{1..4}.webp) with staggered gallop phase + body pitch/bob; sleigh tug sway lagging the team; Santa smiling, wave 1.4s.
 - Island Beach Day tour (`blue-lagoon-beach-day`): tourist $154.90 / resident $86.00, content from dolphinencounters.com/programs/island-beach-day, same boat slots, guest names + resident ID, all ages (min_age 0), dock taxi add-on.
+- Tours page: Blue Lagoon Island section (blue-lagoon-section / tours-grid-blue-lagoon) groups ticket_only tours above the rest (tours-grid-all).
+- Taxi location "Sea Breeze Lane (Sea Breeze Estates)" added (distance-priced).
+- Santa wave v5: arm/hand cut into its own layer (santa-hand.webp over sleigh-base.webp) rotating from the elbow, -9°↔13°, 1.1s ease-in-out — no more crossfade ghosting.
+
 
 
 
