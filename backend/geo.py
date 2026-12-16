@@ -32,6 +32,10 @@ NASSAU_PLACES = [
     ("Palm Cay", 25.0230, -77.2770, ["palm cay"], True),
     ("Cabbage Beach", 25.0890, -77.3180, ["cabbage"], True),
     # Popular tourist spots priced by distance (not on the fixed-rate list)
+    ("Sears Hill / Sears Road", 25.0727, -77.3299, ["sears hill", "sears road", "sears addition", "montrose avenue"], False),
+    ("Emerald Wave (484 West Bay St, Cable Beach)", 25.0761, -77.4166, ["emerald wave", "emerald waves", "484 west bay"], False),
+
+
     ("Queen's Staircase / Fort Fincastle", 25.0747, -77.3397, ["queen's staircase", "queens staircase", "fort fincastle", "water tower"], False),
     ("Fort Charlotte", 25.0779, -77.3601, ["fort charlotte"], False),
     ("Ardastra Gardens & Zoo", 25.0768, -77.3654, ["ardastra", "flamingo"], False),

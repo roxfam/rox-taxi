@@ -1118,6 +1118,9 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Round-trip auto pricing: online distance (custom-ride) rides now ×2 in BookingFlow; admin Add booking auto-runs distance pricing when ticking round trip with no price, per-person routes priced price×max(2,pax) and update with passengers; EditQuoteDialog shows "New total after saving (about)" preview. Manual quote phones normalized to E.164 so quote texts send. Tested iteration_50.
 - Dolphin Encounters (2026-12-16): ticket-only tours seeded via DOLPHIN_TOURS (seed_v=2): `dolphin-encounter` tourist $239.80 / resident $184.70, `dolphin-encounter-beach-day` tourist $207.50 / resident $152.80. Content mirrors dolphinencounters.com Dolphin Encounter program (images saved locally). Booking modal: calendar + boat departure slots 8:30/10:30/1:30/3:30 (time_slots), per-guest names + Tourist/Resident toggle + ID number for residents (tour_guests), resident ID notice; no tip/add-ons/pickup for ticket_only. Server prices sum of rates, validates slot/ID/names. Admin booking detail shows Guests card; emails list guest names.
 - Holiday hero: realistic flying Santa + 8 reindeer & Rudolph (santa-team-a/b.webp two-frame gallop, waving), crosses the hero every 24s.
+- Santa reindeer: 4-frame gallop cycle (santa-run-1..4.webp, 0.56s, all legs move) + stride bob.
+- Taxi locations: added "Sears Hill / Sears Road" and "Emerald Wave (484 West Bay St, Cable Beach)" to geo.NASSAU_PLACES — distance-priced ($17 + $2/km) to/from anywhere.
+
 
 
 
