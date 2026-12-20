@@ -328,6 +328,27 @@ def _parse_booking_date(s: str) -> datetime:
         return datetime.fromisoformat(s)
 
 
+def _return_pickup_dt(b: dict) -> Optional[datetime]:
+    """Return-leg pickup moment. Times without a zone are Nassau local; date defaults to the outbound day."""
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    nassau = ZoneInfo("America/Nassau")
+    rt = str(b.get("return_time") or "").strip()
+    rd = str(b.get("return_date") or "").strip()
+    try:
+        if "T" in rt:
+            d = datetime.fromisoformat(rt.replace("Z", "+00:00"))
+            return d if d.tzinfo else d.replace(tzinfo=nassau)
+        hh, mm = (int(x) for x in rt.split(":")[:2])
+        if rd:
+            day = datetime.fromisoformat(rd[:10]).date()
+        else:
+            base = _parse_booking_date(b.get("booking_date", ""))
+            day = (base.astimezone(nassau) if base.tzinfo else base).date()
+        return datetime(day.year, day.month, day.day, hh, mm, tzinfo=nassau)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _validate_open_day(service_type: str, booking_date: str, days: int = 1):
     """Reject bookings whose PICKUP day falls on a closed weekday.
 
@@ -1295,66 +1316,29 @@ async def _run_reminder_tick() -> int:
         except Exception as e:  # noqa: BLE001
             log.warning("return reminder send fail for %s: %s", b.get("id"), e)
 
-    # ── Round-trip return-leg driver nudge — fire 30 min before pickup ──
-    # For any taxi booking with round_trip=True AND a return_time set, we
-    # SMS the driver ~30 min before the return pickup so no swing-back is
-    # ever missed. Idempotent via `return_leg_nudge_sent_at`. Guest is
-    # intentionally NOT re-pinged — this is a driver-only whisper.
-    if driver_number:
-        rt_lower = now
-        rt_upper = now + timedelta(minutes=30)
-        cur_rt = db.bookings.find({
-            "service_type": "taxi",
-            "round_trip": True,
-            "return_time": {"$exists": True, "$ne": ""},
-            "status": {"$nin": ["cancelled", "completed"]},
-            "return_leg_nudge_sent_at": {"$exists": False},
-        })
-        async for b in cur_rt:
-            try:
-                # Compose the return pickup datetime. Priority:
-                #   1. explicit `return_date` (YYYY-MM-DD) + `return_time` (HH:MM)
-                #      — used when the guest booked a next-day or later return
-                #   2. fallback: booking_date's calendar date + `return_time`
-                #      — same-day round trip (the historical default)
-                rt_str = str(b.get("return_time") or "").strip()
-                rt_date = str(b.get("return_date") or "").strip()
-                # Accept HH:MM or a full ISO datetime string
-                if "T" in rt_str:
-                    return_dt_full = datetime.fromisoformat(rt_str.replace("Z", "+00:00"))
-                    if return_dt_full.tzinfo is None:
-                        return_dt_full = return_dt_full.replace(tzinfo=timezone.utc)
-                else:
-                    hh, mm = rt_str.split(":", 1)
-                    if rt_date:
-                        # YYYY-MM-DD + HH:MM → full UTC datetime
-                        yy, mo, dd = rt_date.split("-")
-                        return_dt_full = datetime(int(yy), int(mo), int(dd),
-                                                  int(hh), int(mm), tzinfo=timezone.utc)
-                    else:
-                        base_dt = _parse_booking_date(b.get("booking_date", ""))
-                        if base_dt.tzinfo is None:
-                            base_dt = base_dt.replace(tzinfo=timezone.utc)
-                        return_dt_full = base_dt.replace(hour=int(hh), minute=int(mm),
-                                                          second=0, microsecond=0)
-            except Exception:  # noqa: BLE001
-                continue
-            # Fire when the return pickup is within [now, now+30m].
-            if not (rt_lower <= return_dt_full <= rt_upper):
-                continue
-            try:
-                report = send_return_leg_nudge(b, driver_number=driver_number, prefs=prefs)
-                await db.bookings.update_one(
-                    {"id": b["id"]},
-                    {"$set": {
-                        "return_leg_nudge_sent_at": now.isoformat(),
-                        "return_leg_nudge_result": report,
-                    }},
-                )
-                sent += 1
-                log.info("return-leg driver nudge sent for %s (return_time=%s)", b["id"], rt_str)
-            except Exception as e:  # noqa: BLE001
-                log.warning("return-leg nudge send fail for %s: %s", b.get("id"), e)
+    # ── Round-trip return pickup — guest + driver text ~30 min before ──
+    # Every round trip (any service) with a return time. Idempotent via `return_leg_nudge_sent_at`.
+    cur_rt = db.bookings.find({
+        "round_trip": True,
+        "return_time": {"$exists": True, "$nin": ["", None]},
+        "status": {"$nin": ["cancelled", "completed", "refunded", "no_show"]},
+        "return_leg_nudge_sent_at": {"$exists": False},
+    })
+    async for b in cur_rt:
+        return_dt_full = _return_pickup_dt(b)
+        if not return_dt_full or not (now <= return_dt_full <= now + timedelta(minutes=30)):
+            continue
+        try:
+            report = send_return_leg_nudge(b, driver_number=driver_number, prefs=prefs,
+                                           return_dt=return_dt_full)
+            await db.bookings.update_one(
+                {"id": b["id"]},
+                {"$set": {"return_leg_nudge_sent_at": now.isoformat(), "return_leg_nudge_result": report}},
+            )
+            sent += 1
+            log.info("return pickup reminder sent for %s (return=%s)", b["id"], return_dt_full.isoformat())
+        except Exception as e:  # noqa: BLE001
+            log.warning("return-leg nudge send fail for %s: %s", b.get("id"), e)
 
     # ── Post-trip photo-share nudge — A/B split on send window ────────────
     # Variant A ("24h" / control): fire 22-48h after trip's pickup time.

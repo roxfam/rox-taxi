@@ -9,6 +9,7 @@ import hmac
 import hashlib
 import logging
 import os
+from datetime import datetime
 from typing import Optional
 
 try:
@@ -2152,6 +2153,24 @@ def notify_booking_confirmed(booking: dict, prefs: Optional[dict] = None) -> dic
     return report
 
 
+def _return_leg_line(b: dict) -> str:
+    """'Return pickup: Aug 12 at 7:30 PM from X' for round trips, else ''."""
+    rt = str(b.get("return_time") or "").strip()
+    if not (b.get("round_trip") and rt):
+        return ""
+    try:
+        t = datetime.strptime(rt[-5:] if "T" in rt else rt[:5], "%H:%M").strftime("%-I:%M %p")
+    except Exception:  # noqa: BLE001
+        t = rt
+    rd = str(b.get("return_date") or "")[:10]
+    try:
+        day = datetime.fromisoformat(rd).strftime("%a %b %-d") if rd else "same day"
+    except Exception:  # noqa: BLE001
+        day = rd
+    where = b.get("return_pickup_location") or b.get("dropoff_location") or "your drop-off spot"
+    return f"Return pickup: {day} at {t} from {where}"
+
+
 def send_booking_reminder(booking: dict, prefs: Optional[dict] = None, driver_number: Optional[str] = None) -> dict:
     """Day-of-booking reminder — email + SMS to guest and SMS to the on-call
     driver / owner. Sent by the background loop in server.py once, when the
@@ -2185,7 +2204,9 @@ def send_booking_reminder(booking: dict, prefs: Optional[dict] = None, driver_nu
         f"  Date: {booking['booking_date']}\n"
         f"  Pickup: {booking.get('pickup_location','—')}\n"
         f"  Dropoff: {booking.get('dropoff_location','—')}\n"
-        f"  Passengers: {booking.get('passengers', 1)}\n\n"
+        f"  Passengers: {booking.get('passengers', 1)}\n"
+        + (f"  {_return_leg_line(booking)}\n" if _return_leg_line(booking) else "")
+        + "\n"
         f"Track your ride live: https://roxtaxi.com/track?id={booking['id']}\n"
         f"Need to change something? WhatsApp us: https://wa.me/12424322587\n\n"
         f"Safe travels — see you soon.\n"
@@ -2204,6 +2225,7 @@ def send_booking_reminder(booking: dict, prefs: Optional[dict] = None, driver_nu
         <div style="color:#64748B;font-size:14px;">Pickup: {booking.get('pickup_location','—')}</div>
         <div style="color:#64748B;font-size:14px;">Dropoff: {booking.get('dropoff_location','—')}</div>
         <div style="color:#64748B;font-size:14px;">Passengers: {booking.get('passengers', 1)}</div>
+        {f'<div style="color:#0B3B5C;font-size:14px;font-weight:700;margin-top:8px;">{_return_leg_line(booking)}</div>' if _return_leg_line(booking) else ''}
       </div>
       <p style="color:#64748B;font-size:13px;margin-top:20px;">
         <a style="color:#D4A94A;font-weight:600;text-decoration:none;" href="https://roxtaxi.com/track?id={booking['id']}">Track live →</a>
@@ -2224,7 +2246,8 @@ def send_booking_reminder(booking: dict, prefs: Optional[dict] = None, driver_nu
         guest_sms = (
             f"Rox Taxi reminder: {booking['item_name']} on {booking['booking_date']}. "
             f"Confirm #{booking['id']}. Pickup: {booking.get('pickup_location','—')}. "
-            f"Track: roxtaxi.com/track?id={booking['id']} · WhatsApp changes: wa.me/12424322587"
+            + (f"{_return_leg_line(booking)}. " if _return_leg_line(booking) else "")
+            +  f"Track: roxtaxi.com/track?id={booking['id']} · WhatsApp changes: wa.me/12424322587"
         )
         result = send_sms(booking["customer_phone"], guest_sms)
         report["guest_sms"].update(result)
@@ -2270,7 +2293,8 @@ Pax:     {booking.get('passengers', 1)}</pre>
     return report
 
 
-def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, prefs: Optional[dict] = None) -> dict:
+def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, prefs: Optional[dict] = None,
+                          return_dt: Optional[datetime] = None) -> dict:
     """Fires 30 minutes before a round-trip taxi booking's return_time so
     the driver never misses the swing-back pickup AND the guest gets a
     light heads-up to start wrapping up. Two SMS legs — no email (this is
@@ -2298,13 +2322,15 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
         report["driver_sms"]["error"] = "No return_time on booking"
         report["guest_sms"]["error"]  = "No return_time on booking"
         return report
+    if return_dt:
+        return_time = return_dt.strftime("%-I:%M %p")
 
     # ── Driver leg — dispatch details, keeps the swing-back on time. ──
     if driver_number:
         from driver_link import driver_link_url  # noqa: PLC0415
         driver_sms = (
             f"⏰ RETURN LEG in 30 min · Booking {booking['id']}\n"
-            f"Return pickup: {return_time} today\n"
+            f"Return pickup: {return_time}\n"
             f"Guest: {booking['customer_name']} · {guest_phone}\n"
             f"Return: {booking.get('return_pickup_location') or booking.get('dropoff_location','—')} → {booking.get('return_dropoff_location') or booking.get('pickup_location','—')}\n"
             f"Pax: {booking.get('passengers', 1)}\n"
@@ -2327,8 +2353,8 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
         except Exception:  # noqa: BLE001
             maps_link = ""
         guest_sms = (
-            f"Hi {first_name}! Your Rox driver is heading back for you 🌊 — "
-            f"arriving in 30 min at {pickup} for the {return_time} pickup. "
+            f"Hi {first_name}! Reminder from Rox Taxi: your return pickup is at {return_time} "
+            f"from {pickup} — your driver is on the way and arrives in about 30 min. "
             f"Booking #{booking['id']}."
         )
         if maps_link:

@@ -1143,6 +1143,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Gift balance lookup: components/GiftBalanceCheck.jsx on /gift-cards (#balance; /gift-balance redirects) — enter code → remaining balance, original value, status (active/expired/awaiting payment), expiry and recent use; GET /api/gift-cards/{code} now also returns `used` (last 10 redemption dates/amounts, no booking ids).
 - Gift voucher email now has a "Check your balance" button → /gift-cards?code=XXX#balance (GiftBalanceCheck pre-fills + auto-checks from ?code).
 - Review follow-up (SMS + email, Google review link, "Thank you for choosing Rox") now waits until the whole job is finished: server._job_end() takes the latest of pickup, return date/time, rental end (days) and trip legs; sent REVIEW_FOLLOWUP_DELAY_HOURS (3h) after that.
+- Round-trip pickup reminders (2026-12-20): day-ahead reminder SMS/email now include "Return pickup: <day> at <time> from <place>"; ~30 min before the return pickup every round trip (any service, no longer needs a driver number) texts the guest the time + place + map link and the driver the dispatch details. server._return_pickup_dt() treats return times as Nassau local (was UTC → fired 5h early).
+
 
 
 
