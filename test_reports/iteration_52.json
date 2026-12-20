@@ -1,0 +1,23 @@
+{
+  "summary": "Quick frontend check of the Member Upsell at guest checkout (not signed in). Opened /tours, clicked Book on Dolphin Encounter, filled TEST_Guest / test@example.com / 2425550000. The member-upsell box appeared in the booking modal on desktop (1920) and mobile (390). The math is right: total $263.78, online 5% = -$13.19, member 10% = $26.38, so the upsell reads 'Save $13.19 more with a free account'. member-upsell-signup-link has href=/signup and target=_blank with rel noopener. Clicking it opens /signup in a new tab, which shows the signup form, and the original modal stays open with the entered name kept. No horizontal overflow on either size: on mobile the box spans 40-350px inside a 390px modal and document scrollWidth is 390. No booking was submitted and no account was created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Booking modal - mobile 390px", "issues": ["The helper text 'Opens in a new tab, so this booking stays put' sits inline next to the 'Create free account' button and wraps awkwardly ('Opens in a' / 'new tab, so...'). Consider putting it on its own line (block) on small screens. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: put the upsell helper text on its own line on mobile"],
+  "critical_code_review_comments": [
+    "BookingFlow.jsx line 496: the member rate is hardcoded to 10%, while acctDiscount.pct and siteCfg can change the real member discount. If an admin changes the member pct, the upsell amount will be wrong. Consider reading it from config.",
+    "memberExtra subtracts onlineAmt and holidayAmt but not giftAmt. That is correct, since a gift card is payment, not a discount."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The upsell renders inside booking-modal on /tours (tour-book-btn-<slug>) above the promo code box. Verified as a guest on Dolphin Encounter: total $263.78, upsell $13.19."
+}

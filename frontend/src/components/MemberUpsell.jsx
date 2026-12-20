@@ -17,7 +17,7 @@ export function MemberUpsell({ extra, memberAmt }) {
             className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#0B3B5C] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#0B192C]">
             Create free account <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
-          <span className="ml-2 text-[11px] text-[#64748B]">Opens in a new tab, so this booking stays put</span>
+          <span className="mt-1 block text-[11px] text-[#64748B] sm:ml-2 sm:mt-0 sm:inline">Opens in a new tab, so this booking stays put</span>
         </div>
       </div>
     </div>
