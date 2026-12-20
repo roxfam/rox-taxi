@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { api, money } from "../../lib/api";
-import { normalizePhone } from "../../lib/phone";
+import { PhoneCountryInput } from "../../components/PhoneCountryInput";
 
 const inp = "w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm";
 const Field = ({ label, children }) => <label className="block text-xs text-[#64748B] font-semibold">{label}<div className="mt-1">{children}</div></label>;
@@ -143,7 +143,7 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
             <div className="grid sm:grid-cols-2 gap-3">
               <Field label="Guest name"><input value={f.customer_name} onChange={set("customer_name")} className={inp} data-testid="edit-quote-name" /></Field>
               <Field label="Email"><input value={f.customer_email} onChange={set("customer_email")} className={inp} data-testid="edit-quote-email" /></Field>
-              <Field label="Phone"><input value={f.customer_phone} onChange={set("customer_phone")} onBlur={() => setF({ ...f, customer_phone: normalizePhone(f.customer_phone) })} className={inp} data-testid="edit-quote-phone" /></Field>
+              <Field label="Phone"><PhoneCountryInput value={f.customer_phone} onChange={(v) => setF((x) => ({ ...x, customer_phone: v }))} testid="edit-quote-phone" className="!rounded-lg" /></Field>
               {!cb && <Field label="Date & pickup time"><input type="datetime-local" value={f.booking_date} onChange={set("booking_date")} className={inp} data-testid="edit-quote-date" /></Field>}
               {!cb && <Field label="Pickup"><input value={f.pickup_location} onChange={set("pickup_location")} className={inp} data-testid="edit-quote-pickup" /></Field>}
               {!cb && <Field label="Drop-off"><input value={f.dropoff_location} onChange={set("dropoff_location")} className={inp} data-testid="edit-quote-dropoff" /></Field>}

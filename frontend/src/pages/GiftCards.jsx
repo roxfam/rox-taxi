@@ -8,6 +8,7 @@ import { Gift, Send, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { XMAS_THEMES, XmasCardArt } from "../components/XmasGiftArt";
 import { GiftBalanceCheck } from "../components/GiftBalanceCheck";
+import { PhoneCountryInput } from "../components/PhoneCountryInput";
 
 const AMOUNT_OPTIONS = [50, 100, 150, 250, 500];
 
@@ -145,7 +146,7 @@ export default function GiftCards() {
             </label>
             <label className="block">
               <span className="text-[10px] tracking-[0.28em] uppercase text-[#64748B] font-black mb-1.5 block">Recipient mobile number (optional)</span>
-              <input type="tel" value={form.recipient_phone} onChange={(e) => setForm({ ...form, recipient_phone: e.target.value })} placeholder="+1 242 555 0123" data-testid="gift-recipient-phone" className="w-full rounded-xl border border-[#EFE7D5] bg-white px-3.5 py-2.5 text-sm focus:border-[#D4A94A] focus:outline-none" />
+              <PhoneCountryInput value={form.recipient_phone} onChange={(v) => setForm((x) => ({ ...x, recipient_phone: v }))} testid="gift-recipient-phone" className="!border-[#EFE7D5]" />
               <span className="text-[11px] text-[#94a3b8] mt-1 block">We&apos;ll also text them their gift code.</span>
             </label>
             <label className="block">

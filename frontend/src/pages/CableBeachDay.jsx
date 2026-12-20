@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { FileText, Umbrella, Ship, Hotel, Utensils, Wine, Plus, Minus, Users, MapPin, Share2, Gift, Search, ChevronDown, ChefHat, Waves, WheatOff, Fish, MilkOff, NutOff, Shell } from "lucide-react";
 import { API, money } from "../lib/api";
 import Seo from "../components/Seo";
+import { PhoneCountryInput } from "../components/PhoneCountryInput";
 
 /**
  * CableBeachDay — public booking page for the "Day at Cable Beach /
@@ -1169,9 +1170,7 @@ function GuestDetailsModal({ onClose, onSubmit, totalLabel, quoteMode = false })
           <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" type="email"
             className="w-full px-3 py-2.5 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#D4A94A]"
             data-testid="cable-guest-email" />
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (with country code)" type="tel"
-            className="w-full px-3 py-2.5 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#D4A94A]"
-            data-testid="cable-guest-phone" />
+          <PhoneCountryInput value={phone} onChange={setPhone} testid="cable-guest-phone" className="!rounded-lg" />
           <input value={bookingDate} onChange={(e) => setBookingDate(e.target.value)} type="datetime-local"
             min={new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16)}
             className="w-full px-3 py-2.5 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#D4A94A]"

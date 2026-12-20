@@ -7,6 +7,7 @@ import { api, money } from "../lib/api";
 import { PaymentBrandRow } from "../components/PaymentBrands";
 import { PayPalPayButtons } from "../components/PayPalPayButtons";
 import { GiftCodeBox } from "../components/GiftCodeBox";
+import { PhoneCountryInput } from "../components/PhoneCountryInput";
 
 /**
  * /groups/book — dedicated public page for 10+ pax bookings.
@@ -215,7 +216,7 @@ export default function GroupsBook() {
           <div className="grid sm:grid-cols-2 gap-4 mt-3">
             <Field label="Full name"><input value={form.customer_name} onChange={(e)=>setForm({...form,customer_name:e.target.value})} data-testid="groups-name" className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm" /></Field>
             <Field label="Email"><input type="email" value={form.customer_email} onChange={(e)=>setForm({...form,customer_email:e.target.value})} data-testid="groups-email" className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm" /></Field>
-            <Field label="Phone (WhatsApp preferred)"><input type="tel" value={form.customer_phone} onChange={(e)=>setForm({...form,customer_phone:e.target.value})} data-testid="groups-phone" className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm" /></Field>
+            <Field label="Phone (WhatsApp preferred)"><PhoneCountryInput value={form.customer_phone} onChange={(v)=>setForm((x)=>({...x,customer_phone:v}))} testid="groups-phone" className="!rounded-lg" /></Field>
             <Field label="Notes (optional)"><input value={form.notes} onChange={(e)=>setForm({...form,notes:e.target.value})} data-testid="groups-notes" placeholder="Dietary, accessibility, hotel, cruise ship…" className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm" /></Field>
           </div>
         </section>

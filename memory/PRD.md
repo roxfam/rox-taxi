@@ -1151,6 +1151,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Member upsell (2026-12-20): components/MemberUpsell.jsx in BookingFlow checkout for signed-out guests — "Save $X more with a free account" (10% member minus current online/promo discount), /signup opens in new tab so the booking stays. Tested iteration_52.
 - West Wind (2026-12-20): geo.NASSAU_PLACES "West Wind Club (428 West Bay St, Cable Beach)" 25.0773,-77.4070 (aliases west wind/westwind/westwind i/ii) — distance-priced pickup & drop-off ($17 + $2/km). E.g. → LPIA 8.7 km $34, → Atlantis 11.6 km $40, → Baha Mar 1.1 km $19.
 - Quote pickup/drop-off times (2026-12-20): admin New Booking/Quote + Edit Quote have "Date & pickup time" and a Drop-off time field for every service except rentals (was tours only). Quote page shows Date · Pickup time · Drop-off time (12h; "Depends on traffic — we'll confirm" if blank); quote PDF trip card "Pickup 9:30 AM → Drop-off 10:15 AM" + itinerary Pickup time / Drop-off time rows.
+- Phone as-you-type (2026-12-20): PhoneCountryInput formats while typing for any country (libphonenumber AsYouType), "+44…"/"0044…" auto-switches the flag (shared +1/+44 codes resolved by real number range), tidies to national format on blur, backspace-safe; still emits +E.164. Now used in booking, profile/sign-up, gift card recipient, groups, Cable Beach day, admin new booking/quote and edit quote.
+
 
 
 
