@@ -12,6 +12,7 @@ import { DateTimePicker } from "../components/DateTimePicker";
 import { PaymentBrandRow } from "../components/PaymentBrands";
 import { GiftCodeBox } from "../components/GiftCodeBox";
 import { HolidayCodeBox } from "../components/HolidayCodeBox";
+import { MemberUpsell } from "../components/MemberUpsell";
 import { isHolidayActive } from "../components/Holiday";
 import { DiscountBadge, activeDiscount } from "../components/DiscountBadge";
 import { isQuoteMode } from "../components/QuoteModeBanner";
@@ -492,6 +493,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const giftAmt = gift ? Math.min(gift.balance, Math.max(0, total - discountAmt - onlineAmt - holidayAmt)) : 0;
   const payTotal = Math.max(0, total - discountAmt - onlineAmt - holidayAmt - giftAmt);
   const savings = discountAmt + onlineAmt + holidayAmt + giftAmt;
+  const memberAmt = authUser ? 0 : Math.round(Math.max(0, total - rentalDeposit - tipAmount) * 10) / 100;
+  const memberExtra = Math.round((memberAmt - onlineAmt - holidayAmt) * 100) / 100;
 
   const taxiTooSoon = serviceType === "taxi" && (() => { const m = minutesUntilNassau(form.booking_date); return m !== null && m < 60; })();
 
@@ -1380,6 +1383,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
               </div>
 
               {!onlineAmt && <DiscountBadge variant="checkout" />}
+              {!authUser && <MemberUpsell extra={memberExtra} memberAmt={memberAmt} />}
               {(serviceType === "taxi" || serviceType === "tour") && ONLINE_PCT > 0 && !onlineAmt && !discountAmt && !holidayAmt && (
                 <div className="text-[11px] text-[#64748B]" data-testid="online-discount-hint">Bookings of ${ONLINE_DISCOUNT_MIN}+ save {ONLINE_PCT}% when booked online.</div>
               )}
