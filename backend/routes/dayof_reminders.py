@@ -76,6 +76,8 @@ def _guest_reminder(b: dict) -> dict:
     pay_line = f"Balance due — pay here: {_site_url()}/pay/{b['id']}\n" if unpaid else ""
     report = {"email": {"sent": False}, "sms": {"sent": False}}
     if b.get("customer_email"):
+        from server import late_links  # noqa: PLC0415
+        late = {f"o{k}": v for k, v in late_links(b["id"], "o").items()}
         e = _html.escape
         pay_html = (f'<a href="{_site_url()}/pay/{b["id"]}" style="display:block;margin-top:10px;background:#E86A3C;color:#fff;'
                     f'text-decoration:none;text-align:center;font-weight:700;padding:12px;border-radius:999px;">Pay balance →</a>'
@@ -91,15 +93,19 @@ def _guest_reminder(b: dict) -> dict:
 <div style="color:#64748B;font-size:13px;margin-top:6px;">{_time(b)}{' · ' + e(pickup) if pickup else ''}</div></div>
 <a href="{track}" style="display:block;margin-top:16px;background:#0B3B5C;color:#fff;text-decoration:none;text-align:center;font-weight:700;padding:12px;border-radius:999px;">Track your driver →</a>
 {pay_html}
+<p style="color:#64748B;font-size:12px;text-align:center;margin-top:14px;">Running late? <a href="{late['o15']}" style="color:#E86A3C;font-weight:700;">Move pickup +15 min</a> · <a href="{late['o30']}" style="color:#E86A3C;font-weight:700;">+30 min</a></p>
 <p style="color:#64748B;font-size:11px;text-align:center;margin-top:12px;">Need a change? WhatsApp +1 (242) 432-2587.</p></div></div></body></html>"""
         text = (f"Hi {first}, reminder: {item} is TODAY at {_time(b)}"
                 f"{' from ' + pickup if pickup else ''}. Booking {b['id']}.\n{pay_line}Track: {track}")
         report["email"] = send_email(b["customer_email"], f"Today at {_time(b)}: {item} · {b['id']}",
                                      html, text, category="confirmation")
     if b.get("customer_phone"):
+        from server import late_links  # noqa: PLC0415
+        ll = late_links(b["id"], "o")
         sms = (f"Rox: Hi {first}! Reminder — {item} is today at {_time(b)}"
-               f"{' from ' + pickup if pickup else ''}. Ref {b['id']}. {pay_line}Reply YES to confirm. Track: {track}")
-        report["sms"] = send_sms(b["customer_phone"], sms[:600])
+               f"{' from ' + pickup if pickup else ''}. Ref {b['id']}. {pay_line}Reply YES to confirm. Track: {track}"
+               f"\nRunning late? Tap +15 min: {ll[15]} · +30 min: {ll[30]} · or reply LATE 15 / LATE 30")
+        report["sms"] = send_sms(b["customer_phone"], sms[:800])
     return report
 
 
@@ -306,6 +312,21 @@ async def twilio_inbound_sms(request: Request):
                                       "received_at": _now_iso()})
     late = re.fullmatch(r"late\s*(15|30)\s*(min|mins|minutes)?", text.lower().strip(" .!"))
     rt = await _match_return_trip(from_num) if late else None
+    from server import _parse_booking_date  # noqa: PLC0415
+    out = None
+    if late and rt:
+        try:
+            od = _parse_booking_date(rt.get("booking_date", ""))
+            out_done = rt.get("picked_up_at") or (od if od.tzinfo else od.replace(tzinfo=NASSAU)) < datetime.now(timezone.utc)
+        except Exception:  # noqa: BLE001
+            out_done = True
+        out = None if out_done else rt
+    elif late:
+        out = b
+    if late and out:
+        from server import apply_running_late_outbound  # noqa: PLC0415
+        _ok, msg = await apply_running_late_outbound(out, int(late.group(1)))
+        return _twiml(f"Rox Taxi: {msg}")
     if rt:
         from server import apply_running_late  # noqa: PLC0415
         _ok, msg = await apply_running_late(rt, int(late.group(1)))

@@ -6792,14 +6792,50 @@ LATE_OPTIONS = (15, 30)
 LATE_MAX_TOTAL_MIN = 60
 
 
-def _late_token(bid: str, minutes: int) -> str:
+def _late_token(bid: str, minutes: int, leg: str = "") -> str:
     secret = os.environ.get("JWT_SECRET", "rox-fallback-secret")
-    sig = hmac.new(secret.encode(), f"late:{bid}:{minutes}".encode(), hashlib.sha256).hexdigest()[:12]
-    return f"{bid}.{minutes}.{sig}"
+    sig = hmac.new(secret.encode(), f"late:{bid}:{leg}{minutes}".encode(), hashlib.sha256).hexdigest()[:12]
+    return f"{bid}.{leg}{minutes}.{sig}"
 
 
-def late_links(bid: str) -> dict:
-    return {m: f"{_site_base_url()}/api/late/{_late_token(bid, m)}" for m in LATE_OPTIONS}
+def late_links(bid: str, leg: str = "") -> dict:
+    """leg '' = return pickup, 'o' = outbound (first) pickup."""
+    return {m: f"{_site_base_url()}/api/late/{_late_token(bid, m, leg)}" for m in LATE_OPTIONS}
+
+
+async def apply_running_late_outbound(b: dict, minutes: int) -> tuple[bool, str]:
+    """Push the first pickup of the day back; return leg stays where it was."""
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    nassau = ZoneInfo("America/Nassau")
+    if b.get("status") in {"cancelled", "completed", "refunded", "no_show"} or b.get("picked_up_at"):
+        return False, "This pickup has already happened or the trip is closed."
+    try:
+        cur = _parse_booking_date(b.get("booking_date", ""))
+        cur = cur if cur.tzinfo else cur.replace(tzinfo=nassau)
+    except Exception:  # noqa: BLE001
+        return False, "We couldn't read this booking's time. WhatsApp us at +1 (242) 432-2587."
+    now = datetime.now(timezone.utc)
+    if not (now - timedelta(minutes=30) <= cur <= now + timedelta(hours=24)):
+        return False, "Running-late changes open on the day of your pickup. WhatsApp us at +1 (242) 432-2587 for other changes."
+    used = int(b.get("pickup_late_total_min") or 0)
+    if used + minutes > LATE_MAX_TOTAL_MIN:
+        return False, f"Your pickup has already been moved {used} min. WhatsApp us at +1 (242) 432-2587 and we'll sort it out."
+    new = (cur + timedelta(minutes=minutes)).astimezone(nassau)
+    upd = {"booking_date": new.strftime("%Y-%m-%dT%H:%M"), "pickup_late_total_min": used + minutes,
+           "booking_date_original": b.get("booking_date_original") or b.get("booking_date"), "updated_at": now_iso()}
+    if b.get("round_trip") and b.get("return_time") and not b.get("return_date"):
+        upd["return_date"] = cur.astimezone(nassau).date().isoformat()
+    await db.bookings.update_one({"id": b["id"]}, {"$set": upd, "$push": {"notification_log": {
+        "at": now_iso(), "kind": "pickup_running_late", "minutes": minutes}}})
+    t = new.strftime("%-I:%M %p")
+    from notifications import send_owner_sms  # noqa: PLC0415
+    try:
+        await asyncio.to_thread(send_owner_sms,
+            f"Rox: RUNNING LATE · {b.get('customer_name', 'Guest')} ({b['id']}) moved pickup +{minutes} min → {t} "
+            f"at {b.get('pickup_location') or '—'}", "booking", True)
+    except Exception as e:  # noqa: BLE001
+        logging.warning("running-late owner sms failed for %s: %s", b["id"], e)
+    return True, f"Done! Your pickup is now {t}. Your driver has been told — see you then."
 
 
 async def apply_running_late(b: dict, minutes: int) -> tuple[bool, str]:
@@ -6835,11 +6871,12 @@ async def apply_running_late(b: dict, minutes: int) -> tuple[bool, str]:
 @api_router.get("/late/{token}", response_class=HTMLResponse)
 async def running_late_page(token: str):
     """Confirm page (GET never changes anything, so SMS link previews can't trigger it)."""
-    bid, m = _parse_late_token(token)
+    bid, m, leg = _parse_late_token(token)
     if not bid:
         return HTMLResponse(_reschedule_page(title="Link invalid", tint="#DC2626",
                             body="This link doesn't check out. WhatsApp us at +1 (242) 432-2587."), status_code=400)
-    body = (f"Push your return pickup back <strong>{m} minutes</strong>?"
+    which = "pickup" if leg else "return pickup"
+    body = (f"Push your {which} back <strong>{m} minutes</strong>?"
             f"<form method='post' style='margin-top:18px'><button data-testid='late-confirm-btn' style='background:#E86A3C;color:#fff;border:0;"
             f"padding:14px 26px;border-radius:999px;font-size:16px;font-weight:700'>Yes, I'm running {m} min late</button></form>")
     return HTMLResponse(_reschedule_page(title="Running late?", body=body, booking_id=bid))
@@ -6847,26 +6884,27 @@ async def running_late_page(token: str):
 
 @api_router.post("/late/{token}", response_class=HTMLResponse)
 async def running_late_apply(token: str):
-    bid, m = _parse_late_token(token)
+    bid, m, leg = _parse_late_token(token)
     b = await db.bookings.find_one({"id": bid}) if bid else None
     if not b:
         return HTMLResponse(_reschedule_page(title="Link invalid", tint="#DC2626",
                             body="This link doesn't check out. WhatsApp us at +1 (242) 432-2587."), status_code=400)
-    ok, msg = await apply_running_late(b, m)
-    return HTMLResponse(_reschedule_page(title="Return pickup moved" if ok else "Couldn't move it",
+    ok, msg = await (apply_running_late_outbound(b, m) if leg else apply_running_late(b, m))
+    return HTMLResponse(_reschedule_page(title=("Pickup moved" if leg else "Return pickup moved") if ok else "Couldn't move it",
                                          body=msg, tint="#059669" if ok else "#DC2626", booking_id=bid),
                         status_code=200 if ok else 409)
 
 
-def _parse_late_token(token: str) -> tuple[Optional[str], int]:
+def _parse_late_token(token: str) -> tuple[Optional[str], int, str]:
     try:
-        bid, m, _ = token.split(".")
-        m = int(m)
-        if m in LATE_OPTIONS and hmac.compare_digest(_late_token(bid, m), token):
-            return bid.upper(), m
+        bid, raw, _ = token.split(".")
+        leg = "o" if raw.startswith("o") else ""
+        m = int(raw.lstrip("o"))
+        if m in LATE_OPTIONS and hmac.compare_digest(_late_token(bid, m, leg), token):
+            return bid.upper(), m, leg
     except Exception:  # noqa: BLE001
         pass
-    return None, 0
+    return None, 0, ""
 
 
 def _reschedule_page(*, title: str, body: str, tint: str = "#0B3B5C",
