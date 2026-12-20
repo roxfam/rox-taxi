@@ -310,12 +310,21 @@ def _return_rows(d: dict):
             ("Return route", f"{d.get('return_pickup_location') or d.get('dropoff_location') or '—'} → {d.get('return_dropoff_location') or d.get('pickup_location') or '—'}")]
 
 
+def _hm(v) -> str:
+    try:
+        return datetime.strptime(str(v)[:5], "%H:%M").strftime("%I:%M %p").lstrip("0")
+    except ValueError:
+        return str(v or "")
+
+
 def _itinerary(d: dict):
-    rows = [("Pickup", d.get("pickup_location"))]
+    bd = str(d.get("booking_date") or "")
+    rows = [("Pickup time", _hm(bd[11:16]))] if len(bd) >= 16 else []
+    rows += [("Pickup", d.get("pickup_location"))]
     rows += [(f"Stop {i}", s) for i, s in enumerate(d.get("stops") or [], 1)]
     rows.append(("Drop-off", d.get("dropoff_location")))
     if d.get("dropoff_time"):
-        rows.append(("Drop-off time", d["dropoff_time"]))
+        rows.append(("Drop-off time", _hm(d["dropoff_time"])))
     return rows + _return_rows(d)
 
 
@@ -324,7 +333,9 @@ def build_quote_pdf(q: dict) -> bytes:
     story = []
     who = _card("PREPARED FOR", [q.get("customer_name"), q.get("customer_email"), q.get("customer_phone")])
     pax = f"{q['days']} rental day(s)" if q.get("service_type") == "rental" and q.get("days") else (f"{q['passengers']} guest(s)" if q.get("passengers") else "")
-    trip = _card("YOUR TRIP", [q.get("item_name"), _when(q.get("booking_date")), pax])
+    times = " → ".join(x for x in (f"Pickup {_hm(str(q.get('booking_date') or '')[11:16])}" if len(str(q.get("booking_date") or "")) >= 16 else "",
+                                     f"Drop-off {_hm(q['dropoff_time'])}" if q.get("dropoff_time") else "") if x)
+    trip = _card("YOUR TRIP", [q.get("item_name"), _when(q.get("booking_date")).split(" · ")[0], times, pax])
     story += [_pill("PRICE QUOTE  ·  NOT YET BOOKED", GOLD), Spacer(1, 10), *_holiday_note(),
               *_meta([("Quote no.", q.get("id")), ("Issued", str(q.get("created_at", ""))[:10]), ("Valid until", q.get("expires_label")),
                       ("Service", str(q.get("service_type") or "").title()), ("Currency", "USD")]),

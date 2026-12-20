@@ -353,7 +353,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
         ...(f.service_type === "taxi" && f.round_trip ? { round_trip: true, return_date: f.return_date || "", return_time: f.return_time || "",
           return_pickup_location: f.return_pickup_location || null, return_dropoff_location: f.return_dropoff_location || null } : {}),
       };
-      const { data } = await api.post("/admin/quotes", { payload, admin_discount: Number(f.admin_discount) || 0, text_guest: !!f.customer_phone?.trim(), no_vat: !!f.no_vat, processing_fee_on: f.processing_fee_on, allow_blackout: !!f.allow_blackout, dropoff_time: f.service_type === "tour" ? f.dropoff_time || null : null });
+      const { data } = await api.post("/admin/quotes", { payload, admin_discount: Number(f.admin_discount) || 0, text_guest: !!f.customer_phone?.trim(), no_vat: !!f.no_vat, processing_fee_on: f.processing_fee_on, allow_blackout: !!f.allow_blackout, dropoff_time: f.service_type !== "rental" ? f.dropoff_time || null : null });
       toast.success(`Quote ${data.id} sent · ${money(data.total)}${data.text_sent ? " · texted" : ""}`);
       onClose();
     } catch (err) {
@@ -402,7 +402,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Service">
-            <select value={f.service_type} onChange={(e) => setF((x) => ({ ...x, service_type: e.target.value, item_id: "", item_name: "", extra_luggage: e.target.value === "tour" ? 0 : x.extra_luggage, flight_number: e.target.value === "tour" ? "" : x.flight_number, dropoff_time: e.target.value === "tour" ? x.dropoff_time : "" }))} className={input} data-testid="new-booking-service">
+            <select value={f.service_type} onChange={(e) => setF((x) => ({ ...x, service_type: e.target.value, item_id: "", item_name: "", extra_luggage: e.target.value === "tour" ? 0 : x.extra_luggage, flight_number: e.target.value === "tour" ? "" : x.flight_number, dropoff_time: e.target.value === "rental" ? "" : x.dropoff_time }))} className={input} data-testid="new-booking-service">
               {SERVICES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
           </Field>
@@ -421,7 +421,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
           <Field label="Guest name"><input value={f.customer_name} onChange={set("customer_name")} className={input} required data-testid="new-booking-name" /></Field>
           <Field label="Email"><input type="email" value={f.customer_email} onChange={set("customer_email")} className={input} data-testid="new-booking-email" /></Field>
           <Field label="Phone"><input value={f.customer_phone} onChange={set("customer_phone")} onBlur={() => setF((x) => ({ ...x, customer_phone: normalizePhone(x.customer_phone) }))} placeholder="+1 242 555 0123" className={input} data-testid="new-booking-phone" /></Field>
-          <Field label="Date & time"><input type="datetime-local" value={f.booking_date} onChange={set("booking_date")} className={input} required data-testid="new-booking-date" /><DayNotice f={f} setF={setF} /></Field>
+          <Field label="Date & pickup time"><input type="datetime-local" value={f.booking_date} onChange={set("booking_date")} className={input} required data-testid="new-booking-date" /><DayNotice f={f} setF={setF} /></Field>
           <Field label="Pickup"><LocationSelect value={f.pickup_location} onChange={(v) => setF((x) => ({ ...x, pickup_location: v }))} places={places} testid="new-booking-pickup" /></Field>
           <Field label="Drop-off"><LocationSelect value={f.dropoff_location} onChange={(v) => setF((x) => ({ ...x, dropoff_location: v }))} places={places} testid="new-booking-dropoff" /></Field>
           {f.service_type === "taxi" && (
@@ -451,9 +451,10 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
           <Field label="Passengers"><input type="number" min="1" max="60" value={f.passengers} onChange={set("passengers")} className={input} data-testid="new-booking-passengers" /></Field>
           {f.service_type !== "tour" && <Field label="Flight # (optional)"><input value={f.flight_number} onChange={set("flight_number")} className={input} data-testid="new-booking-flight" /></Field>}
           {f.service_type === "tour" ? (
-            <Field label="Tour drop-off time"><input type="time" value={f.dropoff_time} onChange={set("dropoff_time")} className={input} data-testid="new-booking-dropoff-time" /></Field>
+            <Field label="Drop-off time"><input type="time" value={f.dropoff_time} onChange={set("dropoff_time")} className={input} data-testid="new-booking-dropoff-time" /></Field>
           ) : (
             <>
+              {f.service_type !== "rental" && <Field label="Drop-off time (optional)"><input type="time" value={f.dropoff_time} onChange={set("dropoff_time")} className={input} data-testid="new-booking-dropoff-time" /></Field>}
               <Field label="Extra bags"><input type="number" min="0" max="30" value={f.extra_luggage} onChange={setLuggage("extra_luggage")} className={input} data-testid="new-booking-luggage-count" /></Field>
               <Field label={`Price per bag ($)${luggageFee ? ` · luggage ${luggageFee.toFixed(2)}` : ""}`}><input type="number" min="0" step="0.5" value={f.luggage_price} onChange={setLuggage("luggage_price")} className={input} data-testid="new-booking-luggage-price" /></Field>
             </>

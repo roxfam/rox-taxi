@@ -144,11 +144,11 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
               <Field label="Guest name"><input value={f.customer_name} onChange={set("customer_name")} className={inp} data-testid="edit-quote-name" /></Field>
               <Field label="Email"><input value={f.customer_email} onChange={set("customer_email")} className={inp} data-testid="edit-quote-email" /></Field>
               <Field label="Phone"><input value={f.customer_phone} onChange={set("customer_phone")} onBlur={() => setF({ ...f, customer_phone: normalizePhone(f.customer_phone) })} className={inp} data-testid="edit-quote-phone" /></Field>
-              {!cb && <Field label="Date & time"><input type="datetime-local" value={f.booking_date} onChange={set("booking_date")} className={inp} data-testid="edit-quote-date" /></Field>}
+              {!cb && <Field label="Date & pickup time"><input type="datetime-local" value={f.booking_date} onChange={set("booking_date")} className={inp} data-testid="edit-quote-date" /></Field>}
               {!cb && <Field label="Pickup"><input value={f.pickup_location} onChange={set("pickup_location")} className={inp} data-testid="edit-quote-pickup" /></Field>}
               {!cb && <Field label="Drop-off"><input value={f.dropoff_location} onChange={set("dropoff_location")} className={inp} data-testid="edit-quote-dropoff" /></Field>}
               {!cb && <Field label="People"><input type="number" min="1" value={f.passengers} onChange={set("passengers")} className={inp} data-testid="edit-quote-pax" /></Field>}
-              {q.service_type === "tour" && <Field label="Tour drop-off time"><input type="time" value={f.dropoff_time} onChange={set("dropoff_time")} className={inp} data-testid="edit-quote-dropoff-time" /></Field>}
+              {q.service_type !== "rental" && <Field label="Drop-off time"><input type="time" value={f.dropoff_time} onChange={set("dropoff_time")} className={inp} data-testid="edit-quote-dropoff-time" /></Field>}
               {manual && <Field label="Trip name"><input value={f.item_name} onChange={set("item_name")} className={inp} data-testid="edit-quote-item" /></Field>}
               {manual && <Field label="Trip cost ($)"><input type="number" min="0" step="0.01" value={f.trip_cost} onChange={set("trip_cost")} className={inp} data-testid="edit-quote-cost" /></Field>}
               {manual && <Field label="Deposit %"><input type="number" min="0" max="90" value={f.deposit_pct} onChange={set("deposit_pct")} className={inp} data-testid="edit-quote-deposit" /></Field>}

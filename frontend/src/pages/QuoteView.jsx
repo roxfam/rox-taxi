@@ -6,6 +6,18 @@ import { API, api, money } from "../lib/api";
 import { QuoteTipPicker, tipValue } from "../components/QuoteTipPicker";
 import { HolidayDocBanner } from "../components/HolidayDocBanner";
 
+const fmtTime = (hm) => {
+  const [h, m] = String(hm || "").split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hm || "—";
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+const fmtDay = (d) => {
+  const s = String(d || "").slice(0, 10);
+  const dt = new Date(`${s}T12:00:00`);
+  return Number.isNaN(dt.getTime()) ? s : dt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+};
+
+
 const left = (iso) => {
   const ms = new Date(iso) - new Date();
   if (ms <= 0) return "";
@@ -147,11 +159,12 @@ export default function QuoteView() {
           <Row k="Prepared for" v={q.customer_name} />
           <Row k="Email / phone" v={`${q.customer_email} ${q.customer_phone || ""}`} />
           <Row k="Service" v={q.item_name} />
-          <Row k="Date & time" v={(q.booking_date || "").replace("T", " ")} />
+          <Row k="Date" v={fmtDay(q.booking_date)} />
+          <Row k="Pickup time" v={fmtTime(String(q.booking_date || "").slice(11, 16))} />
           <Row k="Pickup" v={q.pickup_location} />
           {(q.stops || []).map((s, n) => <Row key={`${s}-${n}`} k={`Stop ${n + 1}`} v={s} />)}
           <Row k="Drop-off" v={q.dropoff_location} />
-          {q.dropoff_time && <Row k="Drop-off time" v={q.dropoff_time} />}
+          <Row k="Drop-off time" v={q.dropoff_time ? fmtTime(q.dropoff_time) : "Depends on traffic — we'll confirm"} />
           {q.round_trip && <Row k="Return pickup" v={[String(q.return_date || "").slice(0, 10), q.return_time].filter(Boolean).join(" ") || "Time to be confirmed"} />}
           {q.round_trip && <Row k="Return route" v={`${q.return_pickup_location || q.dropoff_location || "—"} → ${q.return_dropoff_location || q.pickup_location || "—"}`} />}
           <Row k={q.service_type === "rental" ? "Rental days" : "Guests"} v={String(q.service_type === "rental" ? q.days : q.passengers || "")} />
