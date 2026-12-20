@@ -1149,6 +1149,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Holiday code guest cap (2026-12-20): HOLIDAY10 gives online guests who aren't signed in max 5% (GUEST_PROMO_PCT_CAP in server.py); signed-in members and admin-made bookings keep the full holiday_promo_pct (10%). /api/holiday-promo/check returns {pct, guest}; HolidayCodeBox shows "(guest rate)" + sign-in nudge.
 - Promo wording + WELCOME5 (2026-12-20): home hero shows "10% for members · 5% for guests"; chat code renamed WELCOME10 → WELCOME5 (site_config warm_lead_promo_code, member pct 10, guests capped 5%) and is now actually redeemable in the checkout "Promo code" box (server._holiday_promo checks holiday code then chat code). Live site: change the chat code to WELCOME5 in Admin → Site settings after re-publish.
 - Member upsell (2026-12-20): components/MemberUpsell.jsx in BookingFlow checkout for signed-out guests — "Save $X more with a free account" (10% member minus current online/promo discount), /signup opens in new tab so the booking stays. Tested iteration_52.
+- West Wind (2026-12-20): geo.NASSAU_PLACES "West Wind Club (428 West Bay St, Cable Beach)" 25.0773,-77.4070 (aliases west wind/westwind/westwind i/ii) — distance-priced pickup & drop-off ($17 + $2/km). E.g. → LPIA 8.7 km $34, → Atlantis 11.6 km $40, → Baha Mar 1.1 km $19.
+
 
 
 
