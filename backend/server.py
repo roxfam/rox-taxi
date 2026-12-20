@@ -7203,15 +7203,24 @@ GUEST_PROMO_PCT_CAP = 5.0
 
 
 async def _holiday_promo(code: Optional[str], guest: bool = False) -> Optional[Dict[str, Any]]:
-    """Festive code; members get the full %, online guests without an account are capped at 5%."""
-    cfg = await db.site_config.find_one({"_id": "main"}, {"holiday_mode": 1, "holiday_promo_code": 1, "holiday_promo_pct": 1}) or {}
+    """Holiday or chat welcome code; members get the full %, online guests without an account are capped at 5%."""
+    cfg = await db.site_config.find_one({"_id": "main"}, {"holiday_mode": 1, "holiday_promo_code": 1, "holiday_promo_pct": 1,
+                                                          "warm_lead_promo_enabled": 1, "warm_lead_promo_code": 1, "warm_lead_promo_discount_pct": 1}) or {}
+    c = (code or "").strip().upper()
     want = (cfg.get("holiday_promo_code") or "").strip().upper()
     pct = float(cfg.get("holiday_promo_pct") or 0)
-    if not code or not want or pct <= 0 or code.strip().upper() != want or not _holiday_active(cfg):
+    pid, label = "HOLIDAY", f"Holiday code {want}"
+    if not (c and want and c == want and _holiday_active(cfg)):
+        want = (cfg.get("warm_lead_promo_code") or "").strip().upper()
+        pct = float(cfg.get("warm_lead_promo_discount_pct") or 0) if cfg.get("warm_lead_promo_enabled") else 0
+        pid, label = "HOLIDAY", f"Welcome code {want}"
+        if not (c and want and c == want):
+            return None
+    if pct <= 0:
         return None
     if guest:
         pct = min(pct, GUEST_PROMO_PCT_CAP)
-    return {"id": "HOLIDAY", "label": f"Holiday code {want}" + (" (guest rate)" if guest else ""), "discount_type": "percent", "discount_value": pct, "code": want}
+    return {"id": pid, "label": label + (" (guest rate)" if guest else ""), "discount_type": "percent", "discount_value": pct, "code": want}
 
 
 @api_router.get("/holiday-promo/check")

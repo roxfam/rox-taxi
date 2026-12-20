@@ -1384,7 +1384,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                 <div className="text-[11px] text-[#64748B]" data-testid="online-discount-hint">Bookings of ${ONLINE_DISCOUNT_MIN}+ save {ONLINE_PCT}% when booked online.</div>
               )}
 
-              {isHolidayActive(siteCfg) && siteCfg.holiday_promo_code && (
+              {((isHolidayActive(siteCfg) && siteCfg.holiday_promo_code) || (siteCfg.warm_lead_promo_enabled && siteCfg.warm_lead_promo_code)) && (
                 <HolidayCodeBox applied={holidayCode} amount={holidayAmt} onChange={setHolidayCode} />
               )}
               <GiftCodeBox applied={gift ? { code: gift.code, amount: giftAmt } : null} onChange={setGift} />
@@ -1398,7 +1398,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                     <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-online-discount">Booked online: −{money(onlineAmt)}</div>
                   )}
                   {holidayAmt > 0 && (
-                    <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-holiday-discount">Holiday code {holidayCode.code}: −{money(holidayAmt)}</div>
+                    <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-holiday-discount">Promo code {holidayCode.code}: −{money(holidayAmt)}</div>
                   )}
                   {discountAmt > 0 && (
                     <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-savings-discount">{discountPct}% off: −{money(discountAmt)}</div>

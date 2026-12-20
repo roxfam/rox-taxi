@@ -13,15 +13,15 @@ export function HolidayCodeBox({ applied, amount, onChange }) {
     setBusy(true);
     try {
       const { data } = await api.get("/holiday-promo/check", { params: { code: c } });
-      if (!data.valid) { toast.error("That holiday code isn't valid right now"); return; }
-      toast.success(`Holiday code applied: ${data.pct}% off`, data.guest ? { description: "Guest rate. Sign in or create a free account for the full member discount." } : undefined);
+      if (!data.valid) { toast.error("That code isn't valid right now"); return; }
+      toast.success(`Code applied: ${data.pct}% off`, data.guest ? { description: "Guest rate. Sign in or create a free account for the full member discount." } : undefined);
       onChange({ code: data.code, pct: data.pct, guest: data.guest });
       setCode("");
     } catch { toast.error("Code could not be checked"); } finally { setBusy(false); }
   };
   return (
     <div className="rounded-xl border border-[#7F1D1D]/25 bg-[#FEF2F2] p-3 text-[#7F1D1D]" data-testid="holiday-code-box">
-      <div className="inline-flex items-center gap-1.5 text-[10px] tracking-[0.22em] uppercase font-bold mb-2"><Snowflake className="w-3.5 h-3.5" /> Holiday promo code</div>
+      <div className="inline-flex items-center gap-1.5 text-[10px] tracking-[0.22em] uppercase font-bold mb-2"><Snowflake className="w-3.5 h-3.5" /> Promo code</div>
       {applied ? (
         <div className="flex items-center justify-between text-sm" data-testid="holiday-code-applied">
           <span className="mono font-semibold">{applied.code} · {applied.pct}% off{applied.guest ? " (guest rate)" : ""}{amount > 0 ? ` (−${money(amount)})` : ""}</span>

@@ -510,7 +510,7 @@ export default function ChatWidget() {
                     Ready to book with your {promo.discount_pct ? `${promo.discount_pct}% off` : "returning-guest"} code?
                   </div>
                   <div className="text-[11px] text-[#64748B] mt-0.5">
-                    Your code <span className="mono font-bold text-[#0B3B5C]">{promo.code}</span> is still saved — just start a booking and it'll auto-apply.
+                    Your code <span className="mono font-bold text-[#0B3B5C]">{promo.code}</span> is still saved — enter it in the promo code box when you book.
                   </div>
                   {urgency && (
                     <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-[#E86A3C]" data-testid="chat-urgency-nudge">
@@ -531,7 +531,7 @@ export default function ChatWidget() {
                   <Gift className="w-3.5 h-3.5" />
                 </span>
                 <div className="text-[10px] uppercase tracking-[0.22em] font-black text-[#D4A94A]">
-                  {promo.discount_pct ? `${promo.discount_pct}% off` : "Returning-guest perk"} · Just for you
+                  {promo.discount_pct ? `${promo.discount_pct}% members · 5% guests` : "Returning-guest perk"} · Just for you
                 </div>
               </div>
               <div className="text-[12px] text-[#0B3B5C] leading-snug mb-2">

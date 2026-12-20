@@ -178,7 +178,7 @@ export function HolidayHeroContent({ code, pct }) {
         <button type="button" onClick={copy} data-testid="holiday-hero-code"
           className="mt-8 group inline-flex flex-wrap items-center gap-3 rounded-2xl border border-[#D4A94A]/50 bg-white/10 backdrop-blur-md px-5 py-3 hover:bg-white/15 transition-colors">
           <Gift className="w-5 h-5 text-[#F5E1A4]" />
-          <span className="text-sm text-white/90"><b className="text-[#F5E1A4]">{Number(pct)}% off</b> with code</span>
+          <span className="text-sm text-white/90"><b className="text-[#F5E1A4]">{Number(pct)}% for members</b> · {Math.min(5, Number(pct))}% for guests with code</span>
           <span className="mono font-black tracking-widest rounded-lg bg-[#D4A94A] text-[#0B192C] px-3 py-1 text-sm">{code}</span>
           <span className="text-[11px] text-white/60 group-hover:text-white/90">Tap to copy</span>
         </button>

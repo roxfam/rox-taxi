@@ -1147,6 +1147,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Running late (2026-12-20): return-pickup reminder SMS includes signed +15/+30 min links (/api/late/{token}; GET = confirm page, POST applies) and accepts SMS replies "LATE 15"/"LATE 30" (Twilio inbound, routes/dayof_reminders._match_return_trip). server.apply_running_late: only within 45 min after → 6 h before return pickup, max 60 min total, updates return_time/return_date (keeps return_time_original), owner/driver SMS alert.
 - Running late on outbound (2026-12-20): day-of reminder SMS + email include +15/+30 min links (token leg "o": /api/late/{BID}.o15.{sig}); server.apply_running_late_outbound moves booking_date (Nassau local, keeps booking_date_original, max 60 min, window 24h before → 30 min after, blocked after pickup), pins same-day return_date, urgent owner SMS. SMS reply LATE 15/30 moves the outbound pickup if not yet happened, otherwise the return pickup.
 - Holiday code guest cap (2026-12-20): HOLIDAY10 gives online guests who aren't signed in max 5% (GUEST_PROMO_PCT_CAP in server.py); signed-in members and admin-made bookings keep the full holiday_promo_pct (10%). /api/holiday-promo/check returns {pct, guest}; HolidayCodeBox shows "(guest rate)" + sign-in nudge.
+- Promo wording + WELCOME5 (2026-12-20): home hero shows "10% for members · 5% for guests"; chat code renamed WELCOME10 → WELCOME5 (site_config warm_lead_promo_code, member pct 10, guests capped 5%) and is now actually redeemable in the checkout "Promo code" box (server._holiday_promo checks holiday code then chat code). Live site: change the chat code to WELCOME5 in Admin → Site settings after re-publish.
+
 
 
 
