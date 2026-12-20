@@ -2294,7 +2294,7 @@ Pax:     {booking.get('passengers', 1)}</pre>
 
 
 def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, prefs: Optional[dict] = None,
-                          return_dt: Optional[datetime] = None) -> dict:
+                          return_dt: Optional[datetime] = None, late_links: Optional[dict] = None) -> dict:
     """Fires 30 minutes before a round-trip taxi booking's return_time so
     the driver never misses the swing-back pickup AND the guest gets a
     light heads-up to start wrapping up. Two SMS legs — no email (this is
@@ -2359,6 +2359,9 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
         )
         if maps_link:
             guest_sms += f"\nMap the pickup: {maps_link}"
+        if late_links:
+            guest_sms += (f"\nRunning late? Tap +15 min: {late_links[15]} · +30 min: {late_links[30]}"
+                          f" · or reply LATE 15 / LATE 30")
         guest_sms += "\nWhatsApp us: wa.me/12424322587"
         report["guest_sms"].update(send_sms(guest_phone, guest_sms))
     else:

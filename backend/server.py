@@ -16,6 +16,8 @@ import uuid
 import asyncio
 import bcrypt
 import hashlib as _hashlib
+import hashlib
+import hmac
 import jwt
 from datetime import datetime, timezone, timedelta
 
@@ -1330,6 +1332,7 @@ async def _run_reminder_tick() -> int:
             continue
         try:
             report = send_return_leg_nudge(b, driver_number=driver_number, prefs=prefs,
+                                           late_links=late_links(b["id"]),
                                            return_dt=return_dt_full)
             await db.bookings.update_one(
                 {"id": b["id"]},
@@ -6783,6 +6786,87 @@ async def one_tap_reschedule(token: str):
         tint="#059669",
         booking_id=b["id"],
     ))
+
+
+LATE_OPTIONS = (15, 30)
+LATE_MAX_TOTAL_MIN = 60
+
+
+def _late_token(bid: str, minutes: int) -> str:
+    secret = os.environ.get("JWT_SECRET", "rox-fallback-secret")
+    sig = hmac.new(secret.encode(), f"late:{bid}:{minutes}".encode(), hashlib.sha256).hexdigest()[:12]
+    return f"{bid}.{minutes}.{sig}"
+
+
+def late_links(bid: str) -> dict:
+    return {m: f"{_site_base_url()}/api/late/{_late_token(bid, m)}" for m in LATE_OPTIONS}
+
+
+async def apply_running_late(b: dict, minutes: int) -> tuple[bool, str]:
+    """Push a round trip's return pickup back. Returns (ok, guest-facing message)."""
+    if not b.get("round_trip") or not b.get("return_time"):
+        return False, "This booking has no return pickup to move."
+    if b.get("status") in {"cancelled", "completed", "refunded", "no_show"}:
+        return False, "This trip is already closed."
+    cur = _return_pickup_dt(b)
+    now = datetime.now(timezone.utc)
+    if not cur or not (now - timedelta(minutes=45) <= cur <= now + timedelta(hours=6)):
+        return False, "Running-late changes open 6 hours before your return pickup. WhatsApp us at +1 (242) 432-2587 for anything earlier."
+    used = int(b.get("return_late_total_min") or 0)
+    if used + minutes > LATE_MAX_TOTAL_MIN:
+        return False, f"Your return pickup has already been moved {used} min. WhatsApp us at +1 (242) 432-2587 and we'll sort it out."
+    new = cur + timedelta(minutes=minutes)
+    upd = {"return_time": new.strftime("%H:%M"), "return_date": new.date().isoformat(),
+           "return_late_total_min": used + minutes, "updated_at": now_iso()}
+    upd.setdefault("return_time_original", b.get("return_time_original") or b.get("return_time"))
+    await db.bookings.update_one({"id": b["id"]}, {"$set": upd, "$push": {"notification_log": {
+        "at": now_iso(), "kind": "return_running_late", "minutes": minutes}}})
+    t = new.strftime("%-I:%M %p")
+    from notifications import send_owner_sms  # noqa: PLC0415
+    try:
+        await asyncio.to_thread(send_owner_sms,
+            f"Rox: RUNNING LATE · {b.get('customer_name', 'Guest')} ({b['id']}) moved return pickup +{minutes} min → {t} "
+            f"at {b.get('return_pickup_location') or b.get('dropoff_location') or '—'}", "booking", True)
+    except Exception as e:  # noqa: BLE001
+        logging.warning("running-late owner sms failed for %s: %s", b["id"], e)
+    return True, f"Done! Your return pickup is now {t}. Your driver has been told — see you then."
+
+
+@api_router.get("/late/{token}", response_class=HTMLResponse)
+async def running_late_page(token: str):
+    """Confirm page (GET never changes anything, so SMS link previews can't trigger it)."""
+    bid, m = _parse_late_token(token)
+    if not bid:
+        return HTMLResponse(_reschedule_page(title="Link invalid", tint="#DC2626",
+                            body="This link doesn't check out. WhatsApp us at +1 (242) 432-2587."), status_code=400)
+    body = (f"Push your return pickup back <strong>{m} minutes</strong>?"
+            f"<form method='post' style='margin-top:18px'><button data-testid='late-confirm-btn' style='background:#E86A3C;color:#fff;border:0;"
+            f"padding:14px 26px;border-radius:999px;font-size:16px;font-weight:700'>Yes, I'm running {m} min late</button></form>")
+    return HTMLResponse(_reschedule_page(title="Running late?", body=body, booking_id=bid))
+
+
+@api_router.post("/late/{token}", response_class=HTMLResponse)
+async def running_late_apply(token: str):
+    bid, m = _parse_late_token(token)
+    b = await db.bookings.find_one({"id": bid}) if bid else None
+    if not b:
+        return HTMLResponse(_reschedule_page(title="Link invalid", tint="#DC2626",
+                            body="This link doesn't check out. WhatsApp us at +1 (242) 432-2587."), status_code=400)
+    ok, msg = await apply_running_late(b, m)
+    return HTMLResponse(_reschedule_page(title="Return pickup moved" if ok else "Couldn't move it",
+                                         body=msg, tint="#059669" if ok else "#DC2626", booking_id=bid),
+                        status_code=200 if ok else 409)
+
+
+def _parse_late_token(token: str) -> tuple[Optional[str], int]:
+    try:
+        bid, m, _ = token.split(".")
+        m = int(m)
+        if m in LATE_OPTIONS and hmac.compare_digest(_late_token(bid, m), token):
+            return bid.upper(), m
+    except Exception:  # noqa: BLE001
+        pass
+    return None, 0
 
 
 def _reschedule_page(*, title: str, body: str, tint: str = "#0B3B5C",

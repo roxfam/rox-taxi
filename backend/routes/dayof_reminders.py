@@ -5,7 +5,7 @@ import asyncio
 import html as _html
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, HTTPException
 from fastapi.responses import Response
@@ -272,6 +272,22 @@ async def _match_booking(phone: str) -> Optional[dict]:
     return best[1] if best else None
 
 
+async def _match_return_trip(phone: str) -> Optional[dict]:
+    """Round trip for this phone whose return pickup is coming up soon."""
+    from server import _return_pickup_dt  # noqa: PLC0415
+    key = _digits(phone)
+    now = datetime.now(timezone.utc)
+    best = None
+    async for b in _db.bookings.find({"status": {"$nin": INACTIVE}, "round_trip": True,
+                                      "return_time": {"$nin": ["", None]}}, {"_id": 0}):
+        if len(key) < 7 or _digits(b.get("customer_phone")) != key:
+            continue
+        dt = _return_pickup_dt(b)
+        if dt and now - timedelta(minutes=45) <= dt <= now + timedelta(hours=6) and (best is None or dt < best[0]):
+            best = (dt, b)
+    return best[1] if best else None
+
+
 @router.post("/webhooks/twilio/sms")
 async def twilio_inbound_sms(request: Request):
     form = await request.form()
@@ -288,6 +304,12 @@ async def twilio_inbound_sms(request: Request):
                                       "booking_id": (b or {}).get("id"),
                                       "customer_name": (b or {}).get("customer_name"),
                                       "received_at": _now_iso()})
+    late = re.fullmatch(r"late\s*(15|30)\s*(min|mins|minutes)?", text.lower().strip(" .!"))
+    rt = await _match_return_trip(from_num) if late else None
+    if rt:
+        from server import apply_running_late  # noqa: PLC0415
+        _ok, msg = await apply_running_late(rt, int(late.group(1)))
+        return _twiml(f"Rox Taxi: {msg}")
     if b and text.lower().strip(" .!") in YES_WORDS | {w.strip("!") for w in YES_WORDS}:
         await _db.bookings.update_one(
             {"id": b["id"]},
