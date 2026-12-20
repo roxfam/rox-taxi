@@ -3348,7 +3348,7 @@ async def create_booking(req: BookingCreate, request: Request):
     _customer_ip = _client_ip_from_request(_current_request) if _current_request else ""
     _customer_user_id = await _resolve_optional_user_id(_current_request) if _current_request else None
     promo = await _best_active_promo(req.service_type)
-    _hp = await _holiday_promo(req.promo_code)
+    _hp = await _holiday_promo(req.promo_code, guest=not _customer_user_id and not _fees_px.ADMIN_MADE.get())
     if _hp and (not promo or (promo.get("discount_type") == "percent" and float(promo.get("discount_value", 0)) < _hp["discount_value"])):
         promo = _hp
     promo_discount = 0.0
@@ -7199,20 +7199,26 @@ def _holiday_active(cfg: Dict[str, Any]) -> bool:
     return d.month == 12 or (d.month == 11 and d.day >= 25) or (d.month == 1 and d.day <= 6)
 
 
-async def _holiday_promo(code: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Festive code shown in the Happy Holidays banner; valid only while decorations are live."""
+GUEST_PROMO_PCT_CAP = 5.0
+
+
+async def _holiday_promo(code: Optional[str], guest: bool = False) -> Optional[Dict[str, Any]]:
+    """Festive code; members get the full %, online guests without an account are capped at 5%."""
     cfg = await db.site_config.find_one({"_id": "main"}, {"holiday_mode": 1, "holiday_promo_code": 1, "holiday_promo_pct": 1}) or {}
     want = (cfg.get("holiday_promo_code") or "").strip().upper()
     pct = float(cfg.get("holiday_promo_pct") or 0)
     if not code or not want or pct <= 0 or code.strip().upper() != want or not _holiday_active(cfg):
         return None
-    return {"id": "HOLIDAY", "label": f"Holiday code {want}", "discount_type": "percent", "discount_value": pct, "code": want}
+    if guest:
+        pct = min(pct, GUEST_PROMO_PCT_CAP)
+    return {"id": "HOLIDAY", "label": f"Holiday code {want}" + (" (guest rate)" if guest else ""), "discount_type": "percent", "discount_value": pct, "code": want}
 
 
 @api_router.get("/holiday-promo/check")
-async def holiday_promo_check(code: str = ""):
-    p = await _holiday_promo(code)
-    return {"valid": bool(p), "pct": p["discount_value"] if p else 0, "code": p["code"] if p else None}
+async def holiday_promo_check(request: Request, code: str = ""):
+    guest = not await _resolve_optional_user_id(request)
+    p = await _holiday_promo(code, guest=guest)
+    return {"valid": bool(p), "pct": p["discount_value"] if p else 0, "code": p["code"] if p else None, "guest": guest}
 
 
 class PromotionIn(BaseModel):
