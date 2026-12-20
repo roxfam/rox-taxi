@@ -1141,6 +1141,9 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Paid receipts (receipt + full receipt) draw a faint gold Rox logo + "PAID IN FULL" watermark (_watermark_logo, _page(watermark=paid)). The paid-in-full email now attaches Rox-Full-Receipt-{id}.pdf alongside the paid invoice and .ics (payments history passed from routes/payments._fire_paid_in_full).
 - Gift card buyer receipt: pdf_docs.build_gift_receipt_pdf (watermarked, PAID IN FULL, buyer/recipient cards, gift value, fee/VAT, message, terms). server._send_gift_buyer_receipt emails it once (buyer_receipt_sent_at) when a gift card activates (Stripe/PayPal), covering scheduled deliveries too (replaced the old plain "queued" ack).
 - Gift balance lookup: components/GiftBalanceCheck.jsx on /gift-cards (#balance; /gift-balance redirects) — enter code → remaining balance, original value, status (active/expired/awaiting payment), expiry and recent use; GET /api/gift-cards/{code} now also returns `used` (last 10 redemption dates/amounts, no booking ids).
+- Gift voucher email now has a "Check your balance" button → /gift-cards?code=XXX#balance (GiftBalanceCheck pre-fills + auto-checks from ?code).
+- Review follow-up (SMS + email, Google review link, "Thank you for choosing Rox") now waits until the whole job is finished: server._job_end() takes the latest of pickup, return date/time, rental end (days) and trip legs; sent REVIEW_FOLLOWUP_DELAY_HOURS (3h) after that.
+
 
 
 

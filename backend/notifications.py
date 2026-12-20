@@ -592,10 +592,10 @@ def notify_guest_review_followup(booking: dict, review_url: str,
     driver = booking.get("driver_name") or booking.get("assigned_driver") or "the team"
     bid = booking.get("id", "")
 
-    subject = f"How was {trip}, {who}? ⭐"
+    subject = f"Thank you for choosing Rox, {who}! ⭐"
     text = (
         f"Hi {who},\n\n"
-        f"Hope you had a great time on {trip} yesterday.\n\n"
+        f"Thank you for choosing Rox Taxi Service & Tours — we hope you loved {trip}.\n\n"
         f"If {driver} looked after you well, would you take 30 seconds to\n"
         f"share it on Google? Public reviews are the single biggest thing\n"
         f"that helps our small Bahamian business:\n"
@@ -607,10 +607,10 @@ def notify_guest_review_followup(booking: dict, review_url: str,
     )
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;padding:32px;background:#FAF9F6;">
-      <div style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#D4A94A;font-weight:700;">Hope you had a great trip</div>
+      <div style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#D4A94A;font-weight:700;">Thank you for choosing Rox</div>
       <h1 style="font-family:Georgia,serif;color:#0B3B5C;margin:8px 0 4px;font-size:28px;line-height:1.15;">How was {trip}, {who}?</h1>
       <p style="color:#64748B;font-size:15px;margin:14px 0 0;line-height:1.6;">
-        Thanks for riding with us. If <strong>{driver}</strong> looked after you well,
+        Thank you for choosing Rox Taxi Service &amp; Tours — it was a pleasure having you. If <strong>{driver}</strong> looked after you well,
         would you take 30 seconds to share it on Google? Public reviews are the single
         biggest thing that helps a small Bahamian operator like us.
       </p>
@@ -637,7 +637,7 @@ def notify_guest_review_followup(booking: dict, review_url: str,
 
     if sms_enabled and booking.get("customer_phone"):
         sms = (
-            f"Rox Taxi: hope {trip} was great, {who}! If {driver} did well, "
+            f"Rox Taxi: thank you for choosing us, {who}! Hope {trip} was great. If {driver} did well, "
             f"would you share on Google (30 sec)? {review_url} · Reply here if anything fell short."
         )
         result = send_sms(booking["customer_phone"], sms)

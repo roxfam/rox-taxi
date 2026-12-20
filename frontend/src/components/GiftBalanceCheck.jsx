@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, Loader2, Wallet } from "lucide-react";
 import { api, money } from "../lib/api";
 
@@ -43,9 +43,17 @@ export function GiftBalanceCheck() {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
-  const check = async (e) => {
-    e.preventDefault();
-    const c = code.trim().toUpperCase();
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("code");
+    if (c) {
+      setCode(c);
+      lookup(c);
+      setTimeout(() => document.getElementById("balance")?.scrollIntoView({ behavior: "smooth" }), 400);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const check = (e) => { e.preventDefault(); lookup(code); };
+  const lookup = async (raw) => {
+    const c = raw.trim().toUpperCase();
     if (c.length < 4) { setErr("Please enter the code from your gift card email."); return; }
     setBusy(true); setErr(""); setRes(null);
     try {

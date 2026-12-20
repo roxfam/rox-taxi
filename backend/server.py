@@ -4310,6 +4310,7 @@ async def _send_gift_voucher_email(gc: dict) -> dict:
                   </td></tr>
                 </table>
                 <a href="{site}{th['cta_path']}" style="display:inline-block;background:#D4A94A;color:#0B192C;text-decoration:none;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;font-size:13px;padding:14px 28px;border-radius:999px">{th['cta']}</a>
+                <a href="{site}/gift-cards?code={gc.get('code','')}#balance" data-testid="gift-email-balance-btn" style="display:inline-block;margin:10px 0 0 6px;background:#fff;color:#0B3B5C;border:2px solid #0B3B5C;text-decoration:none;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;font-size:13px;padding:12px 24px;border-radius:999px">Check your balance</a>
                 <p style="font-size:13px;color:#64748B;line-height:1.55;margin:20px 0 0">The branded PDF voucher is attached — screenshot, print, or forward it; the code is all you need. {gift_redeem_module.expiry_label(gc)}. Non-refundable. Redeemable on any Rox taxi, tour, or rental.</p>
               </td></tr>
               <tr><td style="padding:20px 32px 32px;color:#94A3B8;font-size:11px;line-height:1.55">Rox Taxi Service &amp; Tours · Nassau · hello@roxtaxi.com</td></tr>
@@ -5289,6 +5290,31 @@ def _google_review_url(cfg: dict) -> str:
     )
 
 
+def _job_end(b: dict) -> datetime:
+    """Latest moment of the job (return leg / rental end / last leg) so the review ask waits until everything is done."""
+    def p(s):
+        try:
+            d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+            return d if d.tzinfo else d.replace(tzinfo=timezone(timedelta(hours=-5)))
+        except Exception:  # noqa: BLE001
+            return None
+    start = p(b.get("booking_date")) or datetime.min.replace(tzinfo=timezone.utc)
+    ends = [start]
+    rd, rt = str(b.get("return_date") or ""), str(b.get("return_time") or "")
+    if "T" in rt:
+        ends.append(p(rt))
+    elif rd:
+        ends.append(p(rd if "T" in rd else f"{rd}T{rt or '23:00'}"))
+    elif rt:
+        ends.append(p(f"{start.date().isoformat()}T{rt}"))
+    if str(b.get("category")) == "rental" and b.get("days"):
+        ends.append(start + timedelta(days=int(b.get("days") or 0)))
+    for leg in b.get("trip_legs") or []:
+        if isinstance(leg, dict):
+            ends.append(p(leg.get("date") or leg.get("booking_date") or ""))
+    return max(e for e in ends if e)
+
+
 async def _review_followup_loop() -> None:
     log = logging.getLogger("rox.review_followup")
     while True:
@@ -5341,7 +5367,8 @@ async def _run_review_followup_tick() -> int:
         "booking_date": {"$gte": oldest, "$lte": ended_before},
         "review_followup_sent_at": {"$exists": False},
     }).to_list(200)
-    candidates = await cur.to_list(500) + past_trips
+    candidates = [b for b in await cur.to_list(500) + past_trips
+                  if _job_end(b) <= now - timedelta(hours=REVIEW_FOLLOWUP_DELAY_HOURS)]
 
     from notifications import notify_guest_review_followup  # noqa: PLC0415
     sent = 0
