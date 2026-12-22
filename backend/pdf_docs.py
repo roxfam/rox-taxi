@@ -19,6 +19,8 @@ W, H = letter
 M = 0.7 * inch
 BAND = 1.3 * inch
 CONTACT = "Rox Taxi Service & Tours  ·  Nassau & Paradise Island, The Bahamas  ·  +1 (242) 432-2587  ·  hello@roxtaxi.com  ·  roxtaxi.com"
+COMPANY = "ROX TAXI SERVICE & TOURS"
+COMPANY_LINES = ["Nassau, New Providence, The Bahamas", "Tel / WhatsApp  +1 (242) 432-2587", "hello@roxtaxi.com  ·  roxtaxi.com"]
 
 _S = {
     "lbl": ParagraphStyle("lbl", fontName="Helvetica-Bold", fontSize=7, leading=9, textColor=GOLD),
@@ -54,22 +56,15 @@ def holiday_on(now=None) -> bool:
 def _holiday_band(c):
     """Happy Holidays lettering, snowflakes, holly and a string of lights on the header band."""
     import math  # noqa: PLC0415
-    cx = W / 2 - 0.35 * inch
     c.setFillColor(colors.HexColor("#FFFFFF"))
-    for i, (x, y, r) in enumerate([(2.1, .35, 2.2), (2.6, .95, 1.6), (3.4, .22, 1.4), (4.3, 1.05, 2), (5.0, .3, 1.5), (1.75, .8, 1.3), (4.75, .7, 1.2)]):
+    for i, (x, y, r) in enumerate([(4.35, .35, 2.2), (4.6, .95, 1.6), (4.95, .22, 1.4), (5.1, .85, 1.8), (4.2, .75, 1.3)]):
         px, py = x * inch, H - BAND + y * inch
         c.setStrokeColor(colors.Color(1, 1, 1, alpha=.55))
         c.setLineWidth(.5)
         for k in range(3):
             a = math.pi / 3 * k
             c.line(px - r * math.cos(a) * 1.6, py - r * math.sin(a) * 1.6, px + r * math.cos(a) * 1.6, py + r * math.sin(a) * 1.6)
-    c.setFillColor(GOLD)
-    c.setFont("Times-BoldItalic", 19)
-    c.drawCentredString(cx, H - 0.62 * inch, "Happy Holidays")
-    c.setFillColor(colors.HexColor("#E2E8F0"))
-    c.setFont("Helvetica", 7)
-    c.drawCentredString(cx, H - 0.8 * inch, "S E A S O N ' S   G R E E T I N G S   F R O M   N A S S A U")
-    hx, hy = cx - 1.08 * inch, H - 0.55 * inch
+    hx, hy = 4.7 * inch, H - 0.6 * inch
     c.setFillColor(colors.HexColor("#1F7A4D"))
     c.ellipse(hx - 11, hy - 3, hx - 1, hy + 3, fill=1, stroke=0)
     c.ellipse(hx + 1, hy - 3, hx + 11, hy + 3, fill=1, stroke=0)
@@ -109,7 +104,7 @@ def holiday_email_banner() -> str:
 def _holiday_note():
     if not holiday_on():
         return []
-    return [_note_box("Season's greetings", "Warmest wishes for a joyful holiday season and a happy New Year from all of us at "
+    return [_note_box("Happy Holidays  ·  Season's greetings", "Warmest wishes for a joyful holiday season and a happy New Year from all of us at "
                       "<b>Rox Taxi Service &amp; Tours</b>!", colors.HexColor("#C8102E"), pad=5), Spacer(1, 10)]
 
 
@@ -150,7 +145,21 @@ def _page(kind: str, number: str, sub: str, watermark: bool = False):
         if festive:
             _holiday_band(c)
         if logo:
-            c.drawImage(logo, M, H - BAND + 0.15 * inch, width=1.0 * inch, height=1.0 * inch, mask="auto", preserveAspectRatio=True)
+            c.drawImage(logo, M - 4, H - BAND + 0.18 * inch, width=0.95 * inch, height=0.95 * inch, mask="auto", preserveAspectRatio=True)
+        tx = M + 1.0 * inch
+        c.setStrokeColor(colors.Color(0.83, 0.66, 0.29, alpha=0.6))
+        c.setLineWidth(0.6)
+        c.line(tx - 0.1 * inch, H - BAND + 0.3 * inch, tx - 0.1 * inch, H - 0.3 * inch)
+        c.setFillColor(colors.white)
+        c.setFont("Helvetica-Bold", 10.5)
+        c.drawString(tx, H - 0.47 * inch, COMPANY)
+        c.setFillColor(GOLD)
+        c.setFont("Helvetica-Oblique", 6.5)
+        c.drawString(tx, H - 0.6 * inch, "Airport transfers  ·  Island tours  ·  Rentals")
+        c.setFillColor(colors.HexColor("#CBD5E1"))
+        c.setFont("Helvetica", 7.3)
+        for i, ln in enumerate(COMPANY_LINES):
+            c.drawString(tx, H - 0.77 * inch - i * 10, ln)
         c.setFillColor(GOLD)
         c.setFont("Helvetica-Bold", 8)
         c.drawRightString(W - M, H - 0.45 * inch, "  ".join(kind.upper()))
