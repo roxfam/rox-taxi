@@ -1,0 +1,43 @@
+{
+  "summary": "Tested payment requests (custom / phone-in guest / balance owed), paid-booking edit balance, booked-quote edit sync and the custom taxi rate, through the API (pytest, 6 tests) and the UI (Playwright). When testing started, the whole frontend failed to compile: BookingDetailModal.jsx imported 'Send' twice. I fixed that. Everything requested works except two things: notes edited on a booked quote are not copied to the booking, and 'Save & resend to guest' on a booked quote shows an error.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/admin/quotes/{id} (booked branch, quotes.py _sync_booking)", "issue": "Notes edits are not copied to the linked booking. For manual (and booking-kind) quotes, notes live only in q['payload'], so new.get('notes') is None and the key is dropped. Reproduced: notes 'TEST_ui_note' saved, booking.notes stayed 'TEST_orig', and booking_sync.changed = ['customer_name','total']. Fix: fall back to new['payload'].get(k) for keys that are missing at the top level."},
+      {"endpoint": "POST /api/taxi/custom-quote / taxi_services 'custom-ride'", "issue": "The fare is correct (base 18, per_km 2, km 1.1, fare 20). But the description of the 'custom-ride' service in the DB, and the endpoint docstring, still say '$15 base + $2 per km'. seed_price is 15."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "EditQuoteDialog (booked quote)", "issue": "'Save & resend to guest' is still enabled for booked quotes. It saves (PUT ok), then calls /send-link, which returns 400, so the user sees the error toast 'Only open or expired quotes can be sent'. Hide or disable it for booked quotes, or send the updated invoice instead. The helper text 'Saving re-prices the quote and gives it another 48 hours' is also wrong for booked quotes.", "selector": "[data-testid='edit-quote-save-resend']", "priority": "MEDIUM"},
+      {"component": "BookingDetailModal Payment card", "issue": "After a request is sent from the modal (Request $X balance / Request custom payment), the request row (booking-detail-request-PRxxxx) does not appear until the modal is closed and reopened. The modal keeps a stale copy of the booking; onSent only reloads the list.", "selector": "[data-testid^='booking-detail-request-PR']", "priority": "LOW"},
+      {"component": "QuotesPanel", "issue": "For booked quotes the row button still says 'View', although the dialog is now editable.", "selector": "[data-testid^='admin-quote-edit-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Booking edit save toast", "issues": ["The toast shows internal field names: 'Saved: total, balance_due, balance_status'."]},
+      {"screen": "Admin bookings list / calendar / guest history", "issues": ["Payment requests (PRxxxx) show up as separate bookings in the list, the calendar (at the time they were created) and Guest History ('other trips'). Consider tagging or filtering them."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_payment_requests_iter53.py", "/app/test_reports/pytest/iter53.xml"],
+  "action_items": [
+    "quotes.py _sync_booking: read keys such as notes (and any other payload-only keys) from new['payload'] when they are missing at the top level, so booked-quote notes edits reach the booking.",
+    "EditQuoteDialog: for booked quotes, hide or replace 'Save & resend to guest' and change the 48-hour helper text.",
+    "BookingDetailModal: refresh the booking after PaymentRequestDialog onSent, so the new request row shows right away.",
+    "Update the 'custom-ride' taxi_services description and the endpoint docstring to '$18 base'.",
+    "Optional: label booked quotes 'Edit' in QuotesPanel; make the edit-save toast readable."
+  ],
+  "critical_code_review_comments": [
+    "BookingDetailModal.jsx had a duplicate `import { Send } from 'lucide-react'` (line 15). This broke the build for the whole frontend (webpack overlay on every page). The testing agent fixed it.",
+    "The balance is based on the stored total including fees/VAT. A manual booking entered at 40 is stored as 42 (taxi) or 44 (other), so editing the total to 52.5 gives balances of 10.5 or 8.5, not 12.5. This is correct, but admins may not expect it, since the edit field is the final total.",
+    "The BookingDetailModal Payment card shows 'Balance owed' only when payment_status === 'paid'. The backend uses PAID_STATES (which may include partially_refunded/authorized), so those bookings get a balance with no Request button.",
+    "'Request $X balance' stays visible while a request for that balance is still pending, so admins could send duplicate requests.",
+    "In this preview, pay_url uses the production site URL (roxtaxi.com/pay/PR…), and that page returns 'Booking not found' here. /pay/PR… on the preview domain works. Expected given the site-URL setting; noting it for awareness."
+  ],
+  "updated_files": ["/app/frontend/src/pages/admin/BookingDetailModal.jsx (removed duplicate Send import)", "/app/backend/tests/test_payment_requests_iter53.py (new)"],
+  "success_rate": {"backend": "83% (5/6 pytest; the failure is the notes sync)", "frontend": "~85% (all requested flows work; resend error on booked quote; stale modal rows)"},
+  "seed_data_creation": "None kept. Created and then deleted: bookings 331C4BC5, PRC811A8, PR01E664, D1B869F6, plus pytest-created bookings and PRs (deleted by id, archive rows removed from bookings_deleted); quote Q-1B97DE (deleted from Mongo by id; there is no delete endpoint). No texts sent; emails only to test@example.com. Booking a quote fires the existing guest invoice notice to test@example.com.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin API calls need the X-CSRF-Token header taken from the login response's csrf_token (the cookie session takes priority over Bearer). Run pytest with -n 0. Booked quote flow: POST /api/admin/quotes/manual, then POST /api/quotes/{id}/book (public), then PUT /api/admin/quotes/{id}. Quotes have no delete endpoint; clean up via Mongo by id. Manual bookings add fees/VAT to the entered total."
+}

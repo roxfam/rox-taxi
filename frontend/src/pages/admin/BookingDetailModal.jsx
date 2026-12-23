@@ -12,7 +12,6 @@ import TimelineEditor from "./TimelineEditor";
 import BookingEditForm from "./BookingEditForm";
 import GuestHistory from "./GuestHistory";
 import PaymentRequestDialog from "./PaymentRequestDialog";
-import { Send } from "lucide-react";
 import { Pencil, UserCheck } from "lucide-react";
 
 /**

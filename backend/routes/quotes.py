@@ -616,7 +616,8 @@ async def _sync_booking(old: dict, new: dict, body: dict, admin: str) -> dict:
         return {"updated": False, "error": "Linked booking not found"}
     keys = ("customer_name", "customer_email", "customer_phone", "booking_date", "pickup_location", "dropoff_location",
             "passengers", "notes", "item_name", "dropoff_time", "round_trip", *RETURN_KEYS)
-    ch = {k: new.get(k) for k in keys if k in body and new.get(k) not in (None, "")}
+    ch = {k: (new.get(k) if new.get(k) not in (None, "") else (new.get("payload") or {}).get(k)) for k in keys if k in body}
+    ch = {k: v for k, v in ch.items() if v not in (None, "")}
     delta = round(float(new.get("total") or 0) - float(old.get("total") or 0), 2)
     if delta:
         ch["total"] = round(max(0.0, float(b.get("total") or b.get("total_price") or 0) + delta), 2)

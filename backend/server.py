@@ -7536,6 +7536,10 @@ async def _migrate_base_fare_17():
     cfg = await db.site_config.find_one({"_id": "main"}, {"base_18_migrated": 1}) or {}
     if not cfg.get("base_18_migrated"):
         await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 18.0, "base_18_migrated": True}}, upsert=True)
+        svc = await db.taxi_services.find_one({"id": "custom-ride"}, {"description": 1}) or {}
+        await db.taxi_services.update_one({"id": "custom-ride"}, {"$set": {
+            "price": 18.0, "seed_price": 18.0,
+            "description": re.sub(r"\$1[5-7] base", "$18 base", svc.get("description") or "")}})
 
 _DE_COMMON = {
     "category": "excursion", "active": True, "featured": True, "ticket_only": True,
