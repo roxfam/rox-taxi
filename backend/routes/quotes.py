@@ -14,7 +14,6 @@ import fees as fees_module
 router = APIRouter()
 _db = _now_iso = _create_booking = _Booking = _require_admin = None
 VALID_HOURS = 48
-PURGE_AFTER_DAYS = 3
 PRICE_KEYS = [("subtotal_before_tax", "Fare / service"), ("bridge_toll_fee", "Paradise Island bridge toll pass (included above)"), ("group_discount", "Group discount (included above)"), ("promotion_discount", "Promotion"), ("online_discount", "Online booking discount"), ("admin_discount", "Special discount"),
               ("vat_amount", "VAT"), ("processing_fee", "Processing fee"), ("deposit_amount", "Refundable deposit"),
               ("tip_amount", "Driver gratuity")]
@@ -437,10 +436,9 @@ async def send_quote_followup_reminders() -> int:
 
 
 async def purge_old_quotes() -> int:
-    """Deletes un-booked quotes 3 days after they were sent (or last re-sent/edited)."""
-    cutoff = datetime.now(timezone.utc) - timedelta(days=PURGE_AFTER_DAYS) + timedelta(hours=VALID_HOURS)
-    res = await _db.quotes.delete_many({"status": {"$nin": ["booked", "booking"]},
-                                        "expires_at": {"$lte": cutoff.isoformat()}})
+    """Deletes quotes not turned into a booking as soon as their 48h validity runs out."""
+    res = await _db.quotes.delete_many({"status": {"$nin": ["booked", "booking"]}, "booking_id": {"$in": [None, ""]},
+                                        "expires_at": {"$lte": datetime.now(timezone.utc).isoformat()}})
     if res.deleted_count:
         logging.info("purged %s old quotes", res.deleted_count)
     return res.deleted_count

@@ -775,8 +775,32 @@ async def admin_list_payment_requests(booking_id: Optional[str] = None, _: str =
     if booking_id:
         q["parent_booking_id"] = booking_id.strip().upper()
     rows = await _db.bookings.find(q, {"_id": 0, "id": 1, "item_name": 1, "customer_name": 1, "total": 1, "payment_status": 1,
-                                         "parent_booking_id": 1, "created_at": 1, "paid_at": 1, "notes": 1}).sort("created_at", -1).to_list(200)
+                                         "parent_booking_id": 1, "created_at": 1, "paid_at": 1, "notes": 1, "customer_email": 1,
+                                         "customer_phone": 1, "request_resent_at": 1, "request_resend_count": 1, "payment_method": 1}).sort("created_at", -1).to_list(500)
     return {"requests": rows}
+
+
+@router.post("/admin/payment-requests/{rid}/resend")
+async def admin_resend_payment_request(rid: str, admin: str = Depends(_admin_dep)):
+    r = await _db.bookings.find_one({"id": rid.strip().upper(), "source": "payment_request"}, {"_id": 0})
+    if not r:
+        raise HTTPException(404, "Payment request not found")
+    if r.get("payment_status") == "paid":
+        raise HTTPException(400, "This request is already paid")
+    out = {"id": r["id"], "email": None, "text": None}
+    if r.get("customer_email"):
+        from routes.admin import admin_send_payment_email, SendPaymentEmailRequest  # noqa: PLC0415
+        try:
+            out["email"] = await admin_send_payment_email(r["id"], SendPaymentEmailRequest(), admin)
+        except HTTPException as he:
+            out["email"] = {"sent": False, "error": he.detail}
+    if r.get("customer_phone"):
+        try:
+            out["text"] = await admin_text_pay_link(r["id"], admin)
+        except HTTPException as he:
+            out["text"] = {"sent": False, "error": he.detail}
+    await _db.bookings.update_one({"id": r["id"]}, {"$set": {"request_resent_at": _now_iso()}, "$inc": {"request_resend_count": 1}})
+    return out
 
 
 class ManualBooking(BaseModel):

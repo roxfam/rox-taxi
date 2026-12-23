@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { isAdminAuthed, adminLogout } from "../lib/api";
 import QuotesPanel from "./admin/QuotesPanel";
 import InvoicesPanel from "./admin/InvoicesPanel";
+import PaymentRequestsPanel from "./admin/PaymentRequestsPanel";
 
 export default function AdminQuotes() {
   const nav = useNavigate();
@@ -34,6 +35,7 @@ export default function AdminQuotes() {
       </header>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pb-12">
         <QuotesPanel />
+        <PaymentRequestsPanel />
         <InvoicesPanel />
       </div>
     </div>

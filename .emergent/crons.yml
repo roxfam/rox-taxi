@@ -91,8 +91,8 @@ crons:
     enabled: true
 
   - name: purge-old-quotes
-    description: "Hourly: deletes quotes not turned into a booking 3 days after they were sent (or last re-sent/edited)."
-    cron: "40 * * * *"
+    description: "Every 10 min: deletes quotes not turned into a booking once their 48-hour validity runs out."
+    cron: "*/10 * * * *"
     endpoint: "{{BASE_URL}}/api/cron/purge-old-quotes"
     method: POST
     enabled: true

@@ -113,7 +113,7 @@ export default function QuoteView() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [tip, setTip] = useState(null);
-  useEffect(() => { api.get(`/quotes/${id}`).then(({ data }) => setQ(data)).catch(() => setErr("We couldn't find that quote.")); }, [id]);
+  useEffect(() => { api.get(`/quotes/${id}`).then(({ data }) => setQ(data)).catch(() => setErr("This quote has expired or no longer exists. Quotes are held for 48 hours — get a fresh one in a minute.")); }, [id]);
   const book = async () => {
     setBusy(true);
     try {
