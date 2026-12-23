@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { GiftCodeBox } from "../components/GiftCodeBox";
 import { TipPicker } from "../components/TipPicker";
 import { HolidayDocBanner } from "../components/HolidayDocBanner";
+import { CompanyLetterhead } from "../components/CompanyLetterhead";
 
 // Shareable "Complete Payment" page — one URL per booking that a customer
 // (or the admin, via text/email) can bounce to at any time and finish
@@ -118,6 +119,14 @@ export default function Pay() {
       <section className="bg-[#0B192C] text-white pt-12 pb-20 lg:pt-14 lg:pb-24">
         <div className="max-w-5xl mx-auto px-5 lg:px-10">
           <HolidayDocBanner className="mb-6 border border-white/10" />
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 pb-7 mb-7 border-b border-white/10" data-testid="pay-letterhead">
+            <CompanyLetterhead testid="pay-company-block" />
+            <div className="sm:text-right">
+              <div className="text-[10px] tracking-[0.35em] uppercase font-bold text-[#D4A94A]">{paid ? "Receipt" : "Invoice"}</div>
+              <div className="serif text-3xl mt-1" data-testid="pay-letterhead-number">{booking.invoice_number || booking.id}</div>
+              <div className="text-xs text-white/60 mt-1">Booking ref {booking.id}{booking.created_at ? ` · Issued ${new Date(booking.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}</div>
+            </div>
+          </div>
           <div className="flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#D4A94A]"><Lock className="w-3.5 h-3.5" /> Secure checkout</div>
           <h1 className="serif text-4xl sm:text-5xl mt-3 leading-[1]">
             {paid ? "Payment received." : cancelled ? "Booking cancelled." : <>Complete your <em className="italic text-[#F5E1A4]">payment.</em></>}

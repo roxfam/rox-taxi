@@ -11,6 +11,8 @@ import SecondaryContactsPanel from "./SecondaryContactsPanel";
 import TimelineEditor from "./TimelineEditor";
 import BookingEditForm from "./BookingEditForm";
 import GuestHistory from "./GuestHistory";
+import PaymentRequestDialog from "./PaymentRequestDialog";
+import { Send } from "lucide-react";
 import { Pencil, UserCheck } from "lucide-react";
 
 /**
@@ -39,6 +41,7 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
   const [edited, setEdited] = useState(null);
   const booking = edited || bookingProp;
   const [editing, setEditing] = useState(initialEdit);
+  const [payReq, setPayReq] = useState(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [payEmailOpen, setPayEmailOpen] = useState(false);
@@ -212,6 +215,8 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
             />
           )}
 
+          {payReq && <PaymentRequestDialog initial={payReq} onClose={() => setPayReq(null)} onSent={() => onChanged?.()} />}
+
           <GuestHistory bookingId={bid} />
 
           {/* Guest + Trip */}
@@ -269,6 +274,20 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
               <span className="ml-2 text-xs text-[#64748B]">{booking.payment_method || "—"}</span>
             </Row>
             <Row icon={DollarSign} label="Total">{money(booking.total || booking.total_price)}</Row>
+            {booking.balance_due > 0 && booking.payment_status === "paid" && (
+              <Row icon={DollarSign} label="Balance owed"><span className="font-bold text-[#B91C1C]" data-testid="booking-detail-balance-owed">{money(booking.balance_due)}</span></Row>
+            )}
+            {(booking.payment_requests || []).map((r) => (
+              <Row key={r.id} icon={Send} label={`Request ${r.id}`}><a href={`/pay/${r.id}`} target="_blank" rel="noreferrer" className="underline" data-testid={`booking-detail-request-${r.id}`}>{money(r.amount)} · {r.reason}</a></Row>
+            ))}
+            <div className="flex flex-wrap gap-2 pt-2">
+              {booking.balance_due > 0 && booking.payment_status === "paid" && (
+                <button type="button" onClick={() => setPayReq({ booking_id: booking.id, amount: String(booking.balance_due), reason: "Balance owed", customer_name: booking.customer_name || "", customer_email: booking.customer_email || "", customer_phone: booking.customer_phone || "" })}
+                  className="rounded-full bg-[#E86A3C] text-white px-3 py-1.5 text-xs font-bold hover:bg-[#d55a30] transition-colors" data-testid="booking-detail-request-balance">Request {money(booking.balance_due)} balance</button>
+              )}
+              <button type="button" onClick={() => setPayReq({ booking_id: booking.id, customer_name: booking.customer_name || "", customer_email: booking.customer_email || "", customer_phone: booking.customer_phone || "" })}
+                className="rounded-full border border-[#0B3B5C] text-[#0B3B5C] px-3 py-1.5 text-xs font-bold" data-testid="booking-detail-request-custom">Request custom payment</button>
+            </div>
             {booking.deposit_amount > 0 && (
               <Row icon={booking.deposit_status === "released" ? ShieldCheck : ShieldOff} label="Deposit">
                 {money(booking.deposit_amount)} · {booking.deposit_status || "held"}

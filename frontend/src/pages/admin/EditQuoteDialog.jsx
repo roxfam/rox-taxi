@@ -98,7 +98,8 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
   const changeNote = note ?? autoNote;
   const manual = q.kind === "manual";
   const cb = q.kind === "cable_beach";
-  const editable = ["open", "expired"].includes(q.status) && ["manual", "booking", "cable_beach"].includes(q.kind);
+  const booked = q.status === "booked" && !!q.booking_id;
+  const editable = (booked || ["open", "expired"].includes(q.status)) && ["manual", "booking", "cable_beach"].includes(q.kind);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
   const save = async (resend = false) => {
@@ -112,7 +113,8 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
         const how = [s.email && "emailed", s.text && "texted"].filter(Boolean).join(" + ") || "saved (no email or phone to send to)";
         toast.success(`Revised quote ${qid} ${how} · ${money(data.total)}`);
       } else {
-        toast.success(`Quote ${qid} updated \u00b7 ${money(data.total)}`);
+        const s = data.booking_sync;
+        toast.success(`Quote ${qid} updated \u00b7 ${money(data.total)}${s?.updated ? ` \u00b7 booking ${s.booking_id} updated` : ""}${s?.balance_due > 0 ? ` \u00b7 balance owed ${money(s.balance_due)} (request it from the booking)` : ""}`);
       }
       onSaved();
     } catch (e) {
@@ -140,6 +142,7 @@ export default function EditQuoteDialog({ qid, onClose, onSaved }) {
           <p className="text-xs text-[#94a3b8]" data-testid="edit-quote-readonly">This quote is {q.status}{q.status === "booked" ? " — edit its invoice from the Invoices list below or in Bookings" : ""} and can only be viewed.</p>
         ) : (
           <>
+            {booked && <p className="text-xs rounded-lg bg-[#FFFBF2] border border-[#D4A94A]/50 p-2.5 text-[#8A5A12]" data-testid="edit-quote-booked-note">This quote is booked as <b>{q.booking_id}</b>. Saving also updates that booking; if it's already paid and the price goes up, the difference shows as a balance owed you can request.</p>}
             <div className="grid sm:grid-cols-2 gap-3">
               <Field label="Guest name"><input value={f.customer_name} onChange={set("customer_name")} className={inp} data-testid="edit-quote-name" /></Field>
               <Field label="Email"><input value={f.customer_email} onChange={set("customer_email")} className={inp} data-testid="edit-quote-email" /></Field>

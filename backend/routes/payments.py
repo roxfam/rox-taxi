@@ -194,6 +194,11 @@ async def _mark_paid(session_id: str, booking_id: Optional[str]):
 
     if not booking_id:
         return
+    try:
+        from routes.dayof_reminders import credit_parent_for_request  # noqa: PLC0415
+        await credit_parent_for_request(booking_id)
+    except Exception as e:  # noqa: BLE001
+        logging.warning("payment request credit err: %s", e)
 
     # Resolve the originating transaction to detect balance-payment flow.
     # `pay_mode=="balance"` means this charge was created by the

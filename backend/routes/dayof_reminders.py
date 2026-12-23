@@ -559,7 +559,13 @@ async def admin_edit_booking(booking_id: str, req: BookingEdit, admin: str = Dep
         raise HTTPException(400, "Invalid date/time")
     if "total" in changes:
         amount = round(changes.pop("total"), 2)
-        changes["total_price" if ("total_price" in b and "total" not in b) else "total"] = amount
+        tkey = "total_price" if ("total_price" in b and "total" not in b) else "total"
+        changes[tkey] = amount
+        if b.get("payment_status") in PAID_STATES:
+            delta = round(amount - float(b.get(tkey) or 0), 2)
+            if delta:
+                changes["balance_due"] = round(max(0.0, float(b.get("balance_due") or 0) + delta), 2)
+                changes["balance_status"] = "due" if changes["balance_due"] > 0 else "paid"
     _round_trip_changes(b, req, changes)
     _stop_changes(b, req, changes)
     wait_due = _wait_changes(b, req, changes)
@@ -674,6 +680,103 @@ async def _send_invoice_notice(b: dict, reminder: bool = False) -> dict:
                else f"Rox: Hi {first}, your invoice {inv} for ${total:,.2f} is ready: {pdf}" + (f" Pay: {pay}" if unpaid else ""))
         out["text"] = await asyncio.to_thread(send_sms, b["customer_phone"], sms[:600])
     return out
+
+
+class PaymentRequestIn(BaseModel):
+    amount: float = Field(..., gt=0, le=100000)
+    reason: str = Field(..., min_length=3, max_length=300)
+    booking_id: Optional[str] = Field(None, max_length=20)
+    customer_name: Optional[str] = Field(None, max_length=120)
+    customer_email: Optional[str] = Field(None, max_length=200)
+    customer_phone: Optional[Phone] = Field(None, max_length=40)
+    send_email: bool = True
+    send_text: bool = True
+
+
+@router.post("/admin/payment-requests")
+async def admin_payment_request(req: PaymentRequestIn, admin: str = Depends(_admin_dep)):
+    """Custom payment request (balance owed, phone-in guest, extras). Guest pays by card or Zelle on /pay/{id}."""
+    import uuid  # noqa: PLC0415
+    parent = None
+    if (req.booking_id or "").strip():
+        parent = await _db.bookings.find_one({"id": req.booking_id.strip().upper()}, {"_id": 0})
+        if not parent:
+            raise HTTPException(404, f"Booking {req.booking_id.strip().upper()} not found")
+    pick = lambda k: (getattr(req, k) or "").strip() or (parent or {}).get(k) or ""  # noqa: E731
+    name, email, phone = pick("customer_name"), pick("customer_email"), pick("customer_phone")
+    if not name:
+        raise HTTPException(400, "Guest name is required")
+    if not ((req.send_email and email) or (req.send_text and phone)):
+        raise HTTPException(400, "Add an email or phone to send the request to")
+    amt, reason, now = round(req.amount, 2), req.reason.strip(), _now_iso()
+    rid = "PR" + str(uuid.uuid4())[:6].upper()
+    doc = {
+        "id": rid, "service_type": "other", "item_id": "",
+        "item_name": f"{reason} — booking {parent['id']}" if parent else reason,
+        "customer_name": name, "customer_email": email, "customer_phone": phone,
+        "booking_date": (parent or {}).get("booking_date") or datetime.now(NASSAU).strftime("%Y-%m-%dT%H:%M"),
+        "passengers": 1, "price": amt, "subtotal_before_tax": amt, "total": amt, "notes": reason,
+        "parent_booking_id": (parent or {}).get("id"), "invoice_number": f"INV-{rid}", "invoiced_at": now,
+        "status": "confirmed", "payment_method": "stripe", "payment_status": "pending", "tip_enabled": False,
+        "source": "payment_request", "created_by": admin, "created_at": now, "updated_at": now,
+        "status_history": [{"status": "confirmed", "at": now, "by": admin, "note": f"Payment request ${amt:.2f}: {reason}"}],
+    }
+    await _db.bookings.insert_one(dict(doc))
+    if parent:
+        await _db.bookings.update_one({"id": parent["id"]}, {"$push": {
+            "payment_requests": {"id": rid, "amount": amt, "reason": reason, "at": now, "by": admin},
+            "status_history": {"status": parent.get("status"), "at": now, "by": admin,
+                               "note": f"Payment request {rid} sent: ${amt:.2f} ({reason})"}}})
+    out = {"id": rid, "amount": amt, "pay_url": f"{_site_url()}/pay/{rid}", "email": None, "text": None}
+    if req.send_email and email:
+        from routes.admin import admin_send_payment_email, SendPaymentEmailRequest  # noqa: PLC0415
+        try:
+            out["email"] = await admin_send_payment_email(rid, SendPaymentEmailRequest(), admin)
+        except HTTPException as he:
+            out["email"] = {"sent": False, "error": he.detail}
+    if req.send_text and phone:
+        try:
+            out["text"] = await admin_text_pay_link(rid, admin)
+        except HTTPException as he:
+            out["text"] = {"sent": False, "error": he.detail}
+    return out
+
+
+async def credit_parent_for_request(request_id: str) -> None:
+    """A paid payment request lowers its booking's balance owed (once) and is logged on the booking."""
+    r = await _db.bookings.find_one_and_update(
+        {"id": request_id.upper(), "source": "payment_request", "parent_booking_id": {"$nin": [None, ""]}, "parent_credited_at": {"$exists": False}},
+        {"$set": {"parent_credited_at": _now_iso()}})
+    if not r:
+        return
+    p = await _db.bookings.find_one({"id": r["parent_booking_id"]}, {"_id": 0, "balance_due": 1, "status": 1})
+    if not p:
+        return
+    amt = float(r.get("total") or 0)
+    bal = round(max(0.0, float(p.get("balance_due") or 0) - amt), 2)
+    await _db.bookings.update_one({"id": r["parent_booking_id"]}, {
+        "$set": {"balance_due": bal, "balance_status": "due" if bal > 0 else "paid", "updated_at": _now_iso()},
+        "$push": {"status_history": {"status": p.get("status"), "at": _now_iso(), "by": "guest",
+                                     "note": f"Payment request {r['id']} paid: ${amt:.2f}"}}})
+
+
+@router.get("/admin/payment-requests/lookup/{booking_id}")
+async def admin_payment_request_lookup(booking_id: str, _: str = Depends(_admin_dep)):
+    b = await _db.bookings.find_one({"id": booking_id.strip().upper()}, {"_id": 0, "id": 1, "customer_name": 1, "customer_email": 1,
+                                                                         "customer_phone": 1, "balance_due": 1, "item_name": 1})
+    if not b:
+        raise HTTPException(404, "Booking not found")
+    return b
+
+
+@router.get("/admin/payment-requests")
+async def admin_list_payment_requests(booking_id: Optional[str] = None, _: str = Depends(_admin_dep)):
+    q = {"source": "payment_request"}
+    if booking_id:
+        q["parent_booking_id"] = booking_id.strip().upper()
+    rows = await _db.bookings.find(q, {"_id": 0, "id": 1, "item_name": 1, "customer_name": 1, "total": 1, "payment_status": 1,
+                                         "parent_booking_id": 1, "created_at": 1, "paid_at": 1, "notes": 1}).sort("created_at", -1).to_list(200)
+    return {"requests": rows}
 
 
 class ManualBooking(BaseModel):

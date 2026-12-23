@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CompanyLetterhead } from "../components/CompanyLetterhead";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Download, Printer, CalendarCheck, Loader2, Clock, AlertCircle, CheckCircle2, Share2, Link2 } from "lucide-react";
 import { toast } from "sonner";
@@ -148,16 +149,7 @@ export default function QuoteView() {
       )}
       <div className="rounded-3xl bg-white border border-[#EFE7D5] shadow-[0_30px_80px_-40px_rgba(11,25,44,0.35)] overflow-hidden print:shadow-none print:border-0">
         <div className="bg-[#0B192C] text-white px-6 sm:px-8 py-6 sm:py-7 flex flex-col-reverse sm:flex-row sm:items-start justify-between gap-5 print:bg-white print:text-[#0B3B5C]">
-          <div className="flex items-start gap-4" data-testid="quote-company-block">
-            <img src="/logo-white.webp" alt="Rox Taxi Service & Tours" className="h-16 w-16 object-contain shrink-0 print:hidden" />
-            <div className="border-l border-[#D4A94A]/50 pl-4 text-xs leading-relaxed">
-              <div className="font-bold tracking-[0.12em] text-sm">ROX TAXI SERVICE &amp; TOURS</div>
-              <div className="text-[#D4A94A] italic text-[11px]">Airport transfers · Island tours · Rentals</div>
-              <div className="opacity-75 mt-1">Nassau, New Providence, The Bahamas</div>
-              <a href="tel:+12424322587" className="block opacity-75 hover:opacity-100" data-testid="quote-company-phone">Tel / WhatsApp +1 (242) 432-2587</a>
-              <a href="mailto:hello@roxtaxi.com" className="block opacity-75 hover:opacity-100" data-testid="quote-company-email">hello@roxtaxi.com · roxtaxi.com</a>
-            </div>
-          </div>
+          <CompanyLetterhead testid="quote-company-block" />
           <div className="sm:text-right">
             <div className="text-[10px] tracking-[0.35em] uppercase font-bold text-[#D4A94A]">Price quote</div>
             <div className="serif text-4xl mt-1" data-testid="quote-id">{q.id}</div>

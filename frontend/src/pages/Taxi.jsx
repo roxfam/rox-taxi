@@ -12,7 +12,7 @@ import { Car, ArrowRight, Plane, Anchor, ShoppingBag, Utensils, Palmtree, MapPin
 import { SeoFaq } from "../components/SeoFaq";
 
 const TAXI_FAQS = [
-  ["How much is a taxi from Nassau airport (LPIA)?", "Fixed routes start from $35 to Cable Beach and the West Bay hotels. Any other pickup or drop-off in Nassau is priced by distance: a $17 base plus $2 per km, with the $2 Paradise Island bridge toll added only when you cross the bridge."],
+  ["How much is a taxi from Nassau airport (LPIA)?", "Fixed routes start from $35 to Cable Beach and the West Bay hotels. Any other pickup or drop-off in Nassau is priced by distance: a $18 base plus $2 per km, with the $2 Paradise Island bridge toll added only when you cross the bridge."],
   ["Do you pick up from Airbnbs and neighbourhoods, not just hotels?", "Yes — choose from popular Airbnb and vacation-rental areas such as Sears Hill, Sea Breeze, Emerald Wave and West Wind Club on West Bay Street, Love Beach, Old Fort Bay, Lyford Cay and Paradise Island, or type your own address and see the fare instantly."],
   ["Is there a round-trip taxi price in Nassau?", "Tick Round trip and the return fare is added automatically — online bookings also save 10% on the return leg."],
   ["What do I get on an airport-to-hotel ride?", "Complimentary snacks and bottled water, plus an optional free 15-minute stop to pick up drinks on the way; extra stop time is $1 per minute."],

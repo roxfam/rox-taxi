@@ -7533,6 +7533,9 @@ async def _migrate_base_fare_17():
     cfg = await db.site_config.find_one({"_id": "main"}, {"base_17_migrated": 1}) or {}
     if not cfg.get("base_17_migrated"):
         await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 17.0, "base_17_migrated": True}}, upsert=True)
+    cfg = await db.site_config.find_one({"_id": "main"}, {"base_18_migrated": 1}) or {}
+    if not cfg.get("base_18_migrated"):
+        await db.site_config.update_one({"_id": "main"}, {"$set": {"custom_base_usd": 18.0, "base_18_migrated": True}}, upsert=True)
 
 _DE_COMMON = {
     "category": "excursion", "active": True, "featured": True, "ticket_only": True,

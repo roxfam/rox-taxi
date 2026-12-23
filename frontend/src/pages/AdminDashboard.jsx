@@ -10,6 +10,7 @@ import BookingCalendar from "./admin/BookingCalendar";
 import GiftCardReportCard from "./admin/GiftCardReportCard";
 import RecentlyDeletedPanel from "./admin/RecentlyDeletedPanel";
 import NewBookingDialog from "./admin/NewBookingDialog";
+import PaymentRequestDialog from "./admin/PaymentRequestDialog";
 import { LogOut, RefreshCw, DollarSign, ClipboardList, PlayCircle, Timer, ShieldCheck, ShieldAlert, ShieldOff, Lock, Info, X, Mail, MessageSquare, RotateCw, Zap, Download, Activity, Images, Bell, BellOff, Route, Users, Chrome, Camera, TrendingUp, Car, FileText } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Line, LineChart, Cell } from "recharts";
 import SignupCountriesCard from "./admin/SignupCountriesCard";
@@ -66,6 +67,7 @@ export default function AdminDashboard() {
   const [detailBooking, setDetailBooking] = useState(null); // booking row for full-detail modal
   const [detailEdit, setDetailEdit] = useState(false);
   const [newBookingOpen, setNewBookingOpen] = useState(false);
+  const [payReqOpen, setPayReqOpen] = useState(false);
   const [repeatFrom, setRepeatFrom] = useState(null);
   const [search, setSearch] = useState("");
   const [pendingPhotos, setPendingPhotos] = useState(0);
@@ -418,6 +420,8 @@ export default function AdminDashboard() {
         <div className="mt-8 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
           <div className="p-4 border-b border-[#E2E8F0] flex flex-wrap gap-2 items-center">
             <button onClick={() => { setRepeatFrom(null); setNewBookingOpen(true); }} className="text-xs px-3 py-1.5 rounded-md bg-[#E86A3C] text-white font-semibold inline-flex items-center gap-1 hover:bg-[#d65a2c] transition-colors" data-testid="admin-new-booking-btn">+ Add booking</button>
+            <button onClick={() => setPayReqOpen(true)} className="text-xs px-3 py-1.5 rounded-md bg-[#0B3B5C] text-white font-semibold inline-flex items-center gap-1 hover:bg-[#0B192C] transition-colors" data-testid="admin-request-payment-btn">$ Request payment</button>
+            {payReqOpen && <PaymentRequestDialog onClose={() => setPayReqOpen(false)} onSent={load} />}
             <ManualRefundButton onDone={load} />
             <input
               type="search"

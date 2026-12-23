@@ -159,7 +159,7 @@ export default function BookingEditForm({ booking, onSaved, onCancel }) {
       const stopsChanged = booking.service_type === "taxi" && JSON.stringify(body.stops || []) !== JSON.stringify(booking.stops || []);
       if (stopsChanged && Number(body.total) === Number(booking.total || booking.total_price || 0)) body.total = null;
       const { data } = await api.patch(`/admin/bookings/${booking.id}/details`, body);
-      toast.success(data.updated ? `Saved: ${data.changed.join(", ")}${data.guest_notified ? " · guest notified" : ""}` : "No changes");
+      toast.success(data.updated ? `Saved: ${data.changed.join(", ")}${data.guest_notified ? " · guest notified" : ""}${data.booking?.balance_due > 0 && data.booking?.payment_status === "paid" ? ` · balance owed $${Number(data.booking.balance_due).toFixed(2)} — tap “Request balance”` : ""}` : "No changes");
       onSaved?.(data.booking);
     } catch (err) {
       toast.error(err?.response?.data?.detail || "Save failed");

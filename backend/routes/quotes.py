@@ -608,12 +608,32 @@ EDITABLE = ("customer_name", "customer_email", "customer_phone", "booking_date",
             "processing_fee_on", "tip_amount", "item_name", "admin_discount", "round_trip", *RETURN_KEYS)
 
 
+async def _sync_booking(old: dict, new: dict, body: dict, admin: str) -> dict:
+    """Push a booked quote's edits onto its booking; a higher price on a paid booking becomes a balance owed."""
+    from routes.dayof_reminders import BookingEdit, admin_edit_booking  # noqa: PLC0415
+    b = await _db.bookings.find_one({"id": old["booking_id"]}, {"_id": 0, "total": 1, "total_price": 1})
+    if not b:
+        return {"updated": False, "error": "Linked booking not found"}
+    keys = ("customer_name", "customer_email", "customer_phone", "booking_date", "pickup_location", "dropoff_location",
+            "passengers", "notes", "item_name", "dropoff_time", "round_trip", *RETURN_KEYS)
+    ch = {k: new.get(k) for k in keys if k in body and new.get(k) not in (None, "")}
+    delta = round(float(new.get("total") or 0) - float(old.get("total") or 0), 2)
+    if delta:
+        ch["total"] = round(max(0.0, float(b.get("total") or b.get("total_price") or 0) + delta), 2)
+    ch = {k: v for k, v in ch.items() if k in BookingEdit.model_fields}
+    res = await admin_edit_booking(old["booking_id"], BookingEdit(**ch, notify_guest=bool(body.get("notify_guest", True))), admin)
+    fresh = res.get("booking") or {}
+    return {"updated": res.get("updated"), "booking_id": old["booking_id"], "balance_due": fresh.get("balance_due") or 0,
+            "changed": res.get("changed", [])}
+
+
 @router.put("/admin/quotes/{qid}")
 async def admin_edit_quote(qid: str, body: dict, request: Request, admin=Depends(_admin_dep)):
-    """Edit an open/expired quote; it is re-priced and its 48h validity restarts."""
+    """Edit a quote; open/expired ones are re-priced and their 48h validity restarts. Booked ones also update the linked booking."""
     q = await _get(qid)
-    if _status(q) in ("booked", "cancelled") or q.get("status") == "booking":
-        raise HTTPException(400, "Only open or expired quotes can be edited")
+    booked = _status(q) == "booked" and bool(q.get("booking_id"))
+    if (_status(q) in ("booked", "cancelled") and not booked) or q.get("status") == "booking":
+        raise HTTPException(400, "Only open, expired or booked quotes can be edited")
     if q.get("kind") not in ("manual", "booking", "cable_beach"):
         raise HTTPException(400, "This quote type can't be edited — create a new one")
     if q["kind"] == "cable_beach":
@@ -656,5 +676,11 @@ async def admin_edit_quote(qid: str, body: dict, request: Request, admin=Depends
     upd = {**fields, "payload": p, "no_vat": no_vat, "processing_fee_on": fee_on, "updated_at": _now_iso(),
            "edited_by": admin, "status": "open", "expires_at": exp.isoformat(),
            "expires_label": exp.astimezone(timezone(timedelta(hours=-4))).strftime("%b %d, %Y %I:%M %p") + " Nassau time"}
+    if booked:
+        for k in ("status", "expires_at", "expires_label"):
+            upd.pop(k)
+        await _db.quotes.update_one({"id": q["id"]}, {"$set": upd})
+        sync = await _sync_booking(q, {**q, **upd}, body, admin)
+        return {**q, **upd, "status": "booked", "booking_sync": sync}
     await _db.quotes.update_one({"id": q["id"]}, {"$set": upd})
     return {**q, **upd, "status": "open"}

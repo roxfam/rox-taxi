@@ -424,6 +424,8 @@ async def approve_zelle_proof(
         notify_owner_payment_received(_clean(dict(fresh)), provider="zelle")
     except Exception as e:  # noqa: BLE001
         logging.warning("zelle-proof approve notify err: %s", e)
+    from routes.dayof_reminders import credit_parent_for_request  # noqa: PLC0415
+    await credit_parent_for_request(booking["id"])
     return {"ok": True, "booking_id": booking["id"], "payment_status": "paid"}
 
 
