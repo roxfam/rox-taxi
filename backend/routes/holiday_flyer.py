@@ -1,17 +1,24 @@
-"""Holiday flyer blast: email + text the Christmas flyer once to every guest who has booked."""
+"""Guest blasts: email + text a message (optionally with a flyer) once to every guest who has booked."""
 import asyncio
+import html as html_lib
 import logging
 import re
+import secrets
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
 
 router = APIRouter()
 _db = _now_iso = _require_admin = None
-CAMPAIGN = "holiday-2026"
-FLYER_PATH = "/flyers/rox-holiday-jetski-square.jpg"
 TEST_NAME = re.compile(r"^\s*test[_\s]", re.I)
+FLYERS = {
+    "jetski": ("Jet ski holiday", "/flyers/rox-holiday-jetski-square.jpg"),
+    "elegant": ("Elegant Christmas", "/flyers/rox-christmas-elegant-square.jpg"),
+    "junkanoo": ("Junkanoo", "/flyers/rox-christmas-junkanoo-square.jpg"),
+    "modern": ("Modern Christmas", "/flyers/rox-christmas-modern-square.jpg"),
+    "holiday": ("Classic Christmas", "/flyers/rox-holiday-flyer-square.jpg"),
+}
 
 
 def configure(*, db, now_iso, require_admin):
@@ -44,94 +51,125 @@ async def _guests() -> list:
     return out
 
 
-async def _settings() -> dict:
-    return await _db.settings.find_one({"id": "holiday_flyer"}, {"_id": 0}) or {"id": "holiday_flyer", "auto": False}
-
-
-def _message(first: str):
+def _render(c: dict, first: str):
     from pdf_docs import holiday_email_banner  # noqa: PLC0415
     from routes.payment_digest import _site_url  # noqa: PLC0415
     site = _site_url()
-    img = f"{site}{FLYER_PATH}"
-    html = (f"<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0F172A'>{holiday_email_banner()}"
-            f"<h2 style='color:#0B3B5C;font-family:Georgia,serif'>Happy Holidays from Rox Taxi Service &amp; Tours</h2>"
-            f"<p>Hi {first},</p><p>Thank you for visiting the Bahamas and for choosing Rox. It was a pleasure having you with us. "
-            f"From our whole team, we wish you a joyful holiday season and a bright New Year.</p>"
-            f"<p style='text-align:center;margin:24px 0'><img src='{img}' alt='Happy Holidays from Rox Taxi Service' "
-            f"style='width:100%;max-width:560px;border-radius:12px'/></p>"
-            f"<p style='text-align:center;margin:28px 0'><a href='{site}' style='background:#E86A3C;color:#fff;"
-            f"text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:bold'>Plan your next island ride</a></p>"
+    msg = c["message"].replace("{first}", first)
+    img = f"{site}{FLYERS[c['flyer']][1]}" if c.get("flyer") in FLYERS else ""
+    paras = "".join(f"<p>{html_lib.escape(p).replace(chr(10), '<br/>')}</p>" for p in msg.split("\n\n") if p.strip())
+    banner = holiday_email_banner() if c.get("flyer") else ""
+    body = (f"<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0F172A'>{banner}"
+            f"<h2 style='color:#0B3B5C;font-family:Georgia,serif'>{html_lib.escape(c['subject'])}</h2>{paras}"
+            + (f"<p style='text-align:center;margin:24px 0'><img src='{img}' alt='Rox Taxi Service flyer' "
+               f"style='width:100%;max-width:560px;border-radius:12px'/></p>" if img else "")
+            + f"<p style='text-align:center;margin:28px 0'><a href='{site}' style='background:#E86A3C;color:#fff;"
+            f"text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:bold'>Book your next ride</a></p>"
             f"<p style='color:#64748B;font-size:12px'>You're receiving this because you booked with Rox Taxi Service &amp; Tours.</p></div>")
-    sms = (f"Rox Taxi: Happy Holidays, {first}! Thank you for visiting the Bahamas and riding with us. "
-           f"Here's our holiday card for you: {img}")
-    return html, sms, img
+    sms = f"Rox Taxi: {' '.join(msg.split())}"
+    if len(sms) > 300:
+        sms = sms[:297].rstrip() + "…"
+    if img:
+        sms += f" {img}"
+    return body, sms
 
 
-async def _send_one(g: dict) -> dict:
+async def _send_one(c: dict, g: dict) -> dict:
     from notifications import send_email, send_sms  # noqa: PLC0415
-    first = (g.get("customer_name") or "there").split(" ")[0] or "there"
-    html, sms, _ = _message(first)
+    first = (g.get("customer_name") or "").split(" ")[0] or "there"
+    html, sms = _render(c, first)
     rep = {"email": None, "text": None}
     try:
-        if g.get("customer_email"):
-            r = await asyncio.to_thread(send_email, g["customer_email"], "Happy Holidays from Rox Taxi Service 🎄", html, None, "info")
+        if c.get("email") and g.get("customer_email"):
+            r = await asyncio.to_thread(send_email, g["customer_email"], c["subject"], html, None, "info")
             rep["email"] = bool(r.get("sent")) if isinstance(r, dict) else bool(r)
-        if g.get("customer_phone"):
+        if c.get("text") and g.get("customer_phone"):
             r = await asyncio.to_thread(send_sms, g["customer_phone"], sms)
             rep["text"] = bool(r.get("sent")) if isinstance(r, dict) else bool(r)
     except Exception as e:  # noqa: BLE001
-        logging.warning("holiday flyer send err: %s", e)
+        logging.warning("blast send err: %s", e)
     return rep
 
 
-async def send_pending() -> int:
-    sent_keys = set(await _db.flyer_sends.distinct("key", {"campaign": CAMPAIGN}))
+async def send_pending(cid: str) -> int:
+    c = await _db.campaigns.find_one({"id": cid}, {"_id": 0})
+    if not c:
+        return 0
+    sent_keys = set(await _db.flyer_sends.distinct("key", {"campaign": cid}))
     n = 0
     for g in await _guests():
         if g["key"] in sent_keys:
             continue
-        await _db.flyer_sends.insert_one({"campaign": CAMPAIGN, "key": g["key"], "name": g.get("customer_name"),
+        await _db.flyer_sends.insert_one({"campaign": cid, "key": g["key"], "name": g.get("customer_name"),
                                           "email": g.get("customer_email"), "phone": g.get("customer_phone"),
                                           "sent_at": _now_iso()})
-        rep = await _send_one(g)
-        await _db.flyer_sends.update_one({"campaign": CAMPAIGN, "key": g["key"]}, {"$set": {"report": rep}})
+        rep = await _send_one(c, g)
+        await _db.flyer_sends.update_one({"campaign": cid, "key": g["key"]}, {"$set": {"report": rep}})
         n += 1
     return n
 
 
-@router.get("/admin/holiday-flyer")
-async def flyer_status(admin=Depends(_admin_dep)):
-    guests = await _guests()
-    sent = await _db.flyer_sends.count_documents({"campaign": CAMPAIGN})
-    s = await _settings()
-    from routes.payment_digest import _site_url  # noqa: PLC0415
-    return {"guests": len(guests), "sent": sent, "pending": max(0, len(guests) - sent),
-            "auto": bool(s.get("auto")), "flyer_url": f"{_site_url()}{FLYER_PATH}", "flyer_path": FLYER_PATH}
+class BlastBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    subject: str = Field(min_length=1, max_length=150)
+    message: str = Field(min_length=1, max_length=2000)
+    flyer: Optional[str] = None
+    email: bool = True
+    text: bool = True
+    auto: bool = False
 
 
 class AutoBody(BaseModel):
     auto: bool
 
 
-@router.post("/admin/holiday-flyer/send")
-async def flyer_send(background: BackgroundTasks, body: Optional[AutoBody] = None, admin=Depends(_admin_dep)):
-    auto = True if body is None else body.auto
-    await _db.settings.update_one({"id": "holiday_flyer"}, {"$set": {"id": "holiday_flyer", "auto": auto, "updated_at": _now_iso()}}, upsert=True)
-    background.add_task(send_pending)
-    return {"ok": True, "queued": True, "auto": auto}
+@router.get("/admin/blasts")
+async def list_blasts(admin=Depends(_admin_dep)):
+    total = len(await _guests())
+    rows = []
+    async for c in _db.campaigns.find({}, {"_id": 0}).sort("created_at", -1).limit(50):
+        sent = await _db.flyer_sends.count_documents({"campaign": c["id"]})
+        rows.append({**c, "sent": sent, "pending": max(0, total - sent)})
+    flyers = [{"id": k, "label": v[0], "path": v[1]} for k, v in FLYERS.items()]
+    return {"guests": total, "blasts": rows, "flyers": flyers}
 
 
-@router.post("/admin/holiday-flyer/auto")
-async def flyer_auto(body: AutoBody, admin=Depends(_admin_dep)):
-    await _db.settings.update_one({"id": "holiday_flyer"}, {"$set": {"id": "holiday_flyer", "auto": body.auto, "updated_at": _now_iso()}}, upsert=True)
+@router.post("/admin/blasts")
+async def create_blast(body: BlastBody, background: BackgroundTasks, admin=Depends(_admin_dep)):
+    if body.flyer and body.flyer not in FLYERS:
+        raise HTTPException(422, "Unknown flyer")
+    if not (body.email or body.text):
+        raise HTTPException(422, "Pick email, text or both")
+    c = {**body.model_dump(), "id": f"BL-{secrets.token_hex(4).upper()}", "created_at": _now_iso()}
+    await _db.campaigns.insert_one(dict(c))
+    background.add_task(send_pending, c["id"])
+    return {"ok": True, "id": c["id"]}
+
+
+@router.post("/admin/blasts/{cid}/send")
+async def resend_pending(cid: str, background: BackgroundTasks, admin=Depends(_admin_dep)):
+    if not await _db.campaigns.find_one({"id": cid}, {"_id": 1}):
+        raise HTTPException(404, "Blast not found")
+    background.add_task(send_pending, cid)
+    return {"ok": True}
+
+
+@router.post("/admin/blasts/{cid}/auto")
+async def blast_auto(cid: str, body: AutoBody, admin=Depends(_admin_dep)):
+    r = await _db.campaigns.update_one({"id": cid}, {"$set": {"auto": body.auto}})
+    if not r.matched_count:
+        raise HTTPException(404, "Blast not found")
     return {"ok": True, "auto": body.auto}
 
 
+async def _run_auto() -> None:
+    async for c in _db.campaigns.find({"auto": True}, {"_id": 0, "id": 1}):
+        await send_pending(c["id"])
+
+
 @router.post("/cron/send-holiday-flyer")
-async def cron_send_flyer(background: BackgroundTasks, authorization: Optional[str] = Header(None)):
+async def cron_send_blasts(background: BackgroundTasks, authorization: Optional[str] = Header(None)):
     from routes.cron import _check_cron_auth  # noqa: PLC0415
     _check_cron_auth(authorization)
-    if (await _settings()).get("auto"):
-        background.add_task(send_pending)
-        return {"ok": True, "queued": True}
-    return {"ok": True, "queued": False, "reason": "auto-send is off"}
+    background.add_task(_run_auto)
+    return {"ok": True, "queued": True}
