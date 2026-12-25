@@ -1159,6 +1159,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Quote expiry reminder (2026-12-25): already-built cron send-quote-expiry-reminders (every 30 min, 6h before expiry, email + SMS once per validity window); copy now says unbooked quotes are removed at expiry and SMS includes the price.
 - Christmas/New Year flyers (2026-12-25): /frontend/public/flyers/rox-christmas-flyer-square.jpg (Facebook post / WhatsApp chat) and rox-christmas-flyer-story.jpg (WhatsApp status / FB story), AI-generated.
 - Mackey Street Airbnb (2026-12-25): geo.NASSAU_PLACES "Mackey Street Airbnb (Mackey St, Nassau)" 25.0745,-77.3287 (aliases mackey st / macket street / mackay street) — distance-priced pickup & drop-off ($18 + $2/km). E.g. → LPIA 17.9 km $54, → Downtown 1.9 km $22, → Atlantis 2.4 km $23, → Baha Mar 10.6 km $39.
+- Hero + flyers (2026-12-25): home hero title back to "Happy Holidays." (no Merry Christmas, no New Year line); subtitle "Happy holidays and a joyful New Year…". Final social flyers with real logo composited + small presents: /frontend/public/flyers/rox-holiday-flyer-square.jpg and rox-holiday-flyer-story.jpg (older drafts in same folder).
+
 
 
 
