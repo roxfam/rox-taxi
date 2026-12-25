@@ -3,7 +3,7 @@
 # First time:  sudo git clone <your-github-repo-url> /opt/roxtaxi-src
 # Every update: sudo bash /opt/roxtaxi-src/scripts/vps-update.sh
 set -uo pipefail
-SRC="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="${SRC:-$(cd "$(dirname "$0")/.." && pwd)}"
 WEBROOT="${WEBROOT:-}"
 BACKEND="${BACKEND:-/var/www/easydrive/backend}"
 SITE_URL="${SITE_URL:-https://roxtaxi.com}"
@@ -11,6 +11,7 @@ PORT="${PORT:-8001}"
 say() { echo; echo "==> $*"; }
 fail() { echo; echo "XX  $*"; exit 1; }
 [ "$(id -u)" = 0 ] || fail "Run with sudo"
+[ -d "$SRC/frontend" ] && [ -d "$SRC/backend" ] || { ls -la "$SRC"; fail "$SRC has no frontend/ and backend/ folders - re-run with SRC=/path/to/repo"; }
 [ -f "$BACKEND/.env" ] || fail "No .env in $BACKEND - re-run with BACKEND=/path/to/backend"
 if [ -z "$WEBROOT" ]; then
   WEBROOT=$(nginx -T 2>/dev/null | awk '$1=="root"{gsub(";","",$2); print $2}' | sort -u | while read -r r; do [ -f "$r/index.html" ] && grep -qi "rox" "$r/robots.txt" 2>/dev/null && echo "$r"; done | head -1)
