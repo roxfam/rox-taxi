@@ -1,8 +1,8 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import WelcomeOfferBanner from "./WelcomeOfferBanner";
-import CompleteProfileModal from "./CompleteProfileModal";
+const CompleteProfileModal = lazy(() => import("./CompleteProfileModal"));
 import QuoteModeBanner from "./QuoteModeBanner";
 import { Menu, X, Facebook, Phone, MapPin, Car, ShipWheel, MapPinned, Home as HomeIcon, Search, Ticket, MessageCircle, Info, Heart, ChevronDown, User as UserIcon, Images, Users, History, Gift } from "lucide-react";
 import { useAuth } from "../lib/auth";
@@ -658,7 +658,7 @@ export default function Layout({ children }) {
 
       <WelcomeOfferBanner />
       <QuoteModeBanner />
-      <CompleteProfileModal />
+      <Suspense fallback={null}><CompleteProfileModal /></Suspense>
       <main className="flex-1">{children}</main>
       <ReferralCatcher />
 
@@ -734,6 +734,7 @@ export default function Layout({ children }) {
                 <li><Link to="/track" className="group inline-flex items-center gap-2 text-white/60 hover:text-[#D4A94A] transition-colors"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Track a Booking</Link></li>
                 <li><Link to="/gallery" className="group inline-flex items-center gap-2 text-white/60 hover:text-[#D4A94A] transition-colors" data-testid="footer-gallery-link"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Island Gallery</Link></li>
                 <li><Link to="/travel-to-nassau" className="group inline-flex items-center gap-2 text-white/60 hover:text-[#D4A94A] transition-colors"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Travel to Nassau Guide</Link></li>
+                <li><Link to="/guides" data-testid="footer-guides-link" className="group inline-flex items-center gap-2 text-white/60 hover:text-[#D4A94A] transition-colors"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Nassau Travel Guides</Link></li>
                 <li><Link to="/cruise-groups-nassau" className="group inline-flex items-center gap-2 text-white/60 hover:text-[#D4A94A] transition-colors"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Cruise Groups (10% off)</Link></li>
                 <li><Link to="/gift-cards" data-testid="footer-gift-cards-link" className="group inline-flex items-center gap-2 text-white/60 hover:text-[#D4A94A] transition-colors"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Gift Cards</Link></li>
                 <li><Link to="/refer" data-testid="footer-refer-link" className="group inline-flex items-center gap-2 text-[#D4A94A] font-bold hover:text-[#F5E1A4] transition-colors"><span className="w-0 group-hover:w-4 h-[1px] bg-[#D4A94A] transition-all" />Refer a friend · 10% off</Link></li>

@@ -660,7 +660,7 @@ function CableBeachHomePromo() {
                   decoding="async"
                   src={s.src}
                   alt={s.alt || "Cable Beach photo"}
-                  loading={i === 0 ? "eager" : "lazy"}
+                  loading="lazy"
                   fetchpriority={i === 0 ? "high" : "auto"}
                   className="w-full h-full object-cover group-hover:scale-105"
                   style={{

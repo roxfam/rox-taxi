@@ -8,8 +8,8 @@ import { LOCALE_ROUTES } from "./lib/seoLocales";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 // Home is the LCP page — keep it in the main bundle so first paint is fast.
 import Home from "./pages/Home";
-import BoardingPass from "./pages/BoardingPass";
-import RateTrip from "./pages/RateTrip";
+const BoardingPass = lazy(() => import("./pages/BoardingPass"));
+const RateTrip = lazy(() => import("./pages/RateTrip"));
 // Every other route is lazy-loaded — cuts the initial JS payload by ~60%
 // on the main entry chunk and defers heavy admin/booking pages until the
 // user actually navigates to them.
@@ -58,6 +58,8 @@ const QuoteStart = lazy(() => import("./pages/QuoteStart"));
 const QuoteView = lazy(() => import("./pages/QuoteView"));
 const UploadLicense = lazy(() => import("./pages/UploadLicense"));
 const TravelToNassau = lazy(() => import("./pages/TravelToNassau"));
+const GuidesHub = lazy(() => import("./pages/GuidesHub"));
+const GuidePage = lazy(() => import("./pages/GuidePage"));
 const CruiseGroupsNassau = lazy(() => import("./pages/CruiseGroupsNassau"));
 const DriverSpotlight = lazy(() => import("./pages/DriverSpotlight"));
 const NassauWithReagan = lazy(() => import("./pages/NassauWithReagan"));
@@ -149,6 +151,8 @@ function AppRouter() {
       <Route path="/gallery" element={<CustomerShell><Gallery /></CustomerShell>} />
       <Route path="/wall" element={<CustomerShell><Wall /></CustomerShell>} />
       <Route path="/travel-to-nassau" element={<CustomerShell><TravelToNassau /></CustomerShell>} />
+      <Route path="/guides" element={<CustomerShell><GuidesHub /></CustomerShell>} />
+      <Route path="/guides/:slug" element={<CustomerShell><GuidePage /></CustomerShell>} />
       <Route path="/cruise-groups-nassau" element={<CustomerShell><CruiseGroupsNassau /></CustomerShell>} />
       <Route path="/drivers/:slug" element={<CustomerShell><DriverSpotlight /></CustomerShell>} />
       <Route path="/nassau-with-reagan" element={<CustomerShell><NassauWithReagan /></CustomerShell>} />

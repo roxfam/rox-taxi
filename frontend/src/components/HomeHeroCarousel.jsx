@@ -50,12 +50,14 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
   // Preload the NEXT slide's image so the crossfade lands on a warm bitmap
   // and there's no visible "pop" from decode/network latency on slower links.
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length <= 1) return undefined;
     const nextIdx = (i + 1) % slides.length;
-    const img = new Image();
-    // Preload the WebP variant that the actual slide will render, so the
-    // decoded frame is cache-hot when the crossfade lands.
-    img.src = cdn(slides[nextIdx]?.image_url || "", { w: 1600 });
+    // Warm the next slide after first paint so it doesn't compete with the visible hero.
+    const t = setTimeout(() => {
+      const img = new Image();
+      img.src = slides[nextIdx]?.holiday ? slides[nextIdx].image_url : cdn(slides[nextIdx]?.image_url || "", { w: 1600 });
+    }, 2500);
+    return () => clearTimeout(t);
   }, [i, slides]);
 
   const pause = () => { if (timerRef.current) clearInterval(timerRef.current); };

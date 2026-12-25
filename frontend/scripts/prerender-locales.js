@@ -24,6 +24,47 @@ function setTag(html, re, tag) {
   return re.test(html) ? html.replace(re, tag) : html.replace("</head>", `${tag}</head>`);
 }
 
+function guideBody(g) {
+  const secs = g.sections.map((s) => `<h2>${esc(s.h2)}</h2>${(s.paras || []).map((p) => `<p>${esc(p)}</p>`).join("")}`
+    + (s.bullets ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : "")).join("");
+  const faq = g.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("");
+  const rel = g.related.map((s) => `<a href="/guides/${s}">${esc(s.replace(/-/g, " "))}</a>`).join(" · ");
+  return `<div class="prerendered"><header><p>${esc(g.eyebrow)}</p><h1>${esc(g.h1)}</h1><p>${esc(g.intro)}</p><a href="${g.cta.to}">${esc(g.cta.label)}</a></header>`
+    + `<article>${secs}<h2>Frequently asked questions</h2>${faq}</article><nav><a href="/guides">All guides</a> · ${rel} · <a href="/taxi">Taxi</a> · <a href="/tours">Tours</a> · <a href="/rentals">Rentals</a></nav></div>`;
+}
+
+async function prerenderGuides(shell) {
+  const tmp = path.join(os.tmpdir(), `seoGuides-${Date.now()}.mjs`);
+  fs.copyFileSync(path.resolve(__dirname, "..", "src/lib/seoGuides.js"), tmp);
+  const { GUIDES, GUIDE_HUB } = await import(tmp);
+  fs.unlinkSync(tmp);
+  const pages = GUIDES.map((g) => ({ path: `/guides/${g.slug}`, title: g.title, description: g.description, keywords: g.keywords, faq: g.faq, body: guideBody(g) }));
+  pages.push({ path: "/guides", title: GUIDE_HUB.title, description: GUIDE_HUB.description, keywords: "", faq: [],
+    body: `<div class="prerendered"><h1>${esc(GUIDE_HUB.h1)}</h1><p>${esc(GUIDE_HUB.intro)}</p><ul>${GUIDES.map((g) => `<li><a href="/guides/${g.slug}"><h2>${esc(g.h1)}</h2><p>${esc(g.description)}</p></a></li>`).join("")}</ul></div>` });
+  for (const p of pages) {
+    const url = "https://roxtaxi.com" + p.path;
+    let h = shell.replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/?>/g, "");
+    h = setTag(h, /<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`);
+    h = setTag(h, /<meta name="description"[^>]*>/, `<meta name="description" content="${esc(p.description)}"/>`);
+    if (p.keywords) h = setTag(h, /<meta name="keywords"[^>]*>/, `<meta name="keywords" content="${esc(p.keywords)}"/>`);
+    h = setTag(h, /<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${url}"/>`);
+    h = setTag(h, /<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(p.title)}"/>`);
+    h = setTag(h, /<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(p.description)}"/>`);
+    h = setTag(h, /<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${url}"/>`);
+    h = setTag(h, /<meta name="twitter:title"[^>]*>/, `<meta name="twitter:title" content="${esc(p.title)}"/>`);
+    h = setTag(h, /<meta name="twitter:description"[^>]*>/, `<meta name="twitter:description" content="${esc(p.description)}"/>`);
+    if (p.faq.length) {
+      const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: p.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
+      h = h.replace("</head>", `<script type="application/ld+json">${JSON.stringify(ld)}</script></head>`);
+    }
+    h = h.replace(/<div id="root"><\/div>/, `<div id="root">${p.body}</div>`);
+    const dir = path.join(BUILD, p.path);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "index.html"), h);
+  }
+  console.log(`prerendered ${pages.length} guide pages`);
+}
+
 (async () => {
   const tmp = path.join(os.tmpdir(), `seoLocales-${Date.now()}.mjs`);
   fs.copyFileSync(path.resolve(__dirname, "..", "src/lib/seoLocales.js"), tmp);
@@ -58,4 +99,5 @@ function setTag(html, re, tag) {
     fs.writeFileSync(path.join(dir, "index.html"), h);
   }
   console.log(`prerendered ${LOCALE_ROUTES.length} localized pages`);
+  await prerenderGuides(shell);
 })().catch((e) => { console.error("prerender failed:", e); process.exit(1); });

@@ -66,6 +66,10 @@ _STATIC_URLS: List[dict] = [
     {"loc": "/tours", "priority": 0.95, "changefreq": "weekly"},
     {"loc": "/rentals", "priority": 0.95, "changefreq": "weekly"},
     {"loc": "/travel-to-nassau", "priority": 0.85, "changefreq": "weekly"},
+    {"loc": "/guides", "priority": 0.85, "changefreq": "weekly"},
+    *[{"loc": f"/guides/{s}", "priority": 0.85, "changefreq": "monthly"} for s in (
+        "nassau-airport-taxi", "atlantis-paradise-island-taxi", "nassau-cruise-port-taxi",
+        "nassau-island-tours", "nassau-car-rental")],
     {"loc": "/cruise-groups-nassau", "priority": 0.85, "changefreq": "weekly"},
     {"loc": "/groups", "priority": 0.85, "changefreq": "monthly"},
     {"loc": "/groups/book", "priority": 0.9,  "changefreq": "weekly"},
