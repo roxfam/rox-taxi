@@ -113,6 +113,39 @@ systemctl daemon-reload
 systemctl enable --now roxtaxi-backend >/dev/null 2>&1
 systemctl restart roxtaxi-backend
 
+say "Setting up automatic jobs (reminders, quote expiry, review requests, blasts)"
+SECRET=$(grep -E '^WEBHOOK_CRON_SECRET=' "$BACKEND/.env" | head -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+if [ -z "$SECRET" ]; then
+  SECRET=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  printf '\nWEBHOOK_CRON_SECRET="%s"\n' "$SECRET" >> "$BACKEND/.env"
+  echo "Created a private key for automatic jobs in $BACKEND/.env"
+  systemctl restart roxtaxi-backend
+fi
+J() { echo "$1 root curl -s -m 110 -o /dev/null -X POST -H \"Authorization: Bearer $SECRET\" http://127.0.0.1:$PORT/api/cron/$2"; }
+{
+  echo "CRON_TZ=UTC"
+  echo "SHELL=/bin/sh"
+  J "*/30 * * * *" send-holiday-flyer
+  J "0 * * * *" sync-google-reviews
+  J "*/5 * * * *" send-tip-bump-sms
+  J "0 9 * * 1" send-weekly-report
+  J "15 * * * *" check-delivery-alerts
+  J "30 * * * *" flush-owner-sms-digest
+  J "*/10 * * * *" send-checkout-nudges
+  J "0 * * * *" send-balance-reminders
+  J "*/15 12 * * *" send-beach-team-dayof
+  J "30 11 * * *" send-ship-reminder
+  J "0 11 * * *" sync-cruise-ships
+  J "20 * * * *" send-unpaid-invoice-reminders
+  J "*/30 * * * *" send-quote-expiry-reminders
+  J "10,40 * * * *" send-review-followups
+  J "*/10 * * * *" purge-old-quotes
+  J "5,35 * * * *" send-quote-followup-reminders
+} > /etc/cron.d/roxtaxi
+chmod 600 /etc/cron.d/roxtaxi
+systemctl restart cron 2>/dev/null || true
+echo "16 automatic jobs scheduled"
+
 say "Checking"
 CODE=000
 for i in $(seq 1 20); do
