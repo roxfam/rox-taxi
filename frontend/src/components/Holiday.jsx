@@ -169,8 +169,7 @@ export function HolidayHeroContent({ code, pct }) {
       </span>
       <h1 className="serif text-6xl sm:text-7xl lg:text-8xl leading-[0.9] tracking-tight" data-testid="holiday-hero-title">
         Happy{" "}
-        <em className="italic text-[#F5E1A4]">Holiday<span className="relative inline-block">s<SantaHat /></span></em>
-        <span className="block mt-3 text-4xl sm:text-5xl lg:text-6xl" data-testid="holiday-hero-newyear">&amp; a Happy <em className="italic text-[#F5E1A4]">New Year.</em></span>
+        <em className="italic text-[#F5E1A4]">Holiday<span className="relative inline-block">s<SantaHat /></span>.</em>
       </h1>
       <p className="mt-8 max-w-xl text-lg text-white/85 leading-relaxed" data-testid="holiday-hero-subtitle">
         Happy holidays and a joyful New Year from all of us at Rox Taxi Service &amp; Tours. Celebrate the season under the palms with island rides, festive tours and Junkanoo nights across Nassau &amp; Paradise Island.
