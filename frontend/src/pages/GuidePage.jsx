@@ -1,7 +1,7 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ChevronRight, BookOpen } from "lucide-react";
 import Seo from "../components/Seo";
-import { guideBySlug } from "../lib/seoGuides";
+import { guideBySlug, guideImage, guideOgImage } from "../lib/seoGuides";
 import GuideRelated from "../components/GuideRelated";
 
 const SITE = "https://roxtaxi.com";
@@ -11,7 +11,7 @@ function ldFor(g, url) {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "Article", "@id": `${url}#article`, headline: g.h1, description: g.description, url, inLanguage: "en",
-        author: { "@id": `${SITE}/#business` }, publisher: { "@id": `${SITE}/#business` }, image: `${SITE}/og-cover.jpg`,
+        author: { "@id": `${SITE}/#business` }, publisher: { "@id": `${SITE}/#business` }, image: guideOgImage(g.slug),
         datePublished: "2026-12-25", dateModified: "2026-12-25",
         about: { "@type": "City", name: "Nassau", containedInPlace: { "@type": "Country", name: "Bahamas" } } },
       { "@type": "FAQPage", "@id": `${url}#faq`,
@@ -46,9 +46,11 @@ export default function GuidePage() {
   const url = `${SITE}/guides/${g.slug}`;
   return (
     <div className="bg-[#FBF7EF] min-h-screen" data-testid="guide-page">
-      <Seo title={g.title} description={g.description} keywords={g.keywords} canonical={url} ogImage={`${SITE}/og-cover.jpg`} jsonLd={ldFor(g, url)} />
-      <header className="bg-[#0B192C] text-white py-20">
-        <div className="max-w-4xl mx-auto px-6">
+      <Seo title={g.title} description={g.description} keywords={g.keywords} canonical={url} ogImage={guideOgImage(g.slug)} jsonLd={ldFor(g, url)} />
+      <header className="relative bg-[#0B192C] text-white py-20 sm:py-28 overflow-hidden">
+        <img src={guideImage(g.slug)} alt={g.imageAlt} fetchpriority="high" className="absolute inset-0 w-full h-full object-cover" data-testid="guide-hero-image" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/90 via-[#0B192C]/70 to-[#0B192C]/30" />
+        <div className="relative max-w-4xl mx-auto px-6">
           <nav className="text-xs text-white/60 flex items-center gap-1" data-testid="guide-breadcrumb">
             <Link to="/" className="hover:text-[#D4A94A]">Home</Link><ChevronRight className="w-3 h-3" />
             <Link to="/guides" className="hover:text-[#D4A94A]">Guides</Link>

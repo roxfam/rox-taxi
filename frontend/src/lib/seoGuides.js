@@ -3,6 +3,7 @@ export const GUIDES = [
   {
     slug: "nassau-airport-taxi",
     keyword: "Nassau airport taxi",
+    imageAlt: "Aerial view of Nassau, Bahamas, with turquoise water around New Providence",
     title: "Nassau Airport Taxi Guide (LPIA) | Transfers to Hotels & Resorts | Rox Taxi",
     description: "Everything you need to know about getting a taxi from Nassau's Lynden Pindling International Airport (LPIA): how airport transfers work, travel times to Cable Beach, Downtown and Paradise Island, fares, luggage, kids' seats and pre-booking tips.",
     keywords: "Nassau airport taxi, LPIA taxi, Nassau airport transfer, Lynden Pindling airport taxi, airport to Atlantis taxi, airport to Baha Mar taxi, Bahamas airport shuttle",
@@ -73,6 +74,7 @@ export const GUIDES = [
   {
     slug: "atlantis-paradise-island-taxi",
     keyword: "Atlantis taxi",
+    imageAlt: "Atlantis resort towers on Paradise Island, Nassau, framed by palm trees and blue sea",
     title: "Taxi to Atlantis & Paradise Island, Nassau | Rides, Times & Tips | Rox Taxi",
     description: "How to get to Atlantis and Paradise Island by taxi from Nassau airport, the cruise port, Cable Beach and Baha Mar. Travel times, the Paradise Island bridge toll, day passes, beaches and the best way to book.",
     keywords: "Atlantis taxi, taxi to Atlantis Nassau, Paradise Island taxi, Atlantis Bahamas transfer, cruise port to Atlantis, airport to Atlantis, Cabbage Beach taxi",
@@ -130,6 +132,7 @@ export const GUIDES = [
   {
     slug: "nassau-cruise-port-taxi",
     keyword: "Nassau cruise port taxi",
+    imageAlt: "Cruise ships docked at the Nassau cruise port, Prince George Wharf, Bahamas",
     title: "Nassau Cruise Port Taxi & Shore Excursions Guide | Rox Taxi Bahamas",
     description: "Arriving in Nassau by cruise ship? How the Prince George Wharf cruise port works, taxi times to Atlantis, Cable Beach, Blue Lagoon and the beaches, plus shore-tour ideas and tips to get back to your ship on time.",
     keywords: "Nassau cruise port taxi, Prince George Wharf taxi, Nassau shore excursions, cruise port to Atlantis, cruise port to Cable Beach, Nassau cruise day tour, Bahamas shore tours",
@@ -187,6 +190,7 @@ export const GUIDES = [
   {
     slug: "nassau-island-tours",
     keyword: "Nassau island tours",
+    imageAlt: "Colourful shops along a sunny street in Downtown Nassau, Bahamas",
     title: "Nassau Island Tours & Excursions Guide | Best Things to Do | Rox Tours",
     description: "A local guide to the best Nassau island tours and excursions: forts and history, beaches, Atlantis, Blue Lagoon, Ardastra Gardens, Junkanoo culture and food. How to choose a tour and what to bring.",
     keywords: "Nassau island tours, Nassau excursions, things to do in Nassau, Bahamas tours, Nassau sightseeing tour, Blue Lagoon Nassau, Ardastra Gardens, Nassau private tour",
@@ -251,6 +255,7 @@ export const GUIDES = [
   {
     slug: "nassau-car-rental",
     keyword: "Nassau car rental",
+    imageAlt: "Car driving along a palm-lined road with pink bougainvillea in the Bahamas",
     title: "Nassau Car Rental Guide | Renting a Car in the Bahamas | Rox Rentals",
     description: "Thinking of renting a car in Nassau? Driving on the left, licence and age requirements, insurance, parking, roundabouts and where a rental makes sense compared to taxis. Practical tips for New Providence.",
     keywords: "Nassau car rental, rent a car Nassau, Bahamas car rental, car hire Nassau, Nassau airport car rental, driving in Nassau, Bahamas driving tips",
@@ -316,7 +321,11 @@ export const GUIDE_HUB = {
   title: "Nassau Travel Guides | Airport, Atlantis, Cruise Port, Tours & Car Rental | Rox",
   description: "Free local guides for your Nassau, Bahamas trip: airport taxis and transfers, getting to Atlantis and Paradise Island, cruise port shore days, island tours and renting a car.",
   h1: "Nassau Travel Guides",
-  intro: "Practical, local advice for getting around Nassau and New Providence, written by the Rox Taxi Service & Tours team."
+  intro: "Practical, local advice for getting around Nassau and New Providence, written by the Rox Taxi Service & Tours team.",
+  imageAlt: "Calm turquoise water on a white-sand beach in Nassau, Bahamas"
 };
+
+export const guideImage = (slug) => `/images/guides/${slug}.webp`;
+export const guideOgImage = (slug) => `https://roxtaxi.com/images/guides/${slug}-og.jpg`;
 
 export const guideBySlug = (slug) => GUIDES.find((g) => g.slug === slug);

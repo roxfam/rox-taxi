@@ -38,8 +38,8 @@ async function prerenderGuides(shell) {
   fs.copyFileSync(path.resolve(__dirname, "..", "src/lib/seoGuides.js"), tmp);
   const { GUIDES, GUIDE_HUB } = await import(tmp);
   fs.unlinkSync(tmp);
-  const pages = GUIDES.map((g) => ({ path: `/guides/${g.slug}`, title: g.title, description: g.description, keywords: g.keywords, faq: g.faq, body: guideBody(g) }));
-  pages.push({ path: "/guides", title: GUIDE_HUB.title, description: GUIDE_HUB.description, keywords: "", faq: [],
+  const pages = GUIDES.map((g) => ({ og: g.slug, path: `/guides/${g.slug}`, title: g.title, description: g.description, keywords: g.keywords, faq: g.faq, body: guideBody(g) }));
+  pages.push({ og: "hub", path: "/guides", title: GUIDE_HUB.title, description: GUIDE_HUB.description, keywords: "", faq: [],
     body: `<div class="prerendered"><h1>${esc(GUIDE_HUB.h1)}</h1><p>${esc(GUIDE_HUB.intro)}</p><ul>${GUIDES.map((g) => `<li><a href="/guides/${g.slug}"><h2>${esc(g.h1)}</h2><p>${esc(g.description)}</p></a></li>`).join("")}</ul></div>` });
   for (const p of pages) {
     const url = "https://roxtaxi.com" + p.path;
@@ -60,6 +60,9 @@ async function prerenderGuides(shell) {
     h = setTag(h, /<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${url}"/>`);
     h = setTag(h, /<meta name="twitter:title"[^>]*>/, `<meta name="twitter:title" content="${esc(p.title)}"/>`);
     h = setTag(h, /<meta name="twitter:description"[^>]*>/, `<meta name="twitter:description" content="${esc(p.description)}"/>`);
+    const og = `https://roxtaxi.com/images/guides/${p.og}-og.jpg`;
+    h = setTag(h, /<meta property="og:image"[^>]*>/, `<meta property="og:image" content="${og}"/>`);
+    h = setTag(h, /<meta name="twitter:image"[^>]*>/, `<meta name="twitter:image" content="${og}"/>`);
     if (p.faq.length) {
       const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: p.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
       h = h.replace("</head>", `<script type="application/ld+json">${JSON.stringify(ld)}</script></head>`);
