@@ -3,6 +3,7 @@ import { api, money } from "../lib/api";
 import { ArrowRight, ArrowLeftRight, Loader2, CheckCircle2, MapPin, Info, Send } from "lucide-react";
 import { toast } from "sonner";
 import { isQuoteMode } from "./QuoteModeBanner";
+import { PinLocationButtons } from "./PinLocationButtons";
 
 /**
  * Custom route quote — user picks From + To, we call /api/taxi/quote and
@@ -291,7 +292,9 @@ function MultiResult({ multi, onBook }) {
 }
 
 function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
+  const pinned = value && !locations.some((l) => l.tag === value);
   return (
+    <div>
     <label className="block">
       <span className="text-[10px] tracking-[0.28em] uppercase text-[#64748B] font-black mb-2 flex items-center gap-1.5">
         <MapPin className="w-3.5 h-3.5 text-[#D4A94A]" /> {label}
@@ -303,11 +306,14 @@ function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
         className="w-full appearance-none rounded-2xl border border-[#EFE7D5] bg-white px-4 py-3.5 text-sm text-[#0B3B5C] font-semibold focus:border-[#D4A94A] focus:outline-none focus:ring-2 focus:ring-[#D4A94A]/20 cursor-pointer"
       >
         <option value="" disabled>Select a location…</option>
+        {pinned && <option value={value}>{value}</option>}
         {locations.map((l) => (
           <option key={l.tag} value={l.tag} disabled={l.tag === exclude}>{l.label}</option>
         ))}
       </select>
     </label>
+    <PinLocationButtons testid={`quote-${tag}`} onPick={onChange} />
+    </div>
   );
 }
 
