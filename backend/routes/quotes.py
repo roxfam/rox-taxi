@@ -383,14 +383,14 @@ async def send_quote_expiry_reminders() -> int:
                 f"<p>Accept it now to lock in this price and secure your ride.</p>"
                 f"<p style='text-align:center;margin:28px 0'><a href='{link}' style='background:#E86A3C;color:#fff;"
                 f"text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:bold'>Accept my quote</a></p>"
-                f"<p style='color:#64748B;font-size:12px'>Nothing has been booked or charged yet. After it expires you'll need a new quote.</p></div>")
+                f"<p style='color:#64748B;font-size:12px'>Nothing has been booked or charged yet. Unbooked quotes are removed when they expire, so you'd need a new quote after that.</p></div>")
         rep = {"email": None, "text": None}
         try:
             if q.get("customer_email"):
                 rep["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"Last chance: your Rox quote {q['id']} expires soon", html)
             if q.get("customer_phone"):
                 rep["text"] = await asyncio.to_thread(send_sms, q["customer_phone"],
-                                                      f"Rox: Hi {first}, your quote {q['id']} expires {q.get('expires_label', 'soon')}. Accept it now: {link}")
+                                                      f"Rox: Hi {first}, your quote {q['id']} (${float(q.get('total') or 0):.2f}) expires {q.get('expires_label', 'soon')} and will be removed. Book it now: {link}")
             sent += 1
         except Exception as e:  # noqa: BLE001
             logging.warning("quote expiry reminder err: %s", e)

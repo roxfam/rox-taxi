@@ -77,7 +77,7 @@ crons:
     enabled: true
 
   - name: send-quote-expiry-reminders
-    description: "Every 30 min: open quotes expiring within 6h get one last-chance email with the accept link. Idempotent per validity window via `expiry_reminded_for`."
+    description: "Every 30 min: open quotes expiring within 6h get one last-chance email + text with the book link. Idempotent per validity window via `expiry_reminded_for`."
     cron: "*/30 * * * *"
     endpoint: "{{BASE_URL}}/api/cron/send-quote-expiry-reminders"
     method: POST

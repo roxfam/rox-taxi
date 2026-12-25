@@ -1156,6 +1156,9 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Payment requests + full editing (2026-12-23): editing a PAID booking's total adds the difference to balance_due ("Balance owed" + "Request $X balance" in BookingDetailModal). New POST /api/admin/payment-requests (amount, reason, optional booking number, guest contact, email/text) creates a PR###### payable doc (source payment_request) paid on /pay/{id} by card/PayPal/Zelle; linked requests logged on the parent booking and, once paid (Stripe _mark_paid or Zelle approve), lower its balance (credit_parent_for_request). Admin "$ Request payment" button (also for phone-in guests with no booking). Booked quotes are editable and sync to their booking (quotes._sync_booking; total change = delta). Custom taxi base $18 + $2/km (geo.CUSTOM_BASE_USD, site_config migration, custom-ride description). Letterhead also on /pay page (components/CompanyLetterhead.jsx). Tested iteration_53.
 - Payment requests list (2026-12-23): /admin/quotes → PaymentRequestsPanel (filter all/unpaid/paid, outstanding total, Resend = POST /api/admin/payment-requests/{id}/resend email+text, Open link, New request).
 - Quote auto-expiry delete (2026-12-23): quotes not turned into a booking are deleted as soon as their 48h validity ends (purge_old_quotes, cron purge-old-quotes every 10 min); booked quotes kept. Guest opening a deleted quote link sees "This quote has expired… get a fresh one".
+- Quote expiry reminder (2026-12-25): already-built cron send-quote-expiry-reminders (every 30 min, 6h before expiry, email + SMS once per validity window); copy now says unbooked quotes are removed at expiry and SMS includes the price.
+- Christmas/New Year flyers (2026-12-25): /frontend/public/flyers/rox-christmas-flyer-square.jpg (Facebook post / WhatsApp chat) and rox-christmas-flyer-story.jpg (WhatsApp status / FB story), AI-generated.
+
 
 
 
