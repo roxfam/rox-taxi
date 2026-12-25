@@ -1,4 +1,11 @@
 crons:
+  - name: send-holiday-flyer
+    description: "While holiday flyer auto-send is on in admin, emails and texts the holiday flyer once to any guest who has booked and hasn't received it yet. Runs every 30 min."
+    cron: "*/30 * * * *"
+    endpoint: "{{BASE_URL}}/api/cron/send-holiday-flyer"
+    method: POST
+    enabled: true
+
   - name: sync-google-reviews
     description: "Pulls the latest Google Business reviews via Places API every hour so the homepage rotator always has a fresh pool of 4+ star quotes."
     cron: "0 * * * *"

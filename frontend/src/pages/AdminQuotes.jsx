@@ -5,6 +5,7 @@ import { isAdminAuthed, adminLogout } from "../lib/api";
 import QuotesPanel from "./admin/QuotesPanel";
 import InvoicesPanel from "./admin/InvoicesPanel";
 import PaymentRequestsPanel from "./admin/PaymentRequestsPanel";
+import HolidayFlyerPanel from "./admin/HolidayFlyerPanel";
 
 export default function AdminQuotes() {
   const nav = useNavigate();
@@ -34,6 +35,7 @@ export default function AdminQuotes() {
         </div>
       </header>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pb-12">
+        <HolidayFlyerPanel />
         <QuotesPanel />
         <PaymentRequestsPanel />
         <InvoicesPanel />

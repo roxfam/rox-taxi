@@ -7365,6 +7365,9 @@ gift_redeem_module.configure(db=db, now_iso=now_iso, mark_paid=payments_module._
 api_router.include_router(gift_redeem_module.router)
 quotes_module.configure(db=db, now_iso=now_iso, create_booking=create_booking, booking_model=BookingCreate, require_admin=require_admin)
 api_router.include_router(quotes_module.router)
+from routes import holiday_flyer as holiday_flyer_module  # noqa: E402
+holiday_flyer_module.configure(db=db, now_iso=now_iso, require_admin=require_admin)
+api_router.include_router(holiday_flyer_module.router)
 
 # Wire up the gallery router — has specific /admin/gallery/* routes that must
 # also beat routes/admin.py's catch-all /admin/{kind} pattern.
