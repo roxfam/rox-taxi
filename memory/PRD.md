@@ -1158,6 +1158,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Quote auto-expiry delete (2026-12-23): quotes not turned into a booking are deleted as soon as their 48h validity ends (purge_old_quotes, cron purge-old-quotes every 10 min); booked quotes kept. Guest opening a deleted quote link sees "This quote has expired… get a fresh one".
 - Quote expiry reminder (2026-12-25): already-built cron send-quote-expiry-reminders (every 30 min, 6h before expiry, email + SMS once per validity window); copy now says unbooked quotes are removed at expiry and SMS includes the price.
 - Christmas/New Year flyers (2026-12-25): /frontend/public/flyers/rox-christmas-flyer-square.jpg (Facebook post / WhatsApp chat) and rox-christmas-flyer-story.jpg (WhatsApp status / FB story), AI-generated.
+- Mackey Street Airbnb (2026-12-25): geo.NASSAU_PLACES "Mackey Street Airbnb (Mackey St, Nassau)" 25.0745,-77.3287 (aliases mackey st / macket street / mackay street) — distance-priced pickup & drop-off ($18 + $2/km). E.g. → LPIA 17.9 km $54, → Downtown 1.9 km $22, → Atlantis 2.4 km $23, → Baha Mar 10.6 km $39.
+
 
 
 

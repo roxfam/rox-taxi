@@ -13,7 +13,7 @@ import { SeoFaq } from "../components/SeoFaq";
 
 const TAXI_FAQS = [
   ["How much is a taxi from Nassau airport (LPIA)?", "Fixed routes start from $35 to Cable Beach and the West Bay hotels. Any other pickup or drop-off in Nassau is priced by distance: a $18 base plus $2 per km, with the $2 Paradise Island bridge toll added only when you cross the bridge."],
-  ["Do you pick up from Airbnbs and neighbourhoods, not just hotels?", "Yes — choose from popular Airbnb and vacation-rental areas such as Sears Hill, Sea Breeze, Emerald Wave and West Wind Club on West Bay Street, Love Beach, Old Fort Bay, Lyford Cay and Paradise Island, or type your own address and see the fare instantly."],
+  ["Do you pick up from Airbnbs and neighbourhoods, not just hotels?", "Yes — choose from popular Airbnb and vacation-rental areas such as Sears Hill, Sea Breeze, Emerald Wave and West Wind Club on West Bay Street, Mackey Street Airbnb rentals, Love Beach, Old Fort Bay, Lyford Cay and Paradise Island, or type your own address and see the fare instantly."],
   ["Is there a round-trip taxi price in Nassau?", "Tick Round trip and the return fare is added automatically — online bookings also save 10% on the return leg."],
   ["What do I get on an airport-to-hotel ride?", "Complimentary snacks and bottled water, plus an optional free 15-minute stop to pick up drinks on the way; extra stop time is $1 per minute."],
   ["Can you take us to the Blue Lagoon Island ferry?", "Yes — we drop guests at the Paradise Island Ferry Terminal (One Marina Drive) for Dolphin Encounters and Blue Lagoon beach days, priced by distance."],
@@ -495,7 +495,7 @@ export default function Taxi() {
         />
       )}
       <SeoFaq testid="taxi-faq" eyebrow="Nassau taxi FAQ" title="Taxi fares & rides around Nassau, Bahamas" faqs={TAXI_FAQS}
-        intro="Rox Taxi Service runs licensed 24/7 taxis across New Providence and Paradise Island — LPIA airport transfers, Nassau cruise port (Prince George Wharf) pickups, Atlantis, Baha Mar, Cable Beach, Downtown Nassau, Sears Hill, Sea Breeze, Emerald Wave and West Wind Club on West Bay Street, Love Beach, Old Fort Bay, Lyford Cay, Airbnbs and vacation rentals, and the Paradise Island ferry terminal for Blue Lagoon Island and Dolphin Encounters." />
+        intro="Rox Taxi Service runs licensed 24/7 taxis across New Providence and Paradise Island — LPIA airport transfers, Nassau cruise port (Prince George Wharf) pickups, Atlantis, Baha Mar, Cable Beach, Downtown Nassau, Sears Hill, Sea Breeze, Emerald Wave and West Wind Club on West Bay Street, Mackey Street Airbnb rentals, Love Beach, Old Fort Bay, Lyford Cay, Airbnbs and vacation rentals, and the Paradise Island ferry terminal for Blue Lagoon Island and Dolphin Encounters." />
 
     </div>
   );
