@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, money } from "../lib/api";
-import { splitPlaces } from "../lib/placeGroups";
+import { splitPlaces, matchesPlace } from "../lib/placeGroups";
+import PlaceSearch from "./PlaceSearch";
 import { ArrowRight, ArrowLeftRight, Loader2, CheckCircle2, MapPin, Info, Send } from "lucide-react";
 import { toast } from "sonner";
 import { isQuoteMode } from "./QuoteModeBanner";
@@ -294,7 +295,14 @@ function MultiResult({ multi, onBook }) {
 
 function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
   const pinned = value && !locations.some((l) => l.tag === value);
-  const { popular, rentals } = useMemo(() => splitPlaces(locations, (l) => l.label), [locations]);
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => locations.filter((l) => l.tag === value || matchesPlace(l.label, q, l.keywords)), [locations, q, value]);
+  const { popular, rentals } = useMemo(() => splitPlaces(shown, (l) => l.label), [shown]);
+  const matchCount = locations.filter((l) => matchesPlace(l.label, q, l.keywords)).length;
+  const pickFirst = () => {
+    const first = [...popular, ...rentals].find((l) => l.tag !== exclude && matchesPlace(l.label, q, l.keywords));
+    if (first) { onChange(first.tag); setQ(""); }
+  };
   const opt = (l) => <option key={l.tag} value={l.tag} disabled={l.tag === exclude}>{l.label}</option>;
   return (
     <div>
@@ -302,15 +310,16 @@ function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
       <span className="text-[10px] tracking-[0.28em] uppercase text-[#64748B] font-black mb-2 flex items-center gap-1.5">
         <MapPin className="w-3.5 h-3.5 text-[#D4A94A]" /> {label}
       </span>
+      <PlaceSearch value={q} onChange={setQ} onEnter={pickFirst} count={matchCount} testid={`quote-${tag}`} />
       <select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => { onChange(e.target.value); setQ(""); }}
         data-testid={`quote-${tag}-select`}
         className="w-full appearance-none rounded-2xl border border-[#EFE7D5] bg-white px-4 py-3.5 text-sm text-[#0B3B5C] font-semibold focus:border-[#D4A94A] focus:outline-none focus:ring-2 focus:ring-[#D4A94A]/20 cursor-pointer"
       >
         <option value="" disabled>Select a location…</option>
         {pinned && <option value={value}>{value}</option>}
-        <optgroup label="Popular places" data-testid={`quote-${tag}-group-popular`}>{popular.map(opt)}</optgroup>
+        {popular.length > 0 && <optgroup label="Popular places" data-testid={`quote-${tag}-group-popular`}>{popular.map(opt)}</optgroup>}
         {rentals.length > 0 && (
           <optgroup label="Airbnb & Rentals" data-testid={`quote-${tag}-group-rentals`}>{rentals.map(opt)}</optgroup>
         )}

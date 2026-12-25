@@ -1170,6 +1170,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Guide photos (2026-12-25): /public/images/guides/{slug}.webp (1600x900 hero) + {slug}-og.jpg (1200x630 share image) for each guide and "hub"; sources Pexels/Unsplash (downloaded, not hotlinked). GuidePage/GuidesHub heroes show photo with navy overlay; hub cards have thumbnails; og:image/twitter:image per guide in Seo + prerendered HTML; Article JSON-LD image = og jpg.
 - More Airbnb pickup/drop-off points (2026-12-25): 23 famous vacation-rental complexes/streets added to geo.NASSAU_PLACES (Reef at Atlantis, Harborside, Ocean Club Residences/Estates, PI Beach Club, Sunrise Beach Club, The Pointe, One Cable Beach, Goldwynn, The Grove, Sandyport, Old Fort Bay, Albany, Palm Cay, Montagu Bay, East Bay St, Shirley St, Pinewood, Golden Gates, Gleniston, Imperial Park, Coral Harbour canals, Lyford Cay villas), distance-priced, seeded on startup. VPS: scripts/vps-update.sh (GitHub roxfam/rox-taxi → /home/rox/app/frontend/build + rox-api service); Emergent-hosted downloads removed.
 - Airbnb & Rentals menu group (2026-12-25): lib/placeGroups.js splitPlaces() (label matches /airbnb|vacation rental/) → From/To selects in RouteQuoteWidget and Taxi.jsx booking pickup/drop-off show optgroups "Popular places" and "Airbnb & Rentals" (A–Z).
+- Place search box (2026-12-25): components/PlaceSearch.jsx above each From/To menu (RouteQuoteWidget testids quote-{from,to}-search; booking modal taxi-{pickup,dropoff}-search); lib/placeGroups.matchesPlace (all typed words, accent/apostrophe-insensitive) filters options live, shows "N found", Enter picks first match.
+
 
 
 

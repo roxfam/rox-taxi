@@ -23,7 +23,8 @@ import { PromoPrice } from "../components/PromoPrice";
 import { PinLocationButtons } from "../components/PinLocationButtons";
 import { OnlineSaveBadge } from "../components/OnlineSaveBadge";
 import { AirportPerksBadge, isAirportArrival } from "../components/AirportPerks";
-import { splitPlaces } from "../lib/placeGroups";
+import { splitPlaces, matchesPlace } from "../lib/placeGroups";
+import PlaceSearch from "../components/PlaceSearch";
 
 /**
  * Popular Nassau destinations. Each entry is mapped to the taxi service that
@@ -543,8 +544,17 @@ function StopsEditor({ form, setForm, options }) {
 function LocationSelect({ label, icon, value, onChange, options, placeholder, testid }) {
   const preset = options.includes(value);
   const [mode, setMode] = useState(!value || preset ? "preset" : "custom");
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => options.filter((o) => o === value || matchesPlace(o, q)), [options, q, value]);
+  const matchCount = options.filter((o) => matchesPlace(o, q)).length;
+  const pickFirst = () => {
+    const { popular, rentals } = splitPlaces(options.filter((o) => matchesPlace(o, q)));
+    const first = popular[0] || rentals[0];
+    if (first) { onChange(first); setQ(""); }
+  };
 
   const handleSelect = (v) => {
+    setQ("");
     if (v === "__custom__") {
       setMode("custom");
       onChange("");
@@ -562,6 +572,7 @@ function LocationSelect({ label, icon, value, onChange, options, placeholder, te
 
       {mode === "preset" ? (
         <div className="relative">
+          <PlaceSearch value={q} onChange={setQ} onEnter={pickFirst} count={matchCount} testid={testid} />
           <select
             value={preset ? value : ""}
             onChange={(e) => handleSelect(e.target.value)}
@@ -570,17 +581,17 @@ function LocationSelect({ label, icon, value, onChange, options, placeholder, te
           >
             <option value="" disabled>{placeholder}</option>
             {(() => {
-              const { popular, rentals } = splitPlaces(options);
+              const { popular, rentals } = splitPlaces(shown);
               return (
                 <>
-                  <optgroup label="Popular places">{popular.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>
+                  {popular.length > 0 && <optgroup label="Popular places">{popular.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>}
                   {rentals.length > 0 && <optgroup label="Airbnb & Rentals">{rentals.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>}
                 </>
               );
             })()}
             <option value="__custom__">Other — type a custom address…</option>
           </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94a3b8]" />
+          <ChevronDown className="pointer-events-none absolute right-3 bottom-3.5 w-4 h-4 text-[#94a3b8]" />
         </div>
       ) : (
         <div className="flex gap-2 items-start">
