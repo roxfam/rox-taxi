@@ -12,6 +12,7 @@ import TimelineEditor from "./TimelineEditor";
 import BookingEditForm from "./BookingEditForm";
 import GuestHistory from "./GuestHistory";
 import PaymentRequestDialog from "./PaymentRequestDialog";
+import SavePickupSpotDialog from "./SavePickupSpotDialog";
 import { Pencil, UserCheck } from "lucide-react";
 
 /**
@@ -41,6 +42,7 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
   const booking = edited || bookingProp;
   const [editing, setEditing] = useState(initialEdit);
   const [payReq, setPayReq] = useState(null);
+  const [saveSpot, setSaveSpot] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [payEmailOpen, setPayEmailOpen] = useState(false);
@@ -215,6 +217,7 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
           )}
 
           {payReq && <PaymentRequestDialog initial={payReq} onClose={() => setPayReq(null)} onSent={() => onChanged?.()} />}
+          {saveSpot && <SavePickupSpotDialog booking={booking} onClose={() => setSaveSpot(false)} />}
 
           <GuestHistory bookingId={bid} />
 
@@ -235,6 +238,9 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
           {(booking.pickup_location || booking.dropoff_location) && (
             <InfoCard title="Route">
               {booking.pickup_location && <Row icon={MapPin} label="Pickup">{booking.pickup_location}</Row>}
+              {booking.pickup_location && (
+                <button type="button" onClick={() => setSaveSpot(true)} className="ml-6 mb-1 text-[11px] font-bold text-[#E86A3C] underline" data-testid="booking-detail-save-spot">Save as Airbnb pickup spot</button>
+              )}
               {booking.dropoff_location && <Row icon={MapPin} label="Drop">{booking.dropoff_location}</Row>}
               {booking.dropoff_time && <Row icon={MapPin} label="Drop-off time">{booking.dropoff_time}</Row>}
               {booking.round_trip && (

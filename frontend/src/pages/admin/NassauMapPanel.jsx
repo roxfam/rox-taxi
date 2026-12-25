@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
+import SavePickupSpotDialog from "./SavePickupSpotDialog";
 
 const EMPTY = { name: "", lat: "", lng: "", aliases: "", active: true };
 const errMsg = (e, d) => e?.response?.data?.detail || d;
@@ -123,6 +124,7 @@ export default function NassauMapPanel() {
   const [places, setPlaces] = useState([]);
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState("");
+  const [airbnb, setAirbnb] = useState(false);
   const load = () => api.get("/admin/nassau-places").then((r) => setPlaces(r.data || [])).catch(() => toast.error("Couldn't load map places"));
   useEffect(() => { load(); }, []);
   const remove = async (p) => {
@@ -148,9 +150,11 @@ export default function NassauMapPanel() {
           <div className="flex gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places" className="border rounded-md px-2 py-1.5 text-sm" data-testid="place-search-input" />
             <button onClick={() => setEditing({ ...EMPTY })} className="px-3 py-1.5 rounded-md bg-[#E86A3C] text-white text-sm" data-testid="place-add-btn">+ Add place</button>
+            <button onClick={() => setAirbnb(true)} className="px-3 py-1.5 rounded-md bg-[#0B3B5C] text-white text-sm" data-testid="place-add-airbnb-btn">+ Add Airbnb spot</button>
           </div>
         </div>
         {editing && <PlaceForm key={editing.id || "new"} value={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+        {airbnb && <SavePickupSpotDialog onClose={() => { setAirbnb(false); load(); }} />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="places-table">
             <thead><tr className="text-left text-xs text-[#64748B]"><th className="py-2">Place</th><th className="hidden md:table-cell">Also matches</th><th>Map pin</th><th>Status</th><th /></tr></thead>
