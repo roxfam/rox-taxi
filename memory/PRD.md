@@ -1160,6 +1160,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Christmas/New Year flyers (2026-12-25): /frontend/public/flyers/rox-christmas-flyer-square.jpg (Facebook post / WhatsApp chat) and rox-christmas-flyer-story.jpg (WhatsApp status / FB story), AI-generated.
 - Mackey Street Airbnb (2026-12-25): geo.NASSAU_PLACES "Mackey Street Airbnb (Mackey St, Nassau)" 25.0745,-77.3287 (aliases mackey st / macket street / mackay street) — distance-priced pickup & drop-off ($18 + $2/km). E.g. → LPIA 17.9 km $54, → Downtown 1.9 km $22, → Atlantis 2.4 km $23, → Baha Mar 10.6 km $39.
 - Hero + flyers (2026-12-25): home hero title back to "Happy Holidays." (no Merry Christmas, no New Year line); subtitle "Happy holidays and a joyful New Year…". Final social flyers with real logo composited + small presents: /frontend/public/flyers/rox-holiday-flyer-square.jpg and rox-holiday-flyer-story.jpg (older drafts in same folder).
+- Airbnb areas (2026-12-25): 19 more distance-priced places in geo.NASSAU_PLACES ("(Airbnb area)": Caves Heights, Vista Marina, Rock Point, Charlotteville, Westward Villas, Lake Cunningham, Stapledon Gardens, Chippingham, Palmdale, Centreville/Collins Ave, Highland Park, Blair Estates, Camperdown, Elizabeth Estates, South Beach, Venetia/Bel-Air, Love Beach Condos, Cable Beach Condos, Paradise Island Airbnb (Harbour Dr)). $18 + $2/km, 5% processing fee at checkout (site_config.processing_fee_pct).
+
 
 
 

@@ -110,6 +110,26 @@ NASSAU_PLACES = [
     ("Port New Providence (vacation rentals)", 25.0380, -77.2790, ["port new providence"], False),
     ("Bayview Village (Paradise Island)", 25.0855, -77.3110, ["bayview village", "bay view village"], False),
     ("Paradise Harbour Club (Paradise Island)", 25.0840, -77.2960, ["paradise harbour"], False),
+    # Popular Airbnb / vacation-rental neighbourhoods (distance-priced)
+    ("Caves Heights (Airbnb area)", 25.0690, -77.4580, ["caves heights", "the caves"], False),
+    ("Vista Marina (Airbnb area)", 25.0750, -77.4620, ["vista marina"], False),
+    ("Rock Point (Airbnb area)", 25.0710, -77.4880, ["rock point"], False),
+    ("Charlotteville (Airbnb area)", 25.0670, -77.5110, ["charlotteville"], False),
+    ("Westward Villas (Airbnb area)", 25.0450, -77.4250, ["westward villas"], False),
+    ("Lake Cunningham (Airbnb area)", 25.0480, -77.4000, ["lake cunningham"], False),
+    ("Stapledon Gardens (Airbnb area)", 25.0560, -77.3790, ["stapledon"], False),
+    ("Chippingham (Airbnb area)", 25.0700, -77.3700, ["chippingham"], False),
+    ("Palmdale (Airbnb area)", 25.0680, -77.3460, ["palmdale"], False),
+    ("Centreville / Collins Avenue (Airbnb area)", 25.0690, -77.3360, ["centreville", "collins avenue", "collins ave"], False),
+    ("Highland Park (Airbnb area)", 25.0590, -77.3340, ["highland park"], False),
+    ("Blair Estates (Airbnb area)", 25.0650, -77.3000, ["blair estates", "blair"], False),
+    ("Camperdown (Airbnb area)", 25.0480, -77.3050, ["camperdown"], False),
+    ("Elizabeth Estates (Airbnb area)", 25.0480, -77.2770, ["elizabeth estates"], False),
+    ("South Beach (Airbnb area)", 25.0080, -77.3450, ["south beach"], False),
+    ("Venetia Estates / Bel-Air (Airbnb area)", 24.9990, -77.4500, ["venetia", "bel-air", "bel air estates"], False),
+    ("Love Beach Condos (Airbnb area)", 25.0765, -77.4680, ["love beach condo", "love beach condos"], False),
+    ("Cable Beach Condos (Airbnb area)", 25.0798, -77.3990, ["cable beach condo", "cable beach condos", "cable beach airbnb"], False),
+    ("Paradise Island Airbnb (Harbour Drive)", 25.0853, -77.3230, ["paradise island airbnb", "harbour drive"], False),
 ]
 
 
