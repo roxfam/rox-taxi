@@ -44,6 +44,13 @@ async function prerenderGuides(shell) {
   for (const p of pages) {
     const url = "https://roxtaxi.com" + p.path;
     let h = shell.replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/?>/g, "");
+    h = h.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (m, txt) => {
+      try {
+        const base = JSON.parse(txt);
+        base["@graph"] = (base["@graph"] || []).filter((n) => !["FAQPage", "BreadcrumbList"].includes(n["@type"]));
+        return `<script type="application/ld+json">${JSON.stringify(base)}</script>`;
+      } catch { return m; }
+    });
     h = setTag(h, /<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`);
     h = setTag(h, /<meta name="description"[^>]*>/, `<meta name="description" content="${esc(p.description)}"/>`);
     if (p.keywords) h = setTag(h, /<meta name="keywords"[^>]*>/, `<meta name="keywords" content="${esc(p.keywords)}"/>`);

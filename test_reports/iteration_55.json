@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of new SEO guide pages and the perf regressions, plus a curl of the sitemap. Everything requested works. /guides hub shows its title and 6 cards with the right hrefs (the travel card goes to /travel-to-nassau). All 5 /guides/<slug> pages render: 1 h1, 5-6 sections, 4 FAQ details that open on click, 3 related guide links, 5 plan links (taxi/tours/rentals/travel-to-nassau/cruise-schedule) that navigate correctly, and a hero CTA pointing to /taxi, /tours or /rentals as specified. Each page has a unique title and description, canonical https://roxtaxi.com/guides/<slug>, and Article+FAQPage+BreadcrumbList JSON-LD (~500-530 words rendered each). /guides/foo redirects to /guides. The footer-guides-link goes to /guides. The sitemap includes /guides plus all 5 slugs. Regressions pass: the home hero carousel auto-rotates every 10s (holiday lead slide alternates) and the next button works. Logos are logo-gold.webp / logo-white.webp at 480px natural width, shown at 120px or less, so they stay crisp at 2x DPR. In home-price-checker, LPIA to Cruise Port shows $40 and 'Book this route' goes to /taxi with the booking modal prefilled. /rate, /rate?b=fake and /booking/<id>/pass load their lazy chunks and show graceful 'Booking not found' states. /login and /signup render. For a logged-in customer with an incomplete profile, the lazy CompleteProfileModal appears on home and closes cleanly. Mobile 390px: no horizontal overflow on the hub or any guide page (scrollWidth=390). No page errors were seen anywhere.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Guide pages (SEO)", "issues": ["The static homepage JSON-LD from public/index.html (LocalBusiness, TaxiService, BreadcrumbList, WebSite, FAQPage) stays in the head on /guides/* pages. Each guide therefore has 2 FAQPage and 2 BreadcrumbList blocks, one of them with homepage content. Google Rich Results can flag a duplicate FAQPage, and the homepage breadcrumb conflicts with the guide breadcrumb. Remove or replace the base FAQPage/BreadcrumbList scripts when Seo injects page-level JSON-LD, and in the prerendered HTML too."]},
+      {"screen": "CompleteProfileModal (pre-existing)", "issues": ["The Arriving/Leaving fields use the browser's native date picker (mm/dd/yyyy) instead of the shadcn calendar used elsewhere."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional SEO polish: on guide pages, de-duplicate the homepage FAQPage/BreadcrumbList JSON-LD inherited from index.html (also in the prerendered build/guides/*/index.html)."
+  ],
+  "critical_code_review_comments": [
+    "GuidePage: the Section paragraph key uses p.slice(0,24), so two paragraphs that start with the same 24 characters would get the same key. Use the index instead.",
+    "GuideRelated: guide-link-travel-to-nassau and guide-link-cruise-schedule test ids come from the path. Fine, just noting them for future tests.",
+    "datePublished/dateModified are hardcoded to 2026-12-25. Update dateModified when content changes."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (sitemap only)", "frontend": "100%"},
+  "seed_data_creation": "To test CompleteProfileModal, I temporarily inserted user TEST_guides_user_iter55 and its user_sessions row directly into Mongo, because customer email login needs a CAPTCHA. Both were deleted by id afterwards. No bookings were created and no messages were sent.",
+  "test_credentials": "Customer login-email is CAPTCHA-protected, so automated login with test.customer@example.com fails with 400. To test as a customer, inject a session via the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Guide content lives in frontend/src/lib/seoGuides.js (5 slugs). Testids: guides-hub-title, guides-card-<slug|travel>, guide-title, guide-section-N, guide-faq, guide-related-<slug>, guide-link-<path>, guide-hero-cta, footer-guides-link. Home price checker: home-price-checker > quote-from-select / quote-to-select / quote-book-btn. The hero carousel pauses while the mouse is over hero-section, so keep the mouse away when testing auto-rotation."
+}

@@ -86,7 +86,22 @@ export default function Seo({
     // remove exactly this page's node on unmount without touching the
     // homepage LocalBusiness/FAQ graph in index.html.
     let ldEl;
+    let baseEl;
+    let baseText;
     if (jsonLd) {
+      // Drop homepage FAQ/breadcrumb nodes from the base graph so the page's own ones aren't duplicated.
+      const own = JSON.stringify(jsonLd);
+      baseEl = document.head.querySelector('script[type="application/ld+json"]:not([data-seo-route])');
+      if (baseEl && /"(FAQPage|BreadcrumbList)"/.test(own)) {
+        try {
+          baseText = baseEl.textContent;
+          const base = JSON.parse(baseText);
+          if (Array.isArray(base["@graph"])) {
+            base["@graph"] = base["@graph"].filter((n) => !own.includes(`"${n["@type"]}"`) || !["FAQPage", "BreadcrumbList"].includes(n["@type"]));
+            baseEl.textContent = JSON.stringify(base);
+          }
+        } catch { baseText = undefined; }
+      }
       ldEl = document.createElement("script");
       ldEl.setAttribute("type", "application/ld+json");
       ldEl.setAttribute("data-seo-route", canonical || title || "route");
@@ -95,6 +110,7 @@ export default function Seo({
     }
     return () => {
       if (ldEl && ldEl.parentNode) ldEl.parentNode.removeChild(ldEl);
+      if (baseEl && baseText !== undefined) baseEl.textContent = baseText;
     };
   }, [title, description, canonical, keywords, ogImage, jsonLd]);
 
