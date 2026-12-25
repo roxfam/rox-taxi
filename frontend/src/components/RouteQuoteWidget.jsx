@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, money } from "../lib/api";
+import { splitPlaces } from "../lib/placeGroups";
 import { ArrowRight, ArrowLeftRight, Loader2, CheckCircle2, MapPin, Info, Send } from "lucide-react";
 import { toast } from "sonner";
 import { isQuoteMode } from "./QuoteModeBanner";
@@ -293,6 +294,8 @@ function MultiResult({ multi, onBook }) {
 
 function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
   const pinned = value && !locations.some((l) => l.tag === value);
+  const { popular, rentals } = useMemo(() => splitPlaces(locations, (l) => l.label), [locations]);
+  const opt = (l) => <option key={l.tag} value={l.tag} disabled={l.tag === exclude}>{l.label}</option>;
   return (
     <div>
     <label className="block">
@@ -307,9 +310,10 @@ function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
       >
         <option value="" disabled>Select a location…</option>
         {pinned && <option value={value}>{value}</option>}
-        {locations.map((l) => (
-          <option key={l.tag} value={l.tag} disabled={l.tag === exclude}>{l.label}</option>
-        ))}
+        <optgroup label="Popular places" data-testid={`quote-${tag}-group-popular`}>{popular.map(opt)}</optgroup>
+        {rentals.length > 0 && (
+          <optgroup label="Airbnb & Rentals" data-testid={`quote-${tag}-group-rentals`}>{rentals.map(opt)}</optgroup>
+        )}
       </select>
     </label>
     <PinLocationButtons testid={`quote-${tag}`} onPick={onChange} />

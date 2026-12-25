@@ -23,6 +23,7 @@ import { PromoPrice } from "../components/PromoPrice";
 import { PinLocationButtons } from "../components/PinLocationButtons";
 import { OnlineSaveBadge } from "../components/OnlineSaveBadge";
 import { AirportPerksBadge, isAirportArrival } from "../components/AirportPerks";
+import { splitPlaces } from "../lib/placeGroups";
 
 /**
  * Popular Nassau destinations. Each entry is mapped to the taxi service that
@@ -568,7 +569,15 @@ function LocationSelect({ label, icon, value, onChange, options, placeholder, te
             className="w-full appearance-none rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 pr-10 text-sm text-[#0B3B5C] focus:border-[#D4A94A] focus:outline-none focus:ring-2 focus:ring-[#D4A94A]/20 cursor-pointer"
           >
             <option value="" disabled>{placeholder}</option>
-            {options.map((o) => <option key={o} value={o}>{o}</option>)}
+            {(() => {
+              const { popular, rentals } = splitPlaces(options);
+              return (
+                <>
+                  <optgroup label="Popular places">{popular.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>
+                  {rentals.length > 0 && <optgroup label="Airbnb & Rentals">{rentals.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>}
+                </>
+              );
+            })()}
             <option value="__custom__">Other — type a custom address…</option>
           </select>
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94a3b8]" />
