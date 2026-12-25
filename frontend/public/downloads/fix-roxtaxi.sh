@@ -23,12 +23,26 @@ unzip -q -o /root/roxtaxi-pkg/pkg.zip -d /root/roxtaxi-pkg || fail "Unzip failed
 [ -f /root/roxtaxi-pkg/site/index.html ] || fail "Package is incomplete"
 
 say "Finding the website folder nginx uses for roxtaxi.com"
-WEBROOT=""
-for r in $(nginx -T 2>/dev/null | awk '$1=="root"{gsub(";","",$2); print $2}' | sort -u); do
-  if [ -f "$r/robots.txt" ] && grep -qi "rox" "$r/robots.txt" 2>/dev/null; then WEBROOT="$r"; break; fi
-done
-[ -n "$WEBROOT" ] || WEBROOT=$(nginx -T 2>/dev/null | awk '$1=="root"{gsub(";","",$2); print $2; exit}')
-[ -n "$WEBROOT" ] || fail "Could not find the nginx root folder"
+NGX=$(nginx -T 2>&1)
+echo "$NGX" | grep -qiE "test failed|emerg" && { echo "nginx reports a settings problem:"; echo "$NGX" | grep -iE "emerg|failed" | head -5; }
+WEBROOT="${WEBROOT:-}"
+if [ -z "$WEBROOT" ]; then
+  for r in $(echo "$NGX" | awk '$1=="root"{gsub(";","",$2); print $2}' | sort -u); do
+    if [ -f "$r/robots.txt" ] && grep -qi "rox" "$r/robots.txt" 2>/dev/null; then WEBROOT="$r"; break; fi
+  done
+fi
+if [ -z "$WEBROOT" ]; then
+  # No matching root in nginx settings: look for the folder that holds the live Rox site files.
+  WEBROOT=$(find / -xdev -name robots.txt -not -path "/root/roxtaxi-pkg/*" -not -path "*/node_modules/*" -not -path "/proc/*" 2>/dev/null \
+    | xargs -r grep -li "Rox Taxi Service and Tours" 2>/dev/null | xargs -r -n1 dirname \
+    | grep -vE "/public$|/src$|backup" | head -1)
+fi
+[ -n "$WEBROOT" ] || WEBROOT=$(echo "$NGX" | awk '$1=="root"{gsub(";","",$2); print $2; exit}')
+if [ -z "$WEBROOT" ]; then
+  echo "nginx 'root' and 'proxy_pass' lines found:"
+  echo "$NGX" | grep -E "^\s*(root|proxy_pass|server_name|include)\b" | sort -u | head -20
+  fail "Could not find the website folder. Re-run with:  curl -fsSL <url> | sudo WEBROOT=/path/to/folder bash"
+fi
 echo "Website folder: $WEBROOT"
 
 say "Installing the website (old folder backed up first)"
@@ -61,14 +75,14 @@ echo "Booking system port (from nginx): $PORT"
 systemctl reload nginx
 
 say "Finding the booking system (backend) folder"
-BACKEND=""
-for f in $(find / -xdev -name server.py -path "*backend*" -not -path "/root/roxtaxi-pkg/*" -not -path "*/node_modules/*" -not -path "*/venv/*" 2>/dev/null); do
+BACKEND="${BACKEND:-}"
+for f in $([ -z "$BACKEND" ] && find / -xdev -name server.py -not -path "/root/roxtaxi-pkg/*" -not -path "*/node_modules/*" -not -path "*/venv/*" -not -path "*/site-packages/*" -not -path "/proc/*" 2>/dev/null); do
   d=$(dirname "$f"); if [ -f "$d/.env" ] && grep -q "MONGO_URL" "$d/.env"; then BACKEND="$d"; break; fi
 done
 if [ -z "$BACKEND" ]; then
   echo "No existing backend with a .env file was found."
   echo "Website is installed, but bookings need your backend .env (MONGO_URL, DB_NAME, keys)."
-  fail "Send this log to support: $LOG"
+  fail "Re-run with your backend folder:  curl -fsSL <url> | sudo BACKEND=/path/to/backend bash"
 fi
 echo "Backend folder: $BACKEND"
 
