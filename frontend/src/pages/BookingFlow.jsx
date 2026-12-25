@@ -88,6 +88,9 @@ function isClosedDate(dateStr, days = 1) {
  *  - defaultDays?: number
  *  - onClose: () => void
  */
+// Taxi items that aren't A→B rides; a guest's map pin doesn't switch them to distance pricing (mirrors server NO_PIN_PRICING).
+const NO_PIN_PRICING = ["hourly-charter", "van-group", "grocery-run", "city-tour", "blue-hole-roundtrip"];
+
 export default function BookingModal({ item, serviceType, extraFields, defaultDays = 1, initialDropoff = "", initialPickup = "", initialAddonIds = [], initialStops = [], onClose }) {
   // Deep-link support: /taxi?driver=Reagan pre-checks the "Request
   // Reagan" checkbox on the taxi booking modal so guests coming from
@@ -251,7 +254,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const singleFare = Number(item?.price || 0);
   // Per-person taxi routes (beach runs) — fare × pax instead of flat.
   const pinRe = /-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
-  const hasPin = serviceType === "taxi" && (pinRe.test(String(form.pickup_location || "")) || pinRe.test(String(form.dropoff_location || "")));
+  const pinPriceable = !NO_PIN_PRICING.includes(item?.id) && !/hour/i.test(item?.route || "");
+  const hasPin = serviceType === "taxi" && pinPriceable && (pinRe.test(String(form.pickup_location || "")) || pinRe.test(String(form.dropoff_location || "")));
   const isPerPersonTaxi = serviceType === "taxi" && !hasPin && (item?.pricing_mode || "flat").toLowerCase() === "per_person";
   // Round-trip price override — some flat-fare routes ship a specific RT
   // price (e.g. Queen's Staircase $30 RT bundles the driver-wait cost) so

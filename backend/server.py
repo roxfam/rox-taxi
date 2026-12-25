@@ -267,6 +267,8 @@ RENTAL_DISCOUNT_TIERS = [(14, 0.12), (7, 0.07), (5, 0.03)]
 # is a gratuity for the driver). Processing fee is 5% of subtotal+VAT.
 BAHAMAS_VAT_PCT = 0.10           # 10% Bahamas VAT on every order except taxi fares
 PROCESSING_FEE_PCT = 0.05        # 5% payment-processing fee
+# Taxi items that aren't A→B rides, so a guest's map pin doesn't switch them to distance pricing.
+NO_PIN_PRICING = {"hourly-charter", "van-group", "grocery-run", "city-tour", "blue-hole-roundtrip"}
 
 
 def _rental_discount_pct(days: int) -> float:
@@ -3100,7 +3102,8 @@ async def create_booking(req: BookingCreate, request: Request):
         _svc_doc = await db.taxi_services.find_one({"id": req.item_id}) or {}
         _pricing_mode = (_svc_doc.get("pricing_mode") or "flat").lower()
         _per_person_taxi = _pricing_mode == "per_person"
-        _pinned = bool(geo.coords_in(req.pickup_location or "") or geo.coords_in(req.dropoff_location or ""))
+        _pinned = bool(geo.coords_in(req.pickup_location or "") or geo.coords_in(req.dropoff_location or "")) \
+            and req.item_id not in NO_PIN_PRICING and "hour" not in (_svc_doc.get("route") or "").lower()
         if _pinned and _pricing_mode == "per_person":
             _pricing_mode, _per_person_taxi = "distance", False
         if (_pricing_mode == "distance" or _pinned) and not req.stops:
@@ -3174,8 +3177,9 @@ async def create_booking(req: BookingCreate, request: Request):
         # a route can advertise a cheaper round-trip rate (e.g. Paradise →
         # Love Beach: $40 one-way, $35 pp round-trip = $70 for 2).
         if req.round_trip:
-            _rt_override = float(_svc_doc.get("round_trip_price_override") or 0.0) if not _per_person_taxi else 0.0
-            _rt_pp_override = float(_svc_doc.get("round_trip_price_per_pax") or 0.0) if _per_person_taxi else 0.0
+            _dist = booking.get("taxi_pricing_mode") == "distance"
+            _rt_override = float(_svc_doc.get("round_trip_price_override") or 0.0) if not (_per_person_taxi or _dist) else 0.0
+            _rt_pp_override = float(_svc_doc.get("round_trip_price_per_pax") or 0.0) if (_per_person_taxi and not _dist) else 0.0
             if _rt_pp_override > 0:
                 # Per-person round-trip: _rt_pp_override is the per-passenger
                 # round-trip fare. Billed pax respects the 2-pax minimum used

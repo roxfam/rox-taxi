@@ -1,0 +1,43 @@
+{
+  "summary": "Tested Guest Pin Drop end-to-end. Backend: 8/9 pytest pass. custom-quote works with pinned coordinates (25.07,-77.47 -> Downtown = 16.6 km, $51), coordinates outside New Providence are rejected (ok:false), and a booking on airport-nassau with a pinned pickup stores taxi_pricing_mode=distance, distance_km and price=$51 instead of the flat $40 (TEST booking deleted, 0 left). Frontend: drop pin dialog (desktop + 390px) opens, tapping places a marker, coords show, 'Use this spot' fills 'Pinned spot near John F. Kennedy Drive (25.06033, -77.38014)'. With Baha Mar dropoff the line 'Distance fare: 6 km × $2 + $18 base = $30.00' appears and the total ($36.90 = 30 + 18% tip + 5% fee) uses it. Use my location with a Nassau geolocation fills 'Pinned spot near East Bay Street (25.07800, -77.34000)'. An outside location shows the error toast, but that leaves the buttons stuck (bug below). Also found 2 pricing bugs: round-trip routes with an override price, and hourly/van/tour items getting a pin.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/bookings (taxi, pinned + round_trip on route with round_trip_price_override e.g. port-queens-staircase)", "issue": "The distance fare is set as base ($51), but the RT override branch still runs: round_trip_fare_addition = 30 - 51, so the round trip is charged as $30 total (subtotal 30, total 31.50). The frontend shows fare×2 = $102 for the same booking, so the server undercharges and does not match the UI. Fix: when taxi_pricing_mode == 'distance', skip _rt_override and _rt_pp_override (use base*2 less 10%, as in the UI).", "priority": "HIGH"},
+      {"endpoint": "POST /api/bookings (taxi, pinned pickup on non-point-to-point items)", "issue": "Any pin makes ANY taxi item distance-priced: hourly-charter ($55/hr), grocery-run (hourly), van-group ($90, 8 pax) and city-tour ($45 guided tour) all became price $51 / distance 16.6 km in a quote_only check. A pin on an hourly charter or a city tour should not reprice it as an A→B ride. Fix: limit the _pinned override to flat point-to-point routes (exclude hourly/charter/van/tour items, e.g. with a service flag), and mirror this in BookingFlow hasPin/isDistanceRide.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "BookingCreate.customer_phone", "issue": "An empty phone ('') is accepted. The request said 'no phone', so this may be intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PinLocationButtons.use()", "issue": "If 'Use my location' returns a spot outside Nassau, use() shows the toast and returns before setBusy(false). Both buttons for that field stay disabled with the text 'Finding you…' until the modal is reopened (reproduced on the dropoff field at 390px). Fix: call setBusy(false) before the early return.", "selector": "[data-testid='taxi-dropoff-use-location']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Distance quote fallback", "issue": "BookingFlow rawBase uses `distQuote?.fare || item?.price`. If the quote fails or is still loading, the total shows the flat route price, but the server then charges or rejects with the distance fare (400). Submit is guarded by `isDistanceRide && !distQuote?.ok` (line 530), so the risk is a brief misleading total only.", "affected_selectors": ["[data-testid='booking-total']"]}
+    ],
+    "design_issues": [
+      {"screen": "Taxi booking modal header", "issues": ["After a pin is set, the header still shows the flat route price ($40.00) and the route name 'LPIA Airport → Downtown Nassau', while the fare is now $30 by distance. This can confuse guests. Consider swapping or striking out the header price when distance pricing is on.", "Airport-arrival extras (Meet-with-sign at arrivals, drinks stop) still show when the pickup is a pinned Airbnb spot, because they are keyed on item_id."]},
+      {"screen": "Taxi booking modal at 390px", "issues": ["The scroll container is clientWidth 358 but scrollWidth 373, so there is about 15px of horizontal overflow. The email input's right edge is at 389px, and the date/time row is clipped on the right. Probably already there before this feature."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_guest_pin_drop.py", "/app/test_reports/pytest/pytest_pin_drop.xml"],
+  "action_items": [
+    "server.py ~3176: skip round_trip_price_override / round_trip_price_per_pax when booking['taxi_pricing_mode']=='distance' (pinned RT on Queen's Staircase is charged $30 while UI shows $102)",
+    "Limit pin→distance switch to point-to-point flat routes; exclude hourly-charter, grocery-run, van-group, city-tour (backend _pinned + frontend hasPin)",
+    "PinLocationButtons.jsx use(): setBusy(false) before the outside-New-Providence early return",
+    "Optional: update modal header price when distance pricing is active; hide airport-arrival perks when the pickup is a pin"
+  ],
+  "critical_code_review_comments": [
+    "The Nassau bounding box is written twice: inNassau in the frontend and coords_in in geo.py. Keep the two in sync, or let the backend do the check through custom-quote.",
+    "The frontend calls Nominatim reverse geocoding directly with no User-Agent or rate limit. It falls back to a plain label if the call fails, which is fine, but heavy traffic may get the site rate-limited.",
+    "The geo.py docstring says '$15 base' but CUSTOM_BASE_USD is 18. The custom-quote docstring has the same stale value."
+  ],
+  "updated_files": ["/app/backend/tests/test_guest_pin_drop.py"],
+  "success_rate": {"backend": "89% (8/9)", "frontend": "85% (all requested flows work; busy-state bug after outside-location error)"},
+  "seed_data_creation": "One TEST_PinGuest booking was created and then deleted by id (verified 0 left). The other checks used quote_only=true and stored nothing.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_guest_pin_drop.py -n 0. test_pinned_round_trip_override_route fails until the RT override fix lands. The UI pin flow works on /taxi > taxi-book-btn-airport-nassau > taxi-pickup-drop-pin > click the map center > pin-map-use. For geolocation use context.grant_permissions + set_geolocation.",
+  "rca of the issue": "RT override: in server.py the distance block sets base = distance fare, then the later round_trip block still reads _svc_doc.round_trip_price_override (a value priced for the flat fare). It sets addition = override - base, which goes negative when the distance fare is higher than the override. Pin on hourly or tour items: the _pinned check at line 3103 only looks for coordinates in pickup/dropoff and ignores the service type. Stuck busy state: locate() sets busy=true, then use() returns early on the outside check without resetting it."
+}

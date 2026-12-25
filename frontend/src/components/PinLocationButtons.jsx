@@ -24,7 +24,7 @@ export function PinLocationButtons({ onPick, testid }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const use = async (pos) => {
-    if (!inNassau(pos)) { toast.error("That spot is outside New Providence. Pick a spot in Nassau or Paradise Island."); return; }
+    if (!inNassau(pos)) { setBusy(false); toast.error("That spot is outside New Providence. Pick a spot in Nassau or Paradise Island."); return; }
     setBusy(true);
     onPick(await labelFor(pos));
     setBusy(false);
