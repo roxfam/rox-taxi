@@ -719,7 +719,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         <div className="overflow-y-auto p-6 sm:p-8 space-y-5">
           {step === 1 && (
             <>
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Full name *" val={form.customer_name} on={setF("customer_name")} testid="booking-name" />
                 <Field label="Email *" type="email" val={form.customer_email} on={setF("customer_email")} testid="booking-email" />
                 <div>

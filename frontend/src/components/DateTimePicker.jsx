@@ -63,7 +63,7 @@ export function DateTimePicker({ value, onChange, includeTime = true, minDate, t
           <button
             type="button"
             data-testid={`${testid}-trigger`}
-            className={`flex-1 flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm text-left transition-colors ${parsed ? "border-[#E2E8F0] text-[#0B3B5C]" : "border-[#E2E8F0] text-[#94a3b8]"} hover:border-[#D4A94A] focus:outline-none focus:ring-2 focus:ring-[#D4A94A]/20`}
+            className={`flex-1 min-w-0 flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm text-left transition-colors ${parsed ? "border-[#E2E8F0] text-[#0B3B5C]" : "border-[#E2E8F0] text-[#94a3b8]"} hover:border-[#D4A94A] focus:outline-none focus:ring-2 focus:ring-[#D4A94A]/20`}
           >
             <CalendarIcon className="w-4 h-4 shrink-0 text-[#D4A94A]" />
             <span className="truncate">{label}</span>
