@@ -17,6 +17,7 @@ import { SeoContentBlock } from "../components/SeoContentBlock";
 import GoogleReviews from "../components/GoogleReviews";
 import HomeHeroCarousel from "../components/HomeHeroCarousel";
 import QuickBookWidget from "../components/QuickBookWidget";
+import HomePriceChecker from "../components/HomePriceChecker";
 import PackagesStrip from "../components/PackagesStrip";
 import GiftCardPromo from "../components/GiftCardPromo";
 import GuestPhotoMarquee from "../components/GuestPhotoMarquee";
@@ -123,6 +124,7 @@ export default function Home() {
           </>
         )}
       </HomeHeroCarousel>
+      <HomePriceChecker />
       {cfg && isHolidayActive(cfg) && <HolidayTourPicks />}
 
       {/* NASSAU · PARADISE ISLAND CAROUSEL */}

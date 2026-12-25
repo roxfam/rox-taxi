@@ -102,13 +102,13 @@ export default function Taxi() {
       // directly inside its booking flow.
       const bookId = params.get("book");
       if (bookId) {
-        const svc = r.data.find((x) => x.id === bookId);
+        const svc = r.data.find((x) => x.id === bookId) || (window.history.state?.usr?.service?.id === bookId ? window.history.state.usr.service : null);
         if (svc) {
-          setPrefill({ dropoff: "", pickup: "", addonIds: [] });
+          setPrefill({ dropoff: params.get("dropoff") || "", pickup: params.get("pickup") || "", addonIds: [], stops: params.getAll("stop") });
           setSelected(svc);
         }
         // Strip the query so a refresh doesn't re-pop the modal.
-        params.delete("book");
+        ["book", "pickup", "dropoff", "stop"].forEach((k) => params.delete(k));
         setParams(params, { replace: true });
       }
     }).catch(() => {});
