@@ -3100,7 +3100,10 @@ async def create_booking(req: BookingCreate, request: Request):
         _svc_doc = await db.taxi_services.find_one({"id": req.item_id}) or {}
         _pricing_mode = (_svc_doc.get("pricing_mode") or "flat").lower()
         _per_person_taxi = _pricing_mode == "per_person"
-        if _pricing_mode == "distance" and not req.stops:
+        _pinned = bool(geo.coords_in(req.pickup_location or "") or geo.coords_in(req.dropoff_location or ""))
+        if _pinned and _pricing_mode == "per_person":
+            _pricing_mode, _per_person_taxi = "distance", False
+        if (_pricing_mode == "distance" or _pinned) and not req.stops:
             _df = await geo.distance_fare(req.pickup_location or "", req.dropoff_location or "", db)
             if not _df["ok"]:
                 raise HTTPException(400, _df["error"])

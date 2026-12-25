@@ -250,7 +250,9 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const isRoundTrip = serviceType === "taxi" && !!form.round_trip && !hasStops;
   const singleFare = Number(item?.price || 0);
   // Per-person taxi routes (beach runs) — fare × pax instead of flat.
-  const isPerPersonTaxi = serviceType === "taxi" && (item?.pricing_mode || "flat").toLowerCase() === "per_person";
+  const pinRe = /-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
+  const hasPin = serviceType === "taxi" && (pinRe.test(String(form.pickup_location || "")) || pinRe.test(String(form.dropoff_location || "")));
+  const isPerPersonTaxi = serviceType === "taxi" && !hasPin && (item?.pricing_mode || "flat").toLowerCase() === "per_person";
   // Round-trip price override — some flat-fare routes ship a specific RT
   // price (e.g. Queen's Staircase $30 RT bundles the driver-wait cost) so
   // the 10% auto-discount doesn't apply. When set, the RT base is exactly
@@ -300,7 +302,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const perPersonTaxiBase = isPerPersonTaxi
     ? singleFare * perPersonBilledPax
     : null;
-  const isDistanceRide = serviceType === "taxi" && item?.pricing_mode === "distance" && !hasStops;
+  const isDistanceRide = serviceType === "taxi" && (item?.pricing_mode === "distance" || hasPin) && !hasStops;
   const [distQuote, setDistQuote] = useState(null);
   useEffect(() => {
     if (!isDistanceRide) { setDistQuote(null); return undefined; }

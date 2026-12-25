@@ -160,12 +160,26 @@ _PI_WORDS = ("paradise island", "atlantis", "ocean club", "one&only", "one and o
              "comfort suites paradise", "paradise harbour", "paradise beach", "pi bridge", "paradise")
 
 
+_COORD_RE = re.compile(r"(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})")
+
+
+def coords_in(text: str):
+    """(lat, lng) from a guest's pinned location / pasted maps link, if it's on New Providence."""
+    m = _COORD_RE.search(str(text or ""))
+    if not m:
+        return None
+    lat, lng = float(m.group(1)), float(m.group(2))
+    return (lat, lng) if 24.9 <= lat <= 25.15 and -77.6 <= lng <= -77.2 else None
+
+
 def _on_paradise(lat: float, lng: float) -> bool:
     return lat >= 25.083 and -77.345 <= lng <= -77.27
 
 
 def crosses_paradise(*texts) -> bool:
     """True when any pickup / stop / drop-off is on Paradise Island (needs the $2 bridge toll pass)."""
+    if any((c := coords_in(t)) and _on_paradise(*c) for t in texts if t):
+        return True
     words = set(_PI_WORDS)
     for name, lat, lng, aliases, _core in _PLACES:
         if _on_paradise(lat, lng):
@@ -197,6 +211,9 @@ async def seed_places(db) -> None:
 
 
 async def geocode(text: str, db):
+    pin = coords_in(text)
+    if pin:
+        return pin
     hit = _known(text)
     if hit:
         return hit

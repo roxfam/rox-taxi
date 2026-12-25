@@ -20,6 +20,7 @@ const TAXI_FAQS = [
   ["Do you track my flight?", "Yes. Add your flight number and your licensed driver watches it live, so delays and early arrivals are covered at no extra cost."],
 ];
 import { PromoPrice } from "../components/PromoPrice";
+import { PinLocationButtons } from "../components/PinLocationButtons";
 import { OnlineSaveBadge } from "../components/OnlineSaveBadge";
 import { AirportPerksBadge, isAirportArrival } from "../components/AirportPerks";
 
@@ -592,6 +593,7 @@ function LocationSelect({ label, icon, value, onChange, options, placeholder, te
           </button>
         </div>
       )}
+      <PinLocationButtons testid={testid} onPick={(label) => { setMode("custom"); onChange(label); }} />
     </div>
   );
 }
