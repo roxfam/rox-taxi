@@ -297,10 +297,10 @@ function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
   const pinned = value && !locations.some((l) => l.tag === value);
   const [q, setQ] = useState("");
   const shown = useMemo(() => locations.filter((l) => l.tag === value || matchesPlace(l.label, q, l.keywords)), [locations, q, value]);
-  const { popular, rentals } = useMemo(() => splitPlaces(shown, (l) => l.label), [shown]);
+  const { popular, hotels, rentals } = useMemo(() => splitPlaces(shown, (l) => l.label), [shown]);
   const matchCount = locations.filter((l) => matchesPlace(l.label, q, l.keywords)).length;
   const pickFirst = () => {
-    const first = [...popular, ...rentals].find((l) => l.tag !== exclude && matchesPlace(l.label, q, l.keywords));
+    const first = [...popular, ...hotels, ...rentals].find((l) => l.tag !== exclude && matchesPlace(l.label, q, l.keywords));
     if (first) { onChange(first.tag); setQ(""); }
   };
   const opt = (l) => <option key={l.tag} value={l.tag} disabled={l.tag === exclude}>{l.label}</option>;
@@ -320,6 +320,9 @@ function LocationSelect({ label, tag, value, onChange, locations, exclude }) {
         <option value="" disabled>Select a location…</option>
         {pinned && <option value={value}>{value}</option>}
         {popular.length > 0 && <optgroup label="Popular places" data-testid={`quote-${tag}-group-popular`}>{popular.map(opt)}</optgroup>}
+        {hotels.length > 0 && (
+          <optgroup label="Hotels & Resorts" data-testid={`quote-${tag}-group-hotels`}>{hotels.map(opt)}</optgroup>
+        )}
         {rentals.length > 0 && (
           <optgroup label="Airbnb & Rentals" data-testid={`quote-${tag}-group-rentals`}>{rentals.map(opt)}</optgroup>
         )}

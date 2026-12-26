@@ -78,7 +78,7 @@ NASSAU_PLACES = [
     ("Yamacraw Beach", 25.0215, -77.2610, ["yamacraw"], False),
     ("Warwick Paradise Island", 25.0858, -77.3330, ["warwick"], False),
     ("Riu Palace Paradise Island", 25.0870, -77.3150, ["riu"], False),
-    ("One&Only Ocean Club", 25.0880, -77.3035, ["ocean club", "one&only", "one and only"], False),
+    ("One&Only Ocean Club", 25.0880, -77.3035, ["ocean club", "one&only", "one and only", "four seasons"], False),
     ("Hurricane Hole Marina", 25.0838, -77.3290, ["hurricane hole"], False),
     ("Versailles Gardens", 25.0870, -77.3020, ["versailles"], False),
     ("Rawson Square", 25.0777, -77.3412, ["rawson"], False),
@@ -154,6 +154,18 @@ NASSAU_PLACES = [
     ("Imperial Park (Airbnb area)", 25.0540, -77.3140, ["imperial park"], False),
     ("Coral Harbour Canal Homes (Airbnb)", 24.9850, -77.4660, ["coral harbour canal", "coral harbour airbnb"], False),
     ("Lyford Cay Villas (Airbnb)", 25.0195, -77.5180, ["lyford cay villa", "lyford cay airbnb"], False),
+    # Famous hotels (distance-priced). Baha Mar's Grand Hyatt/SLS/Rosewood and the Atlantis towers use the flat-rate Baha Mar / Atlantis stops.
+    ("Comfort Suites Paradise Island (hotel)", 25.0846, -77.3237, ["comfort suites"], False),
+    ("Club Land'Or Resort, Paradise Island (hotel)", 25.0850, -77.3175, ["club land'or", "club landor", "land or"], False),
+    ("Breezes Resort, Cable Beach (hotel)", 25.0800, -77.4210, ["breezes"], False),
+    ("Quality Inn Cable Beach (hotel)", 25.0795, -77.3980, ["quality inn"], False),
+    ("Courtyard by Marriott, Junkanoo Beach (hotel)", 25.0805, -77.3480, ["courtyard", "marriott"], False),
+    ("Towne Hotel, Downtown Nassau", 25.0765, -77.3420, ["towne hotel"], False),
+    ("El Greco Hotel, West Bay Street", 25.0790, -77.3485, ["el greco"], False),
+    ("Ocean Spray Hotel, West Bay Street", 25.0798, -77.3500, ["ocean spray"], False),
+    ("Nassau Harbour Club Hotel & Marina", 25.0792, -77.3170, ["harbour club", "nassau harbour club"], False),
+    ("Orange Hill Beach Inn (hotel)", 25.0700, -77.4790, ["orange hill beach inn", "orange hill inn"], False),
+    ("A Stone's Throw Away (boutique hotel)", 25.0745, -77.4870, ["stones throw", "stone's throw"], False),
 ]
 
 

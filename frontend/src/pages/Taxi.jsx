@@ -548,8 +548,8 @@ function LocationSelect({ label, icon, value, onChange, options, placeholder, te
   const shown = useMemo(() => options.filter((o) => o === value || matchesPlace(o, q)), [options, q, value]);
   const matchCount = options.filter((o) => matchesPlace(o, q)).length;
   const pickFirst = () => {
-    const { popular, rentals } = splitPlaces(options.filter((o) => matchesPlace(o, q)));
-    const first = popular[0] || rentals[0];
+    const { popular, hotels, rentals } = splitPlaces(options.filter((o) => matchesPlace(o, q)));
+    const first = popular[0] || hotels[0] || rentals[0];
     if (first) { onChange(first); setQ(""); }
   };
 
@@ -581,10 +581,11 @@ function LocationSelect({ label, icon, value, onChange, options, placeholder, te
           >
             <option value="" disabled>{placeholder}</option>
             {(() => {
-              const { popular, rentals } = splitPlaces(shown);
+              const { popular, hotels, rentals } = splitPlaces(shown);
               return (
                 <>
                   {popular.length > 0 && <optgroup label="Popular places">{popular.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>}
+                  {hotels.length > 0 && <optgroup label="Hotels & Resorts">{hotels.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>}
                   {rentals.length > 0 && <optgroup label="Airbnb & Rentals">{rentals.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>}
                 </>
               );

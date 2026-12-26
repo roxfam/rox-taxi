@@ -1172,6 +1172,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Airbnb & Rentals menu group (2026-12-25): lib/placeGroups.js splitPlaces() (label matches /airbnb|vacation rental/) → From/To selects in RouteQuoteWidget and Taxi.jsx booking pickup/drop-off show optgroups "Popular places" and "Airbnb & Rentals" (A–Z).
 - Place search box (2026-12-25): components/PlaceSearch.jsx above each From/To menu (RouteQuoteWidget testids quote-{from,to}-search; booking modal taxi-{pickup,dropoff}-search); lib/placeGroups.matchesPlace (all typed words, accent/apostrophe-insensitive) filters options live, shows "N found", Enter picks first match.
 - Booking form phone fit (2026-12-25): BookingFlow.jsx main field grid now grid-cols-1 (minmax(0,1fr)) on mobile; DateTimePicker trigger min-w-0 — fields were 39px wider than the card at 390px. Verified 360/390px: no element overflows the modal.
+- Famous hotels (2026-12-26): 11 hotels added to geo.NASSAU_PLACES (Comfort Suites PI, Club Land'Or, Breezes, Quality Inn Cable Beach, Courtyard Marriott Junkanoo Beach, Towne Hotel, El Greco, Ocean Spray, Nassau Harbour Club, Orange Hill Beach Inn, A Stone's Throw Away) + "four seasons" alias on One&Only Ocean Club. Baha Mar hotels/Atlantis towers stay on flat-rate stops. From/To menus now have a third group "Hotels & Resorts" (placeGroups.isHotel, golf excluded). 144 places.
+
 
 
 
