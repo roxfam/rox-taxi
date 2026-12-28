@@ -782,6 +782,8 @@ async def thank_pay_link_recipients(booking_id: str) -> Optional[dict]:
     total = float(b.get("total") or b.get("price") or 0)
     item = b.get("item_name") or "booking"
     receipt = f"{_site_url()}/api/bookings/{b['id']}/receipt.pdf"
+    from routes.arrival_welcome import _review_url  # noqa: PLC0415
+    review = await _review_url()
     html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A;padding:24px;background:#FAF9F6'>{email_letterhead()}"
             f"<div style='font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#D4A94A;font-weight:800'>Payment received</div>"
             f"<h1 style='font-family:Georgia,serif;color:#0B3B5C;font-size:24px;margin:8px 0'>Thank you, payment received</h1>"
@@ -789,9 +791,15 @@ async def thank_pay_link_recipients(booking_id: str) -> Optional[dict]:
             f"<p><a href='{receipt}' style='display:inline-block;background:#0B3B5C;color:#fff;text-decoration:none;font-weight:bold;"
             f"padding:12px 22px;border-radius:999px'>Download receipt</a></p>"
             f"<p>Thank you for choosing Rox Taxi Service &amp; Tours.</p>"
+            f"<div style='background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:18px;text-align:center;margin:18px 0'>"
+            f"<div style='color:#D4A94A;font-size:20px;letter-spacing:4px'>&#9733;&#9733;&#9733;&#9733;&#9733;</div>"
+            f"<p style='margin:6px 0 14px;color:#0B3B5C'>Enjoyed your ride? A quick Google review helps other visitors find us.</p>"
+            f"<a href='{review}' style='display:inline-block;background:#E86A3C;color:#fff;text-decoration:none;font-weight:bold;"
+            f"padding:12px 24px;border-radius:999px'>Leave us a Google review</a></div>"
             f"<p style='color:#64748B;font-size:12px'>Questions? WhatsApp +1 (242) 432-2587 or reply to this email.</p></div>")
-    text = f"Thank you, payment received: ${total:,.2f} for {first}'s {item} (Booking {b['id']}). Receipt: {receipt}"
-    sms = f"Rox Taxi: Payment received, thank you! ${total:,.2f} for {first}'s {item} (Booking {b['id']}) is paid. Receipt: {receipt}"
+    text = f"Thank you, payment received: ${total:,.2f} for {first}'s {item} (Booking {b['id']}). Receipt: {receipt}\nLeave us a Google review: {review}"
+    sms = (f"Rox Taxi: Payment received, thank you! ${total:,.2f} for {first}'s {item} (Booking {b['id']}) is paid. Receipt: {receipt} "
+           f"Enjoyed it? Leave us a Google review: {review}")
     report = {"email": {e: await asyncio.to_thread(send_email, e, f"Payment received, thank you · Rox booking {b['id']}", html, text, "payment") for e in emails},
               "sms": {p: await asyncio.to_thread(send_sms, p, sms) for p in phones}}
     ok = sum(1 for v in [*report["email"].values(), *report["sms"].values()] if v.get("sent"))

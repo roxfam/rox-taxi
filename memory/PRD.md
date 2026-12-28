@@ -1184,6 +1184,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Extra pay-link text numbers (2026-12-28): admin_text_pay_link(booking_id, body: TextPayIn{extra_phones}, admin=) texts guest + up to 5 extra numbers (normalized/deduped, saved as payment_extra_phones, reused on resends when not supplied; works without guest phone). Payment requests: PaymentRequestIn.extra_phones, ResendIn.extra_phones. UI: "Also text the pay link to" field in PaymentRequestDialog; prompts on "Text pay link" (TextPayLinkButton) and payment-request Resend; extra numbers shown in Payment requests list.
 - Paid thank-you to pay-link recipients (2026-12-28): dayof_reminders.thank_pay_link_recipients(booking_id) — once per booking (pay_link_thanks_sent_at), only if a pay link was emailed/texted; emails guest + payment_extra_emails and texts guest + payment_extra_phones (deduped) with receipt link. Hooked in payments._mark_paid (Stripe), admin Zelle proof approve and zelle-mark-paid.
 - Logo on all quote/invoice emails (2026-12-28): pdf_docs.email_letterhead() (navy band, /logo-email.png, address/phone/email) added to quote email, quote resend link, quote expiry reminder, payment/invoice email, paid thank-you. PDFs and Pay/Quote pages already had the logo letterhead.
+- Google review button in paid thank-you (2026-12-28): email has 5-star card + "Leave us a Google review" button, text includes review link; URL from arrival_welcome._review_url() (site_config.google_review_url → GOOGLE_REVIEW_URL → default).
+
 
 
 
