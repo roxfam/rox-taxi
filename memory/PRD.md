@@ -1186,6 +1186,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Logo on all quote/invoice emails (2026-12-28): pdf_docs.email_letterhead() (navy band, /logo-email.png, address/phone/email) added to quote email, quote resend link, quote expiry reminder, payment/invoice email, paid thank-you. PDFs and Pay/Quote pages already had the logo letterhead.
 - Google review button in paid thank-you (2026-12-28): email has 5-star card + "Leave us a Google review" button, text includes review link; URL from arrival_welcome._review_url() (site_config.google_review_url → GOOGLE_REVIEW_URL → default).
 - Send pay link to a different email (2026-12-28): SendPaymentEmailRequest.include_guest (default True; False = only the other emails). SendPaymentEmailDialog (exported from BookingDetailModal) has "Send to the guest's email" checkbox (payment-email-include-guest); bookings-list "Email pay link" button (ResendPayLinkButton) now opens the same dialog instead of prompts.
+- Text pay link window (2026-12-28): TextPayIn.include_guest (default True). TextPayLinkButton opens TextPayLinkDialog (text-paylink-dialog, text-paylink-include-guest, text-paylink-extra, text-paylink-send/cancel) instead of a prompt; can text only other numbers.
+
 
 
 

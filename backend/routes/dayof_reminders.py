@@ -1008,6 +1008,7 @@ async def admin_create_booking(req: ManualBooking, admin: str = Depends(_admin_d
 
 class TextPayIn(BaseModel):
     extra_phones: Optional[List[str]] = Field(None, max_length=5)
+    include_guest: bool = True
 
 
 def clean_extra_phones(items) -> list:
@@ -1033,9 +1034,9 @@ async def admin_text_pay_link(booking_id: str, body: Optional[TextPayIn] = None,
     phone = (b.get("customer_phone") or "").strip()
     extras = clean_extra_phones(b.get("payment_extra_phones") if body is None or body.extra_phones is None else body.extra_phones)
     from phone_utils import normalize_phone  # noqa: PLC0415
-    recipients = list(dict.fromkeys([p for p in [normalize_phone(phone) if phone else ""] + extras if p]))
+    recipients = list(dict.fromkeys([p for p in [normalize_phone(phone) if phone and (body is None or body.include_guest) else ""] + extras if p]))
     if not recipients:
-        raise HTTPException(400, "No guest phone on this booking — add another number to text")
+        raise HTTPException(400, "No number to text — add another number")
     if (b.get("payment_status") or "").lower() == "paid":
         raise HTTPException(400, "This booking is already paid")
     last = b.get("pay_text_last_sent_at")
