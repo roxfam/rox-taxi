@@ -320,11 +320,10 @@ def send_whatsapp(to_number: str, body: str) -> dict:
     tpl = get_secret("TWILIO_WHATSAPP_TEMPLATE_SID", "").strip()
     if not (sid and token and wa_from):
         return {"sent": False, "provider": "whatsapp", "error": "WhatsApp not configured"}
-    if not wa_from.startswith("whatsapp:"):
-        wa_from = f"whatsapp:{wa_from}"
     try:
         from twilio.rest import Client  # noqa: PLC0415
         from phone_utils import normalize_phone  # noqa: PLC0415
+        wa_from = f"whatsapp:{normalize_phone(wa_from.replace('whatsapp:', ''))}"
         to = f"whatsapp:{normalize_phone(to_number)}"
         kw = {"from_": wa_from, "to": to}
         if tpl:
