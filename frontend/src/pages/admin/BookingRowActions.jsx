@@ -128,6 +128,13 @@ export default function BookingRowActions({ booking, onEdit, onRepeat, onChanged
           <Car className="w-3 h-3" /> {booking.driver_phone ? `Driver: ${booking.driver_name || "set"}` : "Send to driver"}
         </button>
       )}
+      {!cancelled && booking.driver_phone && (
+        <span title={booking.driver_accepted_at ? `Accepted ${new Date(booking.driver_accepted_at).toLocaleString()}` : "Driver hasn't tapped Accept yet"}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${booking.driver_accepted_at ? "bg-[#059669]/10 text-[#047857]" : "bg-[#F59E0B]/10 text-[#B45309]"}`}
+          data-testid={`admin-row-driver-accept-${booking.id}`}>
+          {booking.driver_accepted_at ? "✓ Driver accepted" : "Waiting for driver"}
+        </span>
+      )}
       {!cancelled && (
         <button type="button" onClick={noShow} disabled={busy}
           className={`${btn} bg-[#64748B]/10 text-[#475569] hover:bg-[#475569] hover:text-white`}

@@ -188,7 +188,8 @@ async def driver_jobs(p: str = "", k: str = ""):
         base = {"id": b["id"], "item_name": b.get("item_name"), "status": b.get("status"),
                 "customer_name": b.get("customer_name"), "customer_phone": b.get("customer_phone"),
                 "passengers": b.get("passengers") or 1, "flight_number": b.get("flight_number"),
-                "trip_link": driver_link_url(b["id"]), "details": driver_details(b)}
+                "trip_link": driver_link_url(b["id"]), "details": driver_details(b),
+                "accepted_at": b.get("driver_accepted_at")}
         t = _when(b)
         if t and t.astimezone(NASSAU).date() in days:
             trips.append({**base, "leg": "outbound", "at": t.isoformat(),
@@ -203,6 +204,34 @@ async def driver_jobs(p: str = "", k: str = ""):
     return {"driver_name": name, "today": today.isoformat(), "trips": trips}
 
 
+class AcceptBody(BaseModel):
+    p: str = Field(max_length=32)
+    k: str = Field(max_length=64)
+    booking_id: str = Field(max_length=32)
+
+
+@router.post("/driver-jobs/accept")
+async def driver_accept_trip(body: AcceptBody):
+    from driver_link import jobs_key_ok, phone_digits  # noqa: PLC0415
+    from notifications import notify_owner_activity  # noqa: PLC0415
+    if not jobs_key_ok(body.p, body.k):
+        raise HTTPException(401, "Invalid or expired driver link")
+    b = await _db.bookings.find_one({"id": body.booking_id.upper()}, {"_id": 0})
+    if not b or phone_digits(b.get("driver_phone"))[-10:] != phone_digits(body.p)[-10:]:
+        raise HTTPException(404, "This trip isn't assigned to you")
+    if b.get("status") not in ACTIVE + ["arrived"]:
+        raise HTTPException(409, "This trip is no longer active")
+    if b.get("driver_accepted_at"):
+        return {"accepted_at": b["driver_accepted_at"]}
+    at = _now_iso()
+    await _db.bookings.update_one({"id": b["id"]}, {"$set": {"driver_accepted_at": at, "updated_at": at}})
+    t = _when(b)
+    when = t.astimezone(NASSAU).strftime("%a %b %d, %I:%M %p") if t else ""
+    await asyncio.to_thread(notify_owner_activity, "driver_accepted",
+                            f"✅ {b.get('driver_name') or 'Driver'} accepted #{b['id']} · {when} · {b.get('pickup_location') or ''}")
+    return {"accepted_at": at}
+
+
 @router.post("/admin/bookings/{booking_id}/send-to-driver")
 async def send_to_driver(booking_id: str, req: SendToDriver, admin=Depends(_admin_dep)):
     b = await _db.bookings.find_one({"id": booking_id.upper()}, {"_id": 0})
@@ -212,6 +241,9 @@ async def send_to_driver(booking_id: str, req: SendToDriver, admin=Depends(_admi
     if req.driver_phone and req.driver_phone.strip():
         upd.update({"driver_phone": req.driver_phone.strip(), "driver_name": (req.driver_name or "").strip() or "Driver",
                     "assigned_driver": (req.driver_name or "").strip() or "Driver", "driver_nudges": []})
+        from driver_link import phone_digits  # noqa: PLC0415
+        if phone_digits(b.get("driver_phone"))[-10:] != phone_digits(req.driver_phone)[-10:]:
+            upd["driver_accepted_at"] = None
         if b.get("status") == "confirmed":
             upd["status"] = "driver_assigned"
     b.update(upd)
