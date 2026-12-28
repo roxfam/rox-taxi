@@ -2,18 +2,21 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { MessageSquare } from "lucide-react";
 import { api } from "../../lib/api";
+import { promptExtraPhones } from "../../lib/extraEmails";
 
 export default function TextPayLinkButton({ booking, onSent }) {
   const [busy, setBusy] = useState(false);
 
   const send = async () => {
-    if (!booking.customer_phone) {
-      toast.error("No guest phone on this booking");
+    const extra = promptExtraPhones(booking.customer_phone, booking.payment_extra_phones);
+    if (extra === null) return;
+    if (!booking.customer_phone && !extra.length) {
+      toast.error("No guest phone on this booking — add another number to text");
       return;
     }
     setBusy(true);
     try {
-      const { data } = await api.post(`/admin/bookings/${booking.id}/text-pay-link`, {});
+      const { data } = await api.post(`/admin/bookings/${booking.id}/text-pay-link`, { extra_phones: extra });
       if (data.sent) toast.success(`Pay link texted to ${data.to}`);
       else toast.error(`Text failed: ${data.error || "unknown"}`);
       onSent?.();

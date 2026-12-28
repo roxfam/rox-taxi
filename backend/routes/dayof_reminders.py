@@ -690,6 +690,7 @@ class PaymentRequestIn(BaseModel):
     customer_email: Optional[str] = Field(None, max_length=200)
     customer_phone: Optional[Phone] = Field(None, max_length=40)
     extra_emails: List[str] = Field(default_factory=list, max_length=5)
+    extra_phones: List[str] = Field(default_factory=list, max_length=5)
     send_email: bool = True
     send_text: bool = True
 
@@ -707,16 +708,17 @@ async def admin_payment_request(req: PaymentRequestIn, admin: str = Depends(_adm
     name, email, phone = pick("customer_name"), pick("customer_email"), pick("customer_phone")
     from routes.admin import clean_extra_emails  # noqa: PLC0415
     extras = clean_extra_emails(req.extra_emails)
+    xphones = clean_extra_phones(req.extra_phones)
     if not name:
         raise HTTPException(400, "Guest name is required")
-    if not ((req.send_email and (email or extras)) or (req.send_text and phone)):
+    if not ((req.send_email and (email or extras)) or (req.send_text and (phone or xphones))):
         raise HTTPException(400, "Add an email or phone to send the request to")
     amt, reason, now = round(req.amount, 2), req.reason.strip(), _now_iso()
     rid = "PR" + str(uuid.uuid4())[:6].upper()
     doc = {
         "id": rid, "service_type": "other", "item_id": "",
         "item_name": f"{reason} — booking {parent['id']}" if parent else reason,
-        "customer_name": name, "customer_email": email, "customer_phone": phone, "payment_extra_emails": extras,
+        "customer_name": name, "customer_email": email, "customer_phone": phone, "payment_extra_emails": extras, "payment_extra_phones": xphones,
         "booking_date": (parent or {}).get("booking_date") or datetime.now(NASSAU).strftime("%Y-%m-%dT%H:%M"),
         "passengers": 1, "price": amt, "subtotal_before_tax": amt, "total": amt, "notes": reason,
         "parent_booking_id": (parent or {}).get("id"), "invoice_number": f"INV-{rid}", "invoiced_at": now,
@@ -737,9 +739,9 @@ async def admin_payment_request(req: PaymentRequestIn, admin: str = Depends(_adm
             out["email"] = await admin_send_payment_email(rid, SendPaymentEmailRequest(extra_emails=extras), admin)
         except HTTPException as he:
             out["email"] = {"sent": False, "error": he.detail}
-    if req.send_text and phone:
+    if req.send_text and (phone or xphones):
         try:
-            out["text"] = await admin_text_pay_link(rid, admin)
+            out["text"] = await admin_text_pay_link(rid, TextPayIn(extra_phones=xphones), admin=admin)
         except HTTPException as he:
             out["text"] = {"sent": False, "error": he.detail}
     return out
@@ -780,12 +782,13 @@ async def admin_list_payment_requests(booking_id: Optional[str] = None, _: str =
     rows = await _db.bookings.find(q, {"_id": 0, "id": 1, "item_name": 1, "customer_name": 1, "total": 1, "payment_status": 1,
                                          "parent_booking_id": 1, "created_at": 1, "paid_at": 1, "notes": 1, "customer_email": 1,
                                          "customer_phone": 1, "request_resent_at": 1, "request_resend_count": 1, "payment_method": 1,
-                                         "payment_extra_emails": 1}).sort("created_at", -1).to_list(500)
+                                         "payment_extra_emails": 1, "payment_extra_phones": 1}).sort("created_at", -1).to_list(500)
     return {"requests": rows}
 
 
 class ResendIn(BaseModel):
     extra_emails: Optional[List[str]] = Field(None, max_length=5)
+    extra_phones: Optional[List[str]] = Field(None, max_length=5)
 
 
 @router.post("/admin/payment-requests/{rid}/resend")
@@ -803,9 +806,9 @@ async def admin_resend_payment_request(rid: str, body: Optional[ResendIn] = None
             out["email"] = await admin_send_payment_email(r["id"], SendPaymentEmailRequest(extra_emails=extras), admin)
         except HTTPException as he:
             out["email"] = {"sent": False, "error": he.detail}
-    if r.get("customer_phone"):
+    if r.get("customer_phone") or (body and body.extra_phones) or r.get("payment_extra_phones"):
         try:
-            out["text"] = await admin_text_pay_link(r["id"], admin)
+            out["text"] = await admin_text_pay_link(r["id"], TextPayIn(extra_phones=body.extra_phones if body else None), admin=admin)
         except HTTPException as he:
             out["text"] = {"sent": False, "error": he.detail}
     await _db.bookings.update_one({"id": r["id"]}, {"$set": {"request_resent_at": _now_iso()}, "$inc": {"request_resend_count": 1}})
@@ -954,20 +957,42 @@ async def admin_create_booking(req: ManualBooking, admin: str = Depends(_admin_d
             report["pay_link"] = {"sent": False, "error": he.detail}
     if req.text_pay_link and not paid:
         try:
-            report["pay_text"] = await admin_text_pay_link(doc["id"], admin)
+            report["pay_text"] = await admin_text_pay_link(doc["id"], admin=admin)
         except HTTPException as he:
             report["pay_text"] = {"sent": False, "error": he.detail}
     return {"created": True, "booking": doc, "report": report}
 
 
+class TextPayIn(BaseModel):
+    extra_phones: Optional[List[str]] = Field(None, max_length=5)
+
+
+def clean_extra_phones(items) -> list:
+    from phone_utils import normalize_phone  # noqa: PLC0415
+    out = []
+    for raw in items or []:
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        if len(re.sub(r"\D", "", s)) < 7 or len(s) > 40:
+            raise HTTPException(422, f"'{s}' isn't a valid phone number")
+        p = normalize_phone(s)
+        if p not in out:
+            out.append(p)
+    return out[:5]
+
+
 @router.post("/admin/bookings/{booking_id}/text-pay-link")
-async def admin_text_pay_link(booking_id: str, admin: str = Depends(_admin_dep)):
+async def admin_text_pay_link(booking_id: str, body: Optional[TextPayIn] = None, admin: str = Depends(_admin_dep)):
     b = await _db.bookings.find_one({"id": booking_id.upper()}, {"_id": 0})
     if not b:
         raise HTTPException(404, "Booking not found")
     phone = (b.get("customer_phone") or "").strip()
-    if not phone:
-        raise HTTPException(400, "No guest phone on this booking")
+    extras = clean_extra_phones(b.get("payment_extra_phones") if body is None or body.extra_phones is None else body.extra_phones)
+    from phone_utils import normalize_phone  # noqa: PLC0415
+    recipients = list(dict.fromkeys([p for p in [normalize_phone(phone) if phone else ""] + extras if p]))
+    if not recipients:
+        raise HTTPException(400, "No guest phone on this booking — add another number to text")
     if (b.get("payment_status") or "").lower() == "paid":
         raise HTTPException(400, "This booking is already paid")
     last = b.get("pay_text_last_sent_at")
@@ -983,13 +1008,15 @@ async def admin_text_pay_link(booking_id: str, admin: str = Depends(_admin_dep))
     body = (f"Hi {first}, it's Rox Taxi. Your {b.get('item_name') or 'booking'}{when} is ready: ${total:,.2f}. "
             f"Tap to pay securely (add a driver tip if you like): {url}")
     from notifications import send_sms  # noqa: PLC0415
-    r = await asyncio.to_thread(send_sms, phone, body)
+    results = {p: await asyncio.to_thread(send_sms, p, body) for p in recipients}
+    r = next((v for v in results.values() if v.get("sent")), next(iter(results.values())))
     await _db.bookings.update_one({"id": b["id"]}, {
-        "$set": {"pay_text_last_sent_at": _now_iso()},
+        "$set": {"pay_text_last_sent_at": _now_iso(), "payment_extra_phones": extras},
         "$push": {"status_history": {"status": b.get("status"), "at": _now_iso(), "by": admin,
-                                     "note": "Pay link texted" if r.get("sent") else f"Pay link text failed: {r.get('error')}"}},
+                                     "note": f"Pay link texted to {len([v for v in results.values() if v.get('sent')])} number(s)" if r.get("sent") else f"Pay link text failed: {r.get('error')}"}},
     })
-    return {"sent": bool(r.get("sent")), "to": phone, "url": url, "error": r.get("error")}
+    return {"sent": bool(r.get("sent")), "to": ", ".join(recipients), "url": url, "error": r.get("error"),
+            "failed": [p for p, v in results.items() if not v.get("sent")]}
 
 
 class BookingCancel(BaseModel):
@@ -1056,7 +1083,7 @@ async def _fee_invoice(b: dict, fee: float, reason: str, admin: str) -> dict:
             out["email"] = {"sent": False, "error": he.detail}
     if doc.get("customer_phone"):
         try:
-            out["text"] = await admin_text_pay_link(doc["id"], admin)
+            out["text"] = await admin_text_pay_link(doc["id"], admin=admin)
         except HTTPException as he:
             out["text"] = {"sent": False, "error": he.detail}
     return out
