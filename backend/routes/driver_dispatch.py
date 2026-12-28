@@ -130,8 +130,10 @@ def trip_sheet(b: dict, header: str) -> str:
         lines.append(f"Requests: {str(b['special_requests'])[:160]}")
     if b.get("notes"):
         lines.append(f"Notes: {str(b['notes'])[:160]}")
-    from driver_link import driver_link_url  # noqa: PLC0415
+    from driver_link import driver_link_url, jobs_link_url  # noqa: PLC0415
     lines.append(f"Trip page (status, arrival, chat): {driver_link_url(b['id'])}")
+    if b.get("driver_phone"):
+        lines.append(f"All your trips today & tomorrow: {jobs_link_url(b['driver_phone'])}")
     return "\n".join(lines)
 
 
@@ -151,8 +153,54 @@ class SendToDriver(BaseModel):
 
 @router.get("/admin/drivers")
 async def admin_drivers(_admin=Depends(_admin_dep)):
+    from driver_link import jobs_link_url  # noqa: PLC0415
     cfg = await _db.site_config.find_one({"_id": "main"}, {"backup_drivers": 1}) or {}
-    return [{"name": d.get("name"), "phone": d.get("phone")} for d in (cfg.get("backup_drivers") or []) if d.get("phone")]
+    return [{"name": d.get("name"), "phone": d.get("phone"), "jobs_link": jobs_link_url(d["phone"])}
+            for d in (cfg.get("backup_drivers") or []) if d.get("phone")]
+
+
+@router.get("/admin/driver-jobs-link")
+async def admin_driver_jobs_link(phone: str, _admin=Depends(_admin_dep)):
+    from driver_link import jobs_link_url, phone_digits  # noqa: PLC0415
+    if len(phone_digits(phone)) < 7:
+        raise HTTPException(422, "Enter the driver's phone number first")
+    return {"link": jobs_link_url(phone)}
+
+
+@router.get("/driver-jobs")
+async def driver_jobs(p: str = "", k: str = ""):
+    """Signed per-driver list of assigned trips for today and tomorrow (Nassau time). No prices."""
+    from driver_link import driver_link_url, jobs_key_ok, phone_digits  # noqa: PLC0415
+    from server import _return_pickup_dt  # noqa: PLC0415
+    if not jobs_key_ok(p, k):
+        raise HTTPException(401, "Invalid or expired driver link")
+    me = phone_digits(p)
+    today = datetime.now(timezone.utc).astimezone(NASSAU).date()
+    days = {today, today + timedelta(days=1)}
+    day_re = "|".join(d.isoformat() for d in days)
+    trips, name = [], ""
+    q = {"status": {"$in": ACTIVE + ["arrived"]}, "driver_phone": {"$nin": [None, ""]},
+         "$or": [{"booking_date": {"$regex": f"^({day_re})"}}, {"round_trip": True, "return_date": {"$regex": f"^({day_re})"}}]}
+    async for b in _db.bookings.find(q, {"_id": 0}):
+        if phone_digits(b.get("driver_phone"))[-10:] != me[-10:]:
+            continue
+        name = name or b.get("driver_name") or ""
+        base = {"id": b["id"], "item_name": b.get("item_name"), "status": b.get("status"),
+                "customer_name": b.get("customer_name"), "customer_phone": b.get("customer_phone"),
+                "passengers": b.get("passengers") or 1, "flight_number": b.get("flight_number"),
+                "trip_link": driver_link_url(b["id"]), "details": driver_details(b)}
+        t = _when(b)
+        if t and t.astimezone(NASSAU).date() in days:
+            trips.append({**base, "leg": "outbound", "at": t.isoformat(),
+                          "from": b.get("pickup_location"), "to": b.get("dropoff_location"),
+                          "map": maps_link(b.get("pickup_location"))})
+        rt = _return_pickup_dt(b) if b.get("round_trip") else None
+        if rt and rt.astimezone(NASSAU).date() in days:
+            rp = b.get("return_pickup_location") or b.get("dropoff_location")
+            trips.append({**base, "leg": "return", "at": rt.isoformat(), "from": rp,
+                          "to": b.get("return_dropoff_location") or b.get("pickup_location"), "map": maps_link(rp)})
+    trips.sort(key=lambda x: x["at"])
+    return {"driver_name": name, "today": today.isoformat(), "trips": trips}
 
 
 @router.post("/admin/bookings/{booking_id}/send-to-driver")

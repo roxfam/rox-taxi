@@ -18,6 +18,7 @@ const Tours = lazy(() => import("./pages/Tours"));
 const CarRental = lazy(() => import("./pages/CarRental"));
 const Track = lazy(() => import("./pages/Track"));
 const DriverShare = lazy(() => import("./pages/DriverShare"));
+const DriverJobs = lazy(() => import("./pages/DriverJobs"));
 const DriverManifest = lazy(() => import("./pages/DriverManifest"));
 const DriverHelp = lazy(() => import("./pages/DriverHelp"));
 const DriverScan = lazy(() => import("./pages/DriverScan"));
@@ -136,6 +137,7 @@ function AppRouter() {
       <Route path="/tours" element={<CustomerShell><Tours /></CustomerShell>} />
       <Route path="/rentals" element={<CustomerShell><CarRental /></CustomerShell>} />
       <Route path="/track" element={<CustomerShell><Track /></CustomerShell>} />
+      <Route path="/driver/jobs" element={<DriverJobs />} />
       <Route path="/driver/:booking_id" element={<DriverShare />} />
       <Route path="/driver/manifest" element={<DriverManifest />} />
       <Route path="/driver/help" element={<DriverHelp />} />

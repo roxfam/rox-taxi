@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Car, X } from "lucide-react";
+import { Car, Link2, X } from "lucide-react";
 import { normalizePhone } from "../../lib/phone";
 import { api } from "../../lib/api";
 
@@ -22,6 +22,16 @@ export default function SendToDriverDialog({ booking, onClose, onDone }) {
       toast.error(e?.response?.data?.detail || "Couldn't send the trip");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const copyJobs = async () => {
+    try {
+      const { data } = await api.get("/admin/driver-jobs-link", { params: { phone } });
+      await navigator.clipboard.writeText(data.link).catch(() => window.prompt("Copy this link:", data.link));
+      toast.success(`${name || "Driver"}'s trip-list link copied`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Couldn't make the link");
     }
   };
 
@@ -52,6 +62,11 @@ export default function SendToDriverDialog({ booking, onClose, onDone }) {
         <button type="button" onClick={send} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#0369A1] text-white py-3 text-sm font-bold disabled:opacity-60" data-testid="send-driver-submit">
           <Car className="w-4 h-4" /> {busy ? "Sending…" : phone ? "Text trip to driver" : "Send to admin number"}
         </button>
+        {phone && (
+          <button type="button" onClick={copyJobs} className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#0369A1] text-[#0369A1] py-2.5 text-xs font-bold hover:bg-[#F0F9FF]" data-testid="send-driver-copy-jobs-link">
+            <Link2 className="w-4 h-4" /> Copy this driver's trip-list link (today & tomorrow)
+          </button>
+        )}
       </div>
     </div>
   );
