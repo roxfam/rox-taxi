@@ -1185,6 +1185,8 @@ A production-grade website for a Bahamian taxi + tours + car-rental business (Na
 - Paid thank-you to pay-link recipients (2026-12-28): dayof_reminders.thank_pay_link_recipients(booking_id) — once per booking (pay_link_thanks_sent_at), only if a pay link was emailed/texted; emails guest + payment_extra_emails and texts guest + payment_extra_phones (deduped) with receipt link. Hooked in payments._mark_paid (Stripe), admin Zelle proof approve and zelle-mark-paid.
 - Logo on all quote/invoice emails (2026-12-28): pdf_docs.email_letterhead() (navy band, /logo-email.png, address/phone/email) added to quote email, quote resend link, quote expiry reminder, payment/invoice email, paid thank-you. PDFs and Pay/Quote pages already had the logo letterhead.
 - Google review button in paid thank-you (2026-12-28): email has 5-star card + "Leave us a Google review" button, text includes review link; URL from arrival_welcome._review_url() (site_config.google_review_url → GOOGLE_REVIEW_URL → default).
+- Send pay link to a different email (2026-12-28): SendPaymentEmailRequest.include_guest (default True; False = only the other emails). SendPaymentEmailDialog (exported from BookingDetailModal) has "Send to the guest's email" checkbox (payment-email-include-guest); bookings-list "Email pay link" button (ResendPayLinkButton) now opens the same dialog instead of prompts.
+
 
 
 

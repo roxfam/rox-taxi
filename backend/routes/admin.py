@@ -761,6 +761,7 @@ async def admin_complete_booking(booking_id: str, req: CompleteRequest,
 class SendPaymentEmailRequest(BaseModel):
     message: Optional[str] = None  # optional owner note shown above the pay button
     extra_emails: Optional[List[str]] = Field(None, max_length=5)  # also send to these (saved on the booking for later resends)
+    include_guest: bool = True  # False → only the other emails get it
 
 
 _EMAIL_OK = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
@@ -792,9 +793,9 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
         raise HTTPException(404, "Booking not found")
     to_email = (booking.get("customer_email") or "").strip()
     extras = clean_extra_emails(booking.get("payment_extra_emails")) if req.extra_emails is None else clean_extra_emails(req.extra_emails)
-    recipients = [x for x in dict.fromkeys([to_email.lower()] + extras) if x]
+    recipients = [x for x in dict.fromkeys(([to_email.lower()] if req.include_guest else []) + extras) if x]
     if not recipients:
-        raise HTTPException(400, "Booking has no customer_email on file — add another email to send to")
+        raise HTTPException(400, "No email to send to — add another email address")
 
     # Rate limit — reject if sent within the last 60s.
     last_sent = booking.get("payment_email_last_sent_at")
