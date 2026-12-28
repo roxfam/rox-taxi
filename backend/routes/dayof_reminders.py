@@ -765,6 +765,41 @@ async def credit_parent_for_request(request_id: str) -> None:
                                      "note": f"Payment request {r['id']} paid: ${amt:.2f}"}}})
 
 
+async def thank_pay_link_recipients(booking_id: str) -> Optional[dict]:
+    """Once paid, email + text a thank-you to everyone the pay link went to (once per booking)."""
+    b = await _db.bookings.find_one_and_update(
+        {"id": booking_id.upper(), "payment_status": "paid", "pay_link_thanks_sent_at": {"$exists": False},
+         "$or": [{"pay_text_last_sent_at": {"$nin": [None, ""]}}, {"payment_email_last_sent_at": {"$nin": [None, ""]}}]},
+        {"$set": {"pay_link_thanks_sent_at": _now_iso()}}, projection={"_id": 0})
+    if not b:
+        return None
+    from notifications import send_email, send_sms  # noqa: PLC0415
+    from pdf_docs import email_letterhead  # noqa: PLC0415
+    from phone_utils import normalize_phone  # noqa: PLC0415
+    emails = list(dict.fromkeys(e.strip().lower() for e in [b.get("customer_email") or "", *(b.get("payment_extra_emails") or [])] if e and e.strip()))
+    phones = list(dict.fromkeys(normalize_phone(p) for p in [b.get("customer_phone") or "", *(b.get("payment_extra_phones") or [])] if p and p.strip()))
+    first = (b.get("customer_name") or "").split(" ")[0] or "the guest"
+    total = float(b.get("total") or b.get("price") or 0)
+    item = b.get("item_name") or "booking"
+    receipt = f"{_site_url()}/api/bookings/{b['id']}/receipt.pdf"
+    html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A;padding:24px;background:#FAF9F6'>{email_letterhead()}"
+            f"<div style='font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#D4A94A;font-weight:800'>Payment received</div>"
+            f"<h1 style='font-family:Georgia,serif;color:#0B3B5C;font-size:24px;margin:8px 0'>Thank you, payment received</h1>"
+            f"<p>We've received <b>${total:,.2f}</b> for {first}'s <b>{item}</b> (Booking <b>{b['id']}</b>). Nothing more is owed on this link.</p>"
+            f"<p><a href='{receipt}' style='display:inline-block;background:#0B3B5C;color:#fff;text-decoration:none;font-weight:bold;"
+            f"padding:12px 22px;border-radius:999px'>Download receipt</a></p>"
+            f"<p>Thank you for choosing Rox Taxi Service &amp; Tours.</p>"
+            f"<p style='color:#64748B;font-size:12px'>Questions? WhatsApp +1 (242) 432-2587 or reply to this email.</p></div>")
+    text = f"Thank you, payment received: ${total:,.2f} for {first}'s {item} (Booking {b['id']}). Receipt: {receipt}"
+    sms = f"Rox Taxi: Payment received, thank you! ${total:,.2f} for {first}'s {item} (Booking {b['id']}) is paid. Receipt: {receipt}"
+    report = {"email": {e: await asyncio.to_thread(send_email, e, f"Payment received, thank you · Rox booking {b['id']}", html, text, "payment") for e in emails},
+              "sms": {p: await asyncio.to_thread(send_sms, p, sms) for p in phones}}
+    ok = sum(1 for v in [*report["email"].values(), *report["sms"].values()] if v.get("sent"))
+    await _db.bookings.update_one({"id": b["id"]}, {"$set": {"pay_link_thanks_report": report}, "$push": {"status_history": {
+        "status": b.get("status"), "at": _now_iso(), "by": "system", "note": f"Payment thank-you sent to {ok} recipient(s)"}}})
+    return report
+
+
 @router.get("/admin/payment-requests/lookup/{booking_id}")
 async def admin_payment_request_lookup(booking_id: str, _: str = Depends(_admin_dep)):
     b = await _db.bookings.find_one({"id": booking_id.strip().upper()}, {"_id": 0, "id": 1, "customer_name": 1, "customer_email": 1,

@@ -101,6 +101,19 @@ def holiday_email_banner() -> str:
             "Season's greetings from all of us at Rox Taxi Service &amp; Tours</div></div>")
 
 
+def email_letterhead() -> str:
+    from routes.payment_digest import _site_url  # noqa: PLC0415
+    return (f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='background:#0B3B5C;border-radius:14px;margin:0 0 18px'>"
+            f"<tr><td style='padding:16px 20px;width:96px'><img src='{_site_url()}/logo-email.png' alt='Rox Taxi Service &amp; Tours' width='88' "
+            f"style='display:block;width:88px;height:auto;border:0'></td>"
+            f"<td style='padding:16px 20px 16px 0;font-family:Arial,sans-serif;color:#E2E8F0;font-size:11px;line-height:1.6'>"
+            f"<div style='font-weight:bold;letter-spacing:2px;font-size:13px;color:#fff'>ROX TAXI SERVICE &amp; TOURS</div>"
+            f"<div style='color:#D4A94A;font-style:italic'>Airport transfers · Island tours · Rentals</div>"
+            f"<div>Nassau, New Providence, The Bahamas</div>"
+            f"<div>Tel / WhatsApp +1 (242) 432-2587 · hello@roxtaxi.com</div></td></tr></table>")
+
+
+
 def _holiday_note():
     if not holiday_on():
         return []

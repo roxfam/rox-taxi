@@ -57,14 +57,14 @@ class QuoteRequest(BaseModel):
 def _notify(q: dict) -> None:
     from notifications import notify_owner_activity, send_email  # noqa: PLC0415
     from pdf_utils import build_quote_pdf  # noqa: PLC0415
-    from pdf_docs import holiday_email_banner  # noqa: PLC0415
+    from pdf_docs import email_letterhead, holiday_email_banner  # noqa: PLC0415
     from routes.payment_digest import _site_url  # noqa: PLC0415
     link = f"{_site_url()}/quote/{q['id']}"
     try:
         send_email(
             to_email=q["customer_email"],
             subject=f"Your Rox quote {q['id']} — {q['item_name']} (${q['total']:.2f})",
-            html=(f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{holiday_email_banner()}"
+            html=(f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{email_letterhead()}{holiday_email_banner()}"
                   f"<h2 style='color:#0B3B5C'>Your quote is ready</h2><p>Hi {q['customer_name'].split(' ')[0]},</p>"
                   f"<p>Thanks for your interest in <b>{q['item_name']}</b>. Your quote total is <b>${q['total']:.2f}</b>. "
                   f"It is valid for 48 hours (until {q['expires_label']}). Your quote is attached as a PDF.</p>"
@@ -205,9 +205,10 @@ async def admin_send_quote_link(qid: str, body: Optional[SendLinkBody] = None, a
         import html as _h  # noqa: PLC0415
         changed = (f"<div style='background:#FBF7EF;border-left:4px solid #D4A94A;padding:10px 14px;margin:12px 0;border-radius:8px'>"
                    f"<b style='font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#8a6b1f'>What changed</b><br>{_h.escape(note)}</div>") if note else ""
-        html = (f"<p>Hi {first},</p><p>Your {'updated ' if note else ''}quote <b>{q['id']}</b> for {q['item_name']} is <b>${q['total']:.2f}</b>.</p>{changed}"
+        from pdf_docs import email_letterhead  # noqa: PLC0415
+        html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{email_letterhead()}<p>Hi {first},</p><p>Your {'updated ' if note else ''}quote <b>{q['id']}</b> for {q['item_name']} is <b>${q['total']:.2f}</b>.</p>{changed}"
                 f"<p><a href='{link}' style='display:inline-block;padding:12px 20px;background:#E86A3C;color:#fff;border-radius:999px;text-decoration:none'>View quote &amp; pay</a></p>"
-                f"<p style='font-size:13px'><a href='{pdf}'>Download quote PDF</a> · valid until {q.get('expires_label', '')}</p>")
+                f"<p style='font-size:13px'><a href='{pdf}'>Download quote PDF</a> · valid until {q.get('expires_label', '')}</p></div>")
         out["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"{'Updated' if note else 'Your'} Rox quote {q['id']} — pay online", html)
     await _db.quotes.update_one({"id": q["id"]}, {"$set": {"link_sent_at": _now_iso(), **({"change_note": note, "change_note_at": _now_iso()} if note else {})}})
     return out
@@ -376,7 +377,8 @@ async def send_quote_expiry_reminders() -> int:
         await _db.quotes.update_one({"id": q["id"]}, {"$set": {"expiry_reminded_for": q["expires_at"], "expiry_reminded_at": _now_iso()}})
         link = f"{_site_url()}/quote/{q['id']}"
         first = (q.get("customer_name") or "there").split(" ")[0]
-        html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>"
+        from pdf_docs import email_letterhead  # noqa: PLC0415
+        html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{email_letterhead()}"
                 f"<h2 style='color:#0B3B5C'>Your quote expires soon</h2><p>Hi {first},</p>"
                 f"<p>Just a friendly reminder: your quote <b>{q['id']}</b> for <b>{q.get('item_name', '')}</b> "
                 f"(<b>${float(q.get('total') or 0):.2f}</b>) expires on <b>{q.get('expires_label', '')}</b>.</p>"

@@ -424,8 +424,9 @@ async def approve_zelle_proof(
         notify_owner_payment_received(_clean(dict(fresh)), provider="zelle")
     except Exception as e:  # noqa: BLE001
         logging.warning("zelle-proof approve notify err: %s", e)
-    from routes.dayof_reminders import credit_parent_for_request  # noqa: PLC0415
+    from routes.dayof_reminders import credit_parent_for_request, thank_pay_link_recipients  # noqa: PLC0415
     await credit_parent_for_request(booking["id"])
+    await thank_pay_link_recipients(booking["id"])
     return {"ok": True, "booking_id": booking["id"], "payment_status": "paid"}
 
 
@@ -835,10 +836,10 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
         if owner_note else ""
     )
 
-    from pdf_docs import holiday_email_banner  # noqa: PLC0415
+    from pdf_docs import email_letterhead, holiday_email_banner  # noqa: PLC0415
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;padding:32px;background:#FAF9F6;">
-      {holiday_email_banner()}
+      {email_letterhead()}{holiday_email_banner()}
       <div style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#D4A94A;font-weight:800;">
         {"Paid in full" if paid else "Payment pending"}
       </div>
@@ -957,6 +958,9 @@ async def mark_zelle_paid(req: ZelleMark, admin: str = Depends(_require_admin_pl
         notify_owner_payment_received(_clean(dict(fresh)), provider="zelle")
     except Exception as e:  # noqa: BLE001
         logging.warning("notify err: %s", e)
+    from routes.dayof_reminders import credit_parent_for_request, thank_pay_link_recipients  # noqa: PLC0415
+    await credit_parent_for_request(b["id"])
+    await thank_pay_link_recipients(b["id"])
     return {"ok": True, "booking_id": b["id"], "payment_status": "paid"}
 
 
