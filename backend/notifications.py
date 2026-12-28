@@ -310,16 +310,42 @@ def send_sms(to_number: str, body: str) -> dict:
         logger.warning("Twilio error: %s", e)
         return {"sent": False, "provider": "twilio", "error": str(e)}
 
+_WA_TPL_CACHE = {"sid": "", "at": 0.0}
+WA_TEMPLATE_NAME = "rox_dispatch_update"
+
+
+def _approved_wa_template(sid: str, token: str) -> str:
+    """SID of the approved 'rox_dispatch_update' template in this Twilio account (cached 20 min)."""
+    import time  # noqa: PLC0415
+    if time.time() - _WA_TPL_CACHE["at"] < 1200:
+        return _WA_TPL_CACHE["sid"]
+    found = ""
+    try:
+        import requests  # noqa: PLC0415
+        r = requests.get("https://content.twilio.com/v1/ContentAndApprovals", params={"PageSize": 100},
+                         auth=(sid, token), timeout=15)
+        for c in r.json().get("contents", []):
+            ap = c.get("approval_requests") or {}
+            if c.get("friendly_name") == WA_TEMPLATE_NAME and str(ap.get("status", "")).lower() == "approved":
+                found = c["sid"]
+                break
+    except Exception as e:  # noqa: BLE001
+        logger.warning("WhatsApp template lookup failed: %s", e)
+    _WA_TPL_CACHE.update(sid=found, at=time.time())
+    return found
+
+
 def send_whatsapp(to_number: str, body: str) -> dict:
-    """WhatsApp via the same Twilio account. With TWILIO_WHATSAPP_TEMPLATE_SID set, sends the approved
-    one-variable Utility template (works any time); otherwise free-form text (only inside WhatsApp's 24 h window)."""
+    """WhatsApp via the same Twilio account. Uses the approved one-variable Utility template
+    (TWILIO_WHATSAPP_TEMPLATE_SID, or the approved 'rox_dispatch_update' template found automatically) so it works any time;
+    otherwise free-form text (only delivered inside WhatsApp's 24 h window)."""
     import json  # noqa: PLC0415
     sid = get_secret("TWILIO_ACCOUNT_SID", "").strip()
     token = get_secret("TWILIO_AUTH_TOKEN", "").strip()
     wa_from = get_secret("TWILIO_WHATSAPP_FROM", "").strip()
-    tpl = get_secret("TWILIO_WHATSAPP_TEMPLATE_SID", "").strip()
     if not (sid and token and wa_from):
         return {"sent": False, "provider": "whatsapp", "error": "WhatsApp not configured"}
+    tpl = get_secret("TWILIO_WHATSAPP_TEMPLATE_SID", "").strip() or _approved_wa_template(sid, token)
     try:
         from twilio.rest import Client  # noqa: PLC0415
         from phone_utils import normalize_phone  # noqa: PLC0415
@@ -327,7 +353,9 @@ def send_whatsapp(to_number: str, body: str) -> dict:
         to = f"whatsapp:{normalize_phone(to_number)}"
         kw = {"from_": wa_from, "to": to}
         if tpl:
-            flat = " · ".join(x.strip() for x in str(body).splitlines() if x.strip())
+            flat = " · ".join(x.strip() for x in str(body).splitlines() if x.strip()).replace("\t", " ")
+            while "    " in flat:
+                flat = flat.replace("    ", "   ")
             kw.update(content_sid=tpl, content_variables=json.dumps({"1": flat[:900]}))
         else:
             kw["body"] = body
