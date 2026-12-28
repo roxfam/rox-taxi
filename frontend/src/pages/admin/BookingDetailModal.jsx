@@ -14,6 +14,7 @@ import GuestHistory from "./GuestHistory";
 import PaymentRequestDialog from "./PaymentRequestDialog";
 import SavePickupSpotDialog from "./SavePickupSpotDialog";
 import { Pencil, UserCheck } from "lucide-react";
+import { parseEmails, BAD_EMAIL } from "../../lib/extraEmails";
 
 /**
  * BookingDetailModal — click any admin booking row to open this. Shows:
@@ -163,7 +164,6 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
             </button>
             <button
               onClick={() => setPayEmailOpen(true)}
-              disabled={!hasEmail}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#0B3B5C] text-[#0B3B5C] bg-white px-4 py-2 text-xs font-black uppercase tracking-wider hover:bg-[#0B3B5C] hover:text-white active:scale-95 disabled:opacity-50"
               title={hasEmail ? "Send a one-tap pay link + invoice PDF to the guest" : "Guest has no email on file"}
               data-testid="booking-detail-email-payment"
@@ -376,14 +376,19 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
  */
 function SendPaymentEmailDialog({ booking, onClose, onDone }) {
   const [note, setNote] = useState("");
+  const [extra, setExtra] = useState((booking.payment_extra_emails || []).join(", "));
   const [busy, setBusy] = useState(false);
   const paid = (booking.payment_status || "").toLowerCase() === "paid";
 
   const submit = async () => {
+    const list = parseEmails(extra);
+    if (BAD_EMAIL(list)) { toast.error(`"${BAD_EMAIL(list)}" isn't a valid email`); return; }
+    if (!booking.customer_email && !list.length) { toast.error("Add an email to send to"); return; }
     setBusy(true);
     try {
       const { data } = await api.post(`/admin/bookings/${booking.id}/send-payment-email`, {
         message: note.trim() || undefined,
+        extra_emails: list.slice(0, 5),
       });
       if (data.sent) {
         toast.success(`Email sent to ${data.to}`);
@@ -406,7 +411,7 @@ function SendPaymentEmailDialog({ booking, onClose, onDone }) {
             <Receipt className="w-3.5 h-3.5" /> {paid ? "Resend receipt" : "Email for payment"}
           </div>
           <h2 className="serif text-xl text-[#0B3B5C] mt-1">
-            Send to <strong>{booking.customer_email}</strong>
+            Send to <strong>{booking.customer_email || "the emails below"}</strong>
           </h2>
           <p className="text-xs text-[#64748B] mt-1.5">
             {paid
@@ -430,6 +435,12 @@ function SendPaymentEmailDialog({ booking, onClose, onDone }) {
               data-testid="payment-email-note"
             />
             <div className="text-[10px] text-[#94a3b8] text-right mt-1">{note.length}/600</div>
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase tracking-[0.25em] text-[#64748B] font-black mb-2">Also send to (optional)</label>
+            <input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="other emails, separated by commas"
+              className="w-full rounded-xl border border-[#E2E8F0] py-2 px-3 text-sm" data-testid="payment-email-extra" />
+            <div className="text-[10px] text-[#94a3b8] mt-1">Up to 5. Saved on this booking for future resends.</div>
           </div>
           <div className="flex items-center justify-end gap-2 pt-2">
             <button onClick={onClose} className="rounded-full border border-[#E2E8F0] px-4 py-2 text-sm" data-testid="payment-email-cancel">Cancel</button>

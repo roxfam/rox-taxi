@@ -759,6 +759,23 @@ async def admin_complete_booking(booking_id: str, req: CompleteRequest,
 # invoice as an attachment when the guest claims they lost the email.
 class SendPaymentEmailRequest(BaseModel):
     message: Optional[str] = None  # optional owner note shown above the pay button
+    extra_emails: Optional[List[str]] = Field(None, max_length=5)  # also send to these (saved on the booking for later resends)
+
+
+_EMAIL_OK = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
+
+
+def clean_extra_emails(items) -> list:
+    out = []
+    for raw in items or []:
+        e = str(raw or "").strip().lower()
+        if not e:
+            continue
+        if not _EMAIL_OK.match(e) or len(e) > 200:
+            raise HTTPException(422, f"'{e}' isn't a valid email address")
+        if e not in out:
+            out.append(e)
+    return out[:5]
 
 
 @router.post("/admin/bookings/{booking_id}/send-payment-email")
@@ -773,8 +790,10 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
     if not booking:
         raise HTTPException(404, "Booking not found")
     to_email = (booking.get("customer_email") or "").strip()
-    if not to_email:
-        raise HTTPException(400, "Booking has no customer_email on file")
+    extras = clean_extra_emails(booking.get("payment_extra_emails")) if req.extra_emails is None else clean_extra_emails(req.extra_emails)
+    recipients = [x for x in dict.fromkeys([to_email.lower()] + extras) if x]
+    if not recipients:
+        raise HTTPException(400, "Booking has no customer_email on file — add another email to send to")
 
     # Rate limit — reject if sent within the last 60s.
     last_sent = booking.get("payment_email_last_sent_at")
@@ -872,11 +891,9 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
         logging.warning("payment-email invoice attach failed for %s: %s", bid, e)
 
     from notifications import send_email  # noqa: PLC0415
-    result = send_email(
-        to_email, subject, html, text,
-        category="payment",
-        attachments=attachments or None,
-    )
+    results = {r: send_email(r, subject, html, text, category="payment", attachments=attachments or None) for r in recipients}
+    result = next((v for v in results.values() if v.get("sent")), next(iter(results.values())))
+    to_email = ", ".join(recipients)
 
     now = _now_iso()
     await _db.bookings.update_one(
@@ -884,6 +901,7 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
         {"$set": {
             "payment_email_last_sent_at": now,
             "payment_email_last_result": result,
+            "payment_extra_emails": extras,
         }, "$push": {
             "payment_email_log": {
                 "sent_at": now,
@@ -902,6 +920,7 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
         "provider": result.get("provider"),
         "error": result.get("error"),
         "to": to_email,
+        "failed": [r for r, v in results.items() if not v.get("sent")],
     }
 
 

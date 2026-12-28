@@ -3,13 +3,14 @@ import { toast } from "sonner";
 import { X, Send, Search } from "lucide-react";
 import { api, money } from "../../lib/api";
 import { PhoneCountryInput } from "../../components/PhoneCountryInput";
+import { parseEmails, BAD_EMAIL } from "../../lib/extraEmails";
 
 const inp = "w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#0B3B5C]";
 const Field = ({ label, children }) => <label className="block text-xs text-[#64748B] font-semibold">{label}<div className="mt-1">{children}</div></label>;
 
 // Admin: send a guest a pay link (card or Zelle) for any amount, with or without a booking number.
 export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) {
-  const [f, setF] = useState({ amount: "", reason: "", booking_id: "", customer_name: "", customer_email: "", customer_phone: "", send_email: true, send_text: true, ...initial });
+  const [f, setF] = useState({ amount: "", reason: "", booking_id: "", customer_name: "", customer_email: "", customer_phone: "", extra_emails: "", send_email: true, send_text: true, ...initial });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
@@ -30,9 +31,11 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
 
   const send = async (e) => {
     e.preventDefault();
+    const extra = parseEmails(f.extra_emails);
+    if (BAD_EMAIL(extra)) { toast.error(`"${BAD_EMAIL(extra)}" isn't a valid email`); return; }
     setBusy(true);
     try {
-      const { data } = await api.post("/admin/payment-requests", { ...f, amount: Number(f.amount), booking_id: f.booking_id.trim() || null });
+      const { data } = await api.post("/admin/payment-requests", { ...f, extra_emails: extra.slice(0, 5), amount: Number(f.amount), booking_id: f.booking_id.trim() || null });
       const how = [data.email?.sent !== false && data.email && "emailed", data.text?.sent && "texted"].filter(Boolean).join(" + ");
       toast.success(`Payment request ${data.id} for ${money(data.amount)} ${how || "created"}`);
       setDone(data);
@@ -75,6 +78,7 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
             </div>
             <Field label="What it's for"><input required minLength={3} value={f.reason} onChange={set("reason")} placeholder="Balance owed, extra stop, airport run booked by phone…" className={inp} data-testid="payment-request-reason" /></Field>
             <Field label="Email"><input type="email" value={f.customer_email} onChange={set("customer_email")} className={inp} data-testid="payment-request-email" /></Field>
+            <Field label="Also email the pay link to (optional)"><input value={f.extra_emails} onChange={set("extra_emails")} placeholder="e.g. partner@example.com, office@hotel.com" className={inp} data-testid="payment-request-extra-emails" /></Field>
             <Field label="Mobile"><PhoneCountryInput value={f.customer_phone} onChange={(v) => setF((x) => ({ ...x, customer_phone: v }))} testid="payment-request-phone" className="!rounded-lg" /></Field>
             <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#0B3B5C]">
               <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_email} onChange={set("send_email")} data-testid="payment-request-send-email" /> Email the pay link</label>

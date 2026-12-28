@@ -2,19 +2,22 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Send } from "lucide-react";
 import { api } from "../../lib/api";
+import { promptExtraEmails } from "../../lib/extraEmails";
 
 export default function ResendPayLinkButton({ booking, onSent }) {
   const [busy, setBusy] = useState(false);
   const last = booking.payment_email_last_sent_at;
 
   const send = async () => {
-    if (!booking.customer_email) {
-      toast.error("No guest email on this booking");
+    const extra = promptExtraEmails(booking.customer_email, booking.payment_extra_emails);
+    if (extra === null) return;
+    if (!booking.customer_email && !extra.length) {
+      toast.error("No guest email on this booking — add another email to send to");
       return;
     }
     setBusy(true);
     try {
-      const { data } = await api.post(`/admin/bookings/${booking.id}/send-payment-email`, {});
+      const { data } = await api.post(`/admin/bookings/${booking.id}/send-payment-email`, { extra_emails: extra });
       if (data.sent) toast.success(`Payment link sent to ${data.to}`);
       else toast.error(`Email provider error: ${data.error || "unknown"}`);
       onSent?.();

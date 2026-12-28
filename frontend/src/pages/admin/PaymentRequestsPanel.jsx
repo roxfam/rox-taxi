@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, RefreshCw, Send } from "lucide-react";
 import { api, money } from "../../lib/api";
+import { promptExtraEmails } from "../../lib/extraEmails";
 import PaymentRequestDialog from "./PaymentRequestDialog";
 
 const PAID = ["paid", "partially_refunded", "refunded"];
@@ -11,9 +12,11 @@ function ResendButton({ r, onDone }) {
   const [busy, setBusy] = useState(false);
   const go = async () => {
     if (!window.confirm(`Resend the ${money(r.total)} pay link to ${r.customer_name}?`)) return;
+    const extra = promptExtraEmails(r.customer_email, r.payment_extra_emails);
+    if (extra === null) return;
     setBusy(true);
     try {
-      const { data } = await api.post(`/admin/payment-requests/${r.id}/resend`);
+      const { data } = await api.post(`/admin/payment-requests/${r.id}/resend`, { extra_emails: extra });
       const ch = [data.email && data.email.sent !== false && "email", data.text?.sent && "text"].filter(Boolean).join(" + ");
       if (ch) toast.success(`Pay link resent by ${ch}`); else toast.error("Nothing was sent — check the email/phone");
       onDone();
@@ -69,7 +72,7 @@ export default function PaymentRequestsPanel() {
               return (
                 <tr key={r.id} className="border-t border-[#E2E8F0]" data-testid={`payreq-row-${r.id}`}>
                   <td className="p-3"><div className="mono font-semibold text-[#0B3B5C]">{r.id}</div><div className="text-[11px] text-[#64748B]">Sent {day(r.created_at)}{r.request_resend_count ? ` · resent ${r.request_resend_count}×` : ""}</div></td>
-                  <td className="p-3"><div className="font-medium">{r.customer_name}</div><div className="text-[11px] text-[#64748B]">{[r.customer_email, r.customer_phone].filter(Boolean).join(" · ")}</div></td>
+                  <td className="p-3"><div className="font-medium">{r.customer_name}</div><div className="text-[11px] text-[#64748B]">{[r.customer_email, r.customer_phone].filter(Boolean).join(" · ")}</div>{r.payment_extra_emails?.length > 0 && <div className="text-[11px] text-[#0369A1]" data-testid={`payreq-extra-${r.id}`}>+ {r.payment_extra_emails.join(", ")}</div>}</td>
                   <td className="p-3"><div>{r.notes || r.item_name}</div><div className="text-[11px] text-[#64748B]">{r.parent_booking_id ? `Booking ${r.parent_booking_id}` : "Phone / walk-in guest"}</div></td>
                   <td className="p-3 text-right mono font-semibold">{money(r.total)}</td>
                   <td className="p-3">

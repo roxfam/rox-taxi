@@ -689,6 +689,7 @@ class PaymentRequestIn(BaseModel):
     customer_name: Optional[str] = Field(None, max_length=120)
     customer_email: Optional[str] = Field(None, max_length=200)
     customer_phone: Optional[Phone] = Field(None, max_length=40)
+    extra_emails: List[str] = Field(default_factory=list, max_length=5)
     send_email: bool = True
     send_text: bool = True
 
@@ -704,16 +705,18 @@ async def admin_payment_request(req: PaymentRequestIn, admin: str = Depends(_adm
             raise HTTPException(404, f"Booking {req.booking_id.strip().upper()} not found")
     pick = lambda k: (getattr(req, k) or "").strip() or (parent or {}).get(k) or ""  # noqa: E731
     name, email, phone = pick("customer_name"), pick("customer_email"), pick("customer_phone")
+    from routes.admin import clean_extra_emails  # noqa: PLC0415
+    extras = clean_extra_emails(req.extra_emails)
     if not name:
         raise HTTPException(400, "Guest name is required")
-    if not ((req.send_email and email) or (req.send_text and phone)):
+    if not ((req.send_email and (email or extras)) or (req.send_text and phone)):
         raise HTTPException(400, "Add an email or phone to send the request to")
     amt, reason, now = round(req.amount, 2), req.reason.strip(), _now_iso()
     rid = "PR" + str(uuid.uuid4())[:6].upper()
     doc = {
         "id": rid, "service_type": "other", "item_id": "",
         "item_name": f"{reason} — booking {parent['id']}" if parent else reason,
-        "customer_name": name, "customer_email": email, "customer_phone": phone,
+        "customer_name": name, "customer_email": email, "customer_phone": phone, "payment_extra_emails": extras,
         "booking_date": (parent or {}).get("booking_date") or datetime.now(NASSAU).strftime("%Y-%m-%dT%H:%M"),
         "passengers": 1, "price": amt, "subtotal_before_tax": amt, "total": amt, "notes": reason,
         "parent_booking_id": (parent or {}).get("id"), "invoice_number": f"INV-{rid}", "invoiced_at": now,
@@ -728,10 +731,10 @@ async def admin_payment_request(req: PaymentRequestIn, admin: str = Depends(_adm
             "status_history": {"status": parent.get("status"), "at": now, "by": admin,
                                "note": f"Payment request {rid} sent: ${amt:.2f} ({reason})"}}})
     out = {"id": rid, "amount": amt, "pay_url": f"{_site_url()}/pay/{rid}", "email": None, "text": None}
-    if req.send_email and email:
+    if req.send_email and (email or extras):
         from routes.admin import admin_send_payment_email, SendPaymentEmailRequest  # noqa: PLC0415
         try:
-            out["email"] = await admin_send_payment_email(rid, SendPaymentEmailRequest(), admin)
+            out["email"] = await admin_send_payment_email(rid, SendPaymentEmailRequest(extra_emails=extras), admin)
         except HTTPException as he:
             out["email"] = {"sent": False, "error": he.detail}
     if req.send_text and phone:
@@ -776,22 +779,28 @@ async def admin_list_payment_requests(booking_id: Optional[str] = None, _: str =
         q["parent_booking_id"] = booking_id.strip().upper()
     rows = await _db.bookings.find(q, {"_id": 0, "id": 1, "item_name": 1, "customer_name": 1, "total": 1, "payment_status": 1,
                                          "parent_booking_id": 1, "created_at": 1, "paid_at": 1, "notes": 1, "customer_email": 1,
-                                         "customer_phone": 1, "request_resent_at": 1, "request_resend_count": 1, "payment_method": 1}).sort("created_at", -1).to_list(500)
+                                         "customer_phone": 1, "request_resent_at": 1, "request_resend_count": 1, "payment_method": 1,
+                                         "payment_extra_emails": 1}).sort("created_at", -1).to_list(500)
     return {"requests": rows}
 
 
+class ResendIn(BaseModel):
+    extra_emails: Optional[List[str]] = Field(None, max_length=5)
+
+
 @router.post("/admin/payment-requests/{rid}/resend")
-async def admin_resend_payment_request(rid: str, admin: str = Depends(_admin_dep)):
+async def admin_resend_payment_request(rid: str, body: Optional[ResendIn] = None, admin: str = Depends(_admin_dep)):
     r = await _db.bookings.find_one({"id": rid.strip().upper(), "source": "payment_request"}, {"_id": 0})
     if not r:
         raise HTTPException(404, "Payment request not found")
     if r.get("payment_status") == "paid":
         raise HTTPException(400, "This request is already paid")
     out = {"id": r["id"], "email": None, "text": None}
-    if r.get("customer_email"):
+    extras = body.extra_emails if body else None
+    if r.get("customer_email") or extras or r.get("payment_extra_emails"):
         from routes.admin import admin_send_payment_email, SendPaymentEmailRequest  # noqa: PLC0415
         try:
-            out["email"] = await admin_send_payment_email(r["id"], SendPaymentEmailRequest(), admin)
+            out["email"] = await admin_send_payment_email(r["id"], SendPaymentEmailRequest(extra_emails=extras), admin)
         except HTTPException as he:
             out["email"] = {"sent": False, "error": he.detail}
     if r.get("customer_phone"):
