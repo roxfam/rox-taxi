@@ -42,6 +42,8 @@ TOKEN_REGISTRY: list[dict] = [
     {"key": "TWILIO_ACCOUNT_SID",    "group": "Twilio SMS",  "label": "Account SID",          "sensitive": True,  "help": "Starts with AC…"},
     {"key": "TWILIO_AUTH_TOKEN",     "group": "Twilio SMS",  "label": "Auth Token",           "sensitive": True,  "help": "Twilio API auth token."},
     {"key": "TWILIO_FROM_NUMBER",    "group": "Twilio SMS",  "label": "From Number (E.164)",  "sensitive": False, "help": "e.g. +12202228965"},
+    {"key": "TWILIO_WHATSAPP_FROM",  "group": "Twilio SMS",  "label": "WhatsApp Sender Number", "sensitive": False, "help": "Your Twilio-approved WhatsApp sender, e.g. +12425551234 (Sandbox: +14155238886). Driver trips & reminders also go to WhatsApp when set."},
+    {"key": "TWILIO_WHATSAPP_TEMPLATE_SID", "group": "Twilio SMS", "label": "WhatsApp Template SID", "sensitive": False, "help": "HX… of your approved one-variable Utility template, e.g. 'Rox Taxi dispatch update: {{1}} — Rox Taxi Service & Tours'. Needed so WhatsApp messages send any time."},
     {"key": "ADMIN_SMS_NUMBER",      "group": "Twilio SMS",  "label": "Admin/Owner Number",   "sensitive": False, "help": "Booking alerts SMS to the owner."},
 
     # SendGrid + SMTP

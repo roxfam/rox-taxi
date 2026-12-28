@@ -1,6 +1,7 @@
 """Send trip sheets (no prices) to drivers, plus pickup reminder nudges (night before, 1 h, 15 min)."""
 import asyncio
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -11,6 +12,17 @@ from phone_utils import Phone
 
 NASSAU = ZoneInfo("America/Nassau")
 ACTIVE = ["confirmed", "driver_assigned", "en_route"]
+_MONEY = [re.compile(r"(?:US\$|BS\$|B\$|\$)\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:/\s?\w+|per\s\w+))?", re.I),
+          re.compile(r"\b\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|BSD|dollars?)\b", re.I)]
+
+
+def no_money(text) -> str:
+    """Strip any dollar amounts from text a driver will see."""
+    s = str(text or "")
+    for rx in _MONEY:
+        s = rx.sub("", s)
+    s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
+    return re.sub(r"[ \t]{2,}", " ", s).replace(" ,", ",").strip()
 _db = None
 _require_admin = None
 _now_iso = None
@@ -69,7 +81,7 @@ def driver_details(b: dict) -> list:
         ("Flight", b.get("flight_number")),
         ("Add-on", b.get("taxi_addon_label") if b.get("taxi_addon_selected") else ""),
         ("Snacks & water", "Give guest complimentary snacks + water" if b.get("airport_perks") else ""),
-        ("Drinks stop", "15 min free at liquor/grocery store, then $1/min" if b.get("drinks_stop") else ""),
+        ("Drinks stop", "15 min free stop at a liquor/grocery store (extra time is handled by the office)" if b.get("drinks_stop") else ""),
         ("Allergies", b.get("allergies")),
         ("Special requests", b.get("special_requests")),
         ("Notes", b.get("notes")),
@@ -81,7 +93,7 @@ def driver_details(b: dict) -> list:
             ("Return pickup", b.get("return_pickup_location") or b.get("dropoff_location")),
             ("Return drop-off", b.get("return_dropoff_location") or b.get("pickup_location")),
         ]
-    return [[k, str(v)] for k, v in rows if v not in (None, "", 0, "0")]
+    return [[k, no_money(v)] for k, v in rows if v not in (None, "", 0, "0") and no_money(v)]
 
 
 def trip_sheet(b: dict, header: str) -> str:
@@ -123,7 +135,7 @@ def trip_sheet(b: dict, header: str) -> str:
         if rp:
             lines.append(f"Return pickup map: {maps_link(rp)}")
     if b.get("drinks_stop"):
-        lines.append("** DRINKS STOP: 15 min free at liquor/grocery store, then $1/min **")
+        lines.append("** DRINKS STOP: 15 min free at a liquor/grocery store (extra time handled by the office) **")
     if b.get("allergies"):
         lines.append(f"Allergies: {str(b['allergies'])[:120]}")
     if b.get("special_requests"):
@@ -138,10 +150,11 @@ def trip_sheet(b: dict, header: str) -> str:
 
 
 async def _deliver(b: dict, body: str) -> dict:
-    from notifications import send_sms, notify_owner_activity  # noqa: PLC0415
+    from notifications import send_driver_message, notify_owner_activity  # noqa: PLC0415
     if b.get("driver_phone"):
-        r = await asyncio.to_thread(send_sms, b["driver_phone"], body[:900])
-        return {"to": "driver", "sent": bool(r.get("sent")), "error": r.get("error")}
+        r = await asyncio.to_thread(send_driver_message, b["driver_phone"], no_money(body)[:900])
+        return {"to": "driver", "sent": bool(r.get("sent")), "error": r.get("error"),
+                "whatsapp": bool((r.get("whatsapp") or {}).get("sent"))}
     r = await asyncio.to_thread(notify_owner_activity, "driver_dispatch", body[:900])
     return {"to": "admin", "sent": True, "detail": r}
 
@@ -185,7 +198,7 @@ async def driver_jobs(p: str = "", k: str = ""):
         if phone_digits(b.get("driver_phone"))[-10:] != me[-10:]:
             continue
         name = name or b.get("driver_name") or ""
-        base = {"id": b["id"], "item_name": b.get("item_name"), "status": b.get("status"),
+        base = {"id": b["id"], "item_name": no_money(b.get("item_name")), "status": b.get("status"),
                 "customer_name": b.get("customer_name"), "customer_phone": b.get("customer_phone"),
                 "passengers": b.get("passengers") or 1, "flight_number": b.get("flight_number"),
                 "trip_link": driver_link_url(b["id"]), "details": driver_details(b),

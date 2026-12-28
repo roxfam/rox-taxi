@@ -310,6 +310,46 @@ def send_sms(to_number: str, body: str) -> dict:
         logger.warning("Twilio error: %s", e)
         return {"sent": False, "provider": "twilio", "error": str(e)}
 
+def send_whatsapp(to_number: str, body: str) -> dict:
+    """WhatsApp via the same Twilio account. With TWILIO_WHATSAPP_TEMPLATE_SID set, sends the approved
+    one-variable Utility template (works any time); otherwise free-form text (only inside WhatsApp's 24 h window)."""
+    import json  # noqa: PLC0415
+    sid = get_secret("TWILIO_ACCOUNT_SID", "").strip()
+    token = get_secret("TWILIO_AUTH_TOKEN", "").strip()
+    wa_from = get_secret("TWILIO_WHATSAPP_FROM", "").strip()
+    tpl = get_secret("TWILIO_WHATSAPP_TEMPLATE_SID", "").strip()
+    if not (sid and token and wa_from):
+        return {"sent": False, "provider": "whatsapp", "error": "WhatsApp not configured"}
+    if not wa_from.startswith("whatsapp:"):
+        wa_from = f"whatsapp:{wa_from}"
+    try:
+        from twilio.rest import Client  # noqa: PLC0415
+        from phone_utils import normalize_phone  # noqa: PLC0415
+        to = f"whatsapp:{normalize_phone(to_number)}"
+        kw = {"from_": wa_from, "to": to}
+        if tpl:
+            flat = " · ".join(x.strip() for x in str(body).splitlines() if x.strip())
+            kw.update(content_sid=tpl, content_variables=json.dumps({"1": flat[:900]}))
+        else:
+            kw["body"] = body
+        Client(sid, token).messages.create(**kw)
+        return {"sent": True, "provider": "whatsapp", "error": None}
+    except Exception as e:  # noqa: BLE001
+        logger.warning("WhatsApp error: %s", e)
+        return {"sent": False, "provider": "whatsapp", "error": str(e)}
+
+
+def send_driver_message(to_number: str, body: str) -> dict:
+    """Driver messages go out as SMS and, when configured, WhatsApp too."""
+    r = send_sms(to_number, body)
+    wa = send_whatsapp(to_number, body)
+    r["whatsapp"] = wa
+    if wa.get("sent"):
+        r["sent"] = True
+    return r
+
+
+
 
 def _owner_sms_recipients_resolved() -> list:
     """Return the effective recipient roster.
@@ -2338,7 +2378,7 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
             f"Pax: {booking.get('passengers', 1)}\n"
             f"Trip page: {driver_link_url(booking['id'])}"
         )
-        report["driver_sms"].update(send_sms(driver_number, driver_sms))
+        report["driver_sms"].update(send_driver_message(driver_number, driver_sms))
     else:
         report["driver_sms"]["error"] = "No driver number configured"
 
@@ -2471,9 +2511,9 @@ def send_rental_return_reminder(
             f"Return: {return_pretty}\n"
             f"{booking['item_name']}\n"
             f"Guest: {booking['customer_name']} · {booking.get('customer_phone','')}\n"
-            f"Days: {booking.get('days', 1)} · Deposit: {_fmt_money(booking.get('deposit_amount', 0))}"
+            f"Days: {booking.get('days', 1)}"
         )
-        result = send_sms(driver_number, driver_sms)
+        result = send_driver_message(driver_number, driver_sms)
         report["driver_sms"].update(result)
 
     return report

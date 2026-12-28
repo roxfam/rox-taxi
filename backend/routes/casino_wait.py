@@ -152,11 +152,11 @@ async def _apply_extension(bid: str, blocks: int, ref: str):
         "$push": {"casino_extensions": {"ref": ref, "blocks": blocks, "amount": paid, "at": _now().isoformat()}},
     })
     try:
-        from notifications import send_owner_sms, send_sms  # noqa: PLC0415
+        from notifications import send_owner_sms, send_driver_message  # noqa: PLC0415
         msg = f"Rox: {b.get('customer_name','Guest')} added {30*blocks} min casino wait (${paid:.2f} paid) on {bid}. New pickup ~{new_end.astimezone(timezone(timedelta(hours=-5))).strftime('%I:%M %p')}."
         send_owner_sms(msg)
         if b.get("driver_phone"):
-            send_sms(b["driver_phone"], msg)
+            send_driver_message(b["driver_phone"], f"Rox: {b.get('customer_name','Guest')} added {30*blocks} min casino wait on {bid}. New pickup ~{new_end.astimezone(timezone(timedelta(hours=-5))).strftime('%I:%M %p')}.")
     except Exception as e:  # noqa: BLE001
         log.warning("casino extend notify err: %s", e)
 

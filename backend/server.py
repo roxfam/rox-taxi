@@ -5044,10 +5044,10 @@ async def driver_view_booking(booking_id: str):
         "customer_phone": b.get("customer_phone"),
         "pickup_location": b.get("pickup_location"),
         "dropoff_location": b.get("dropoff_location"),
-        "item_name": b.get("item_name"),
+        "item_name": driver_dispatch_module.no_money(b.get("item_name")),
         "booking_date": b.get("booking_date"),
         "passengers": b.get("passengers"),
-        "notes": b.get("notes"),
+        "notes": driver_dispatch_module.no_money(b.get("notes")),
         "flight_number": b.get("flight_number"),
         "details": driver_dispatch_module.driver_details(b),
         "pickup_map": driver_dispatch_module.maps_link(b.get("pickup_location")),
@@ -5555,7 +5555,7 @@ async def _run_flight_status_tick() -> int:
             continue
 
         # Fan out each new event to admin + employees via owner SMS roster
-        from notifications import send_owner_sms, send_sms as _sms  # noqa: PLC0415
+        from notifications import send_owner_sms, send_driver_message as _sms  # noqa: PLC0415
         for tag, msg in new_events:
             try:
                 send_owner_sms(body=msg, kind="flight_status", force_priority=True)

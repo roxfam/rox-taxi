@@ -21,6 +21,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
 from pydantic import BaseModel, Field
+from routes.driver_dispatch import no_money
 
 
 _db = None
@@ -365,7 +366,7 @@ async def driver_chat_view(booking_id: str):
         "booking_id": booking_id.upper(),
         "visible": True,
         "customer_name": booking.get("customer_name"),
-        "item_name": booking.get("item_name"),
+        "item_name": no_money(booking.get("item_name")),
         "messages": messages,
         # Mirror the "Dispatch is typing" heartbeat so the driver sees
         # the thread come alive seconds before dispatch's message lands.
