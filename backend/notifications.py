@@ -2328,11 +2328,13 @@ def send_return_leg_nudge(booking: dict, driver_number: Optional[str] = None, pr
     # ── Driver leg — dispatch details, keeps the swing-back on time. ──
     if driver_number:
         from driver_link import driver_link_url  # noqa: PLC0415
+        from urllib.parse import quote_plus as _qp  # noqa: PLC0415
         driver_sms = (
             f"⏰ RETURN LEG in 30 min · Booking {booking['id']}\n"
             f"Return pickup: {return_time}\n"
             f"Guest: {booking['customer_name']} · {guest_phone}\n"
             f"Return: {booking.get('return_pickup_location') or booking.get('dropoff_location','—')} → {booking.get('return_dropoff_location') or booking.get('pickup_location','—')}\n"
+            f"Map: https://maps.google.com/?q={_qp(str(booking.get('return_pickup_location') or booking.get('dropoff_location') or ''))}\n"
             f"Pax: {booking.get('passengers', 1)}\n"
             f"Trip page: {driver_link_url(booking['id'])}"
         )

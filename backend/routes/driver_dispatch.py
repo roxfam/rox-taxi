@@ -36,6 +36,54 @@ def _when(b: dict) -> Optional[datetime]:
     return t.replace(tzinfo=NASSAU) if t.tzinfo is None else t
 
 
+def maps_link(place: Optional[str]) -> str:
+    from urllib.parse import quote_plus  # noqa: PLC0415
+    return f"https://maps.google.com/?q={quote_plus(str(place))}" if place else ""
+
+
+def _fmt_hm(v) -> str:
+    try:
+        return datetime.strptime(str(v)[:5], "%H:%M").strftime("%I:%M %p").lstrip("0")
+    except ValueError:
+        return str(v or "")
+
+
+def driver_details(b: dict) -> list:
+    """Everything a driver needs for the job, as [label, value] rows. Never includes prices or payment info."""
+    t = _when(b)
+    rows = [
+        ("Booking", f"#{b['id']}"),
+        ("Trip", b.get("item_name")),
+        ("Pickup time", t.astimezone(NASSAU).strftime("%a %b %d, %I:%M %p") if t else b.get("booking_date")),
+        ("Pickup", b.get("pickup_location")),
+        ("Stops", " → ".join(b.get("stops") or [])),
+        ("Drop-off", b.get("dropoff_location")),
+        ("Drop-off time", _fmt_hm(b["dropoff_time"]) if b.get("dropoff_time") else ""),
+        ("Guest", b.get("customer_name")),
+        ("Guest phone", b.get("customer_phone")),
+        ("Passengers", b.get("passengers") or b.get("pax")),
+        ("Adults / kids / toddlers", " / ".join(str(b.get(k) or 0) for k in ("adults", "kids", "toddlers"))
+         if any(b.get(k) for k in ("kids", "toddlers")) else ""),
+        ("Extra bags", b.get("extra_luggage")),
+        ("Baby / car seats", b.get("car_seats") or b.get("baby_seats")),
+        ("Flight", b.get("flight_number")),
+        ("Add-on", b.get("taxi_addon_label") if b.get("taxi_addon_selected") else ""),
+        ("Snacks & water", "Give guest complimentary snacks + water" if b.get("airport_perks") else ""),
+        ("Drinks stop", "15 min free at liquor/grocery store, then $1/min" if b.get("drinks_stop") else ""),
+        ("Allergies", b.get("allergies")),
+        ("Special requests", b.get("special_requests")),
+        ("Notes", b.get("notes")),
+    ]
+    if b.get("round_trip"):
+        rd = str(b.get("return_date") or "").split("T")[0]
+        rows += [
+            ("Return pickup time", " ".join(x for x in (rd, _fmt_hm(b.get("return_time")) if b.get("return_time") else "") if x) or "time TBC"),
+            ("Return pickup", b.get("return_pickup_location") or b.get("dropoff_location")),
+            ("Return drop-off", b.get("return_dropoff_location") or b.get("pickup_location")),
+        ]
+    return [[k, str(v)] for k, v in rows if v not in (None, "", 0, "0")]
+
+
 def trip_sheet(b: dict, header: str) -> str:
     t = _when(b)
     when = t.astimezone(NASSAU).strftime("%a %b %d, %I:%M %p") if t else str(b.get("booking_date") or "")
@@ -43,8 +91,8 @@ def trip_sheet(b: dict, header: str) -> str:
     extras = [f"{b.get('passengers') or 1} pax"]
     if b.get("extra_luggage"):
         extras.append(f"{b['extra_luggage']} extra bags")
-    if b.get("car_seats"):
-        extras.append(f"{b['car_seats']} baby seat(s)")
+    if b.get("car_seats") or b.get("baby_seats"):
+        extras.append(f"{b.get('car_seats') or b.get('baby_seats')} baby seat(s)")
     lines = [header, f"#{b['id']} {b.get('item_name') or ''}", f"Pickup: {when}"]
     if b.get("admin_saturday"):
         lines.insert(1, "** SATURDAY - ADMIN BOOKED (special trip) **")
@@ -58,17 +106,28 @@ def trip_sheet(b: dict, header: str) -> str:
         lines.append(f"Drop-off time: {drop}")
     if route:
         lines.append(f"Route: {route}")
+    if b.get("pickup_location"):
+        lines.append(f"Pickup map: {maps_link(b['pickup_location'])}")
     lines.append(f"Guest: {b.get('customer_name') or ''} {b.get('customer_phone') or ''}".strip())
     lines.append(" · ".join(extras))
     if b.get("flight_number"):
         lines.append(f"Flight: {b['flight_number']}")
+    if b.get("taxi_addon_selected") and b.get("taxi_addon_label"):
+        lines.append(f"Add-on: {b['taxi_addon_label']}")
     if b.get("airport_perks"):
         lines.append("Give guest complimentary snacks + water")
     if b.get("round_trip"):
         from notifications import return_leg_line  # noqa: PLC0415
         lines.append(f"** {return_leg_line(b).upper()} **")
+        rp = b.get("return_pickup_location") or b.get("dropoff_location")
+        if rp:
+            lines.append(f"Return pickup map: {maps_link(rp)}")
     if b.get("drinks_stop"):
         lines.append("** DRINKS STOP: 15 min free at liquor/grocery store, then $1/min **")
+    if b.get("allergies"):
+        lines.append(f"Allergies: {str(b['allergies'])[:120]}")
+    if b.get("special_requests"):
+        lines.append(f"Requests: {str(b['special_requests'])[:160]}")
     if b.get("notes"):
         lines.append(f"Notes: {str(b['notes'])[:160]}")
     from driver_link import driver_link_url  # noqa: PLC0415
@@ -131,6 +190,44 @@ async def run_driver_nudges() -> int:
             if key in done or now < due or (key == "night" and now >= t - timedelta(hours=1)) or (key == "1h" and now >= t - timedelta(minutes=15)):
                 continue
             await _deliver(b, trip_sheet(b, f"REMINDER: {head}"))
+            await _db.bookings.update_one({"id": b["id"]}, {"$addToSet": {"driver_nudges": key}})
+            sent += 1
+            break
+    sent += await _run_return_nudges(now)
+    return sent
+
+
+def return_sheet(b: dict, head: str, when: datetime) -> str:
+    rp = b.get("return_pickup_location") or b.get("dropoff_location") or "—"
+    rd = b.get("return_dropoff_location") or b.get("pickup_location") or "—"
+    lines = [f"REMINDER: {head}", f"#{b['id']} {b.get('item_name') or ''}",
+             f"Return pickup: {when.astimezone(NASSAU).strftime('%a %b %d, %I:%M %p')}",
+             f"Pick up at: {rp}", f"Map: {maps_link(rp)}", f"Take to: {rd}",
+             f"Guest: {b.get('customer_name') or ''} {b.get('customer_phone') or ''}".strip(),
+             f"{b.get('passengers') or 1} pax"]
+    from driver_link import driver_link_url  # noqa: PLC0415
+    lines.append(f"Trip page: {driver_link_url(b['id'])}")
+    return "\n".join(lines)
+
+
+async def _run_return_nudges(now: datetime) -> int:
+    """Round trips: remind the assigned driver of the return pickup (with map link) the night before and 1 h before.
+    The 30-min return text is sent by the main reminder loop."""
+    from server import _return_pickup_dt  # noqa: PLC0415
+    sent = 0
+    async for b in _db.bookings.find({"round_trip": True, "return_time": {"$nin": [None, ""]},
+                                      "status": {"$in": ACTIVE + ["arrived"]}, "driver_phone": {"$nin": [None, ""]}}, {"_id": 0}):
+        t = _return_pickup_dt(b)
+        if not t or now >= t or t - now > timedelta(hours=30):
+            continue
+        done = set(b.get("driver_nudges") or [])
+        night = datetime.combine(t.astimezone(NASSAU).date() - timedelta(days=1), datetime.min.time(), NASSAU).replace(hour=20)
+        plan = [("ret_night", night, t - timedelta(hours=1), "TOMORROW'S RETURN PICKUP"),
+                ("ret_1h", t - timedelta(hours=1), t - timedelta(minutes=30), "RETURN PICKUP IN 1 HOUR")]
+        for key, due, until, head in plan:
+            if key in done or now < due or now >= until:
+                continue
+            await _deliver(b, return_sheet(b, head, t))
             await _db.bookings.update_one({"id": b["id"]}, {"$addToSet": {"driver_nudges": key}})
             sent += 1
             break

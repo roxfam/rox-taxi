@@ -8,6 +8,7 @@ import {
   Clock3, MapPinned, AlertCircle,
 } from "lucide-react";
 import DriverChatPanel from "./DriverChatPanel";
+import DriverTripDetails from "../components/DriverTripDetails";
 
 const DK = () => new URLSearchParams(window.location.search).get("k") || "";
 
@@ -253,6 +254,7 @@ export default function DriverShare() {
                 </div>
               </div>
             )}
+            <DriverTripDetails booking={booking} />
             {booking.driver_arrival_notified_at && (
               <div className="text-[11px] text-[#059669] flex items-center gap-1">
                 <Check className="w-3 h-3" /> Guest already pinged at {new Date(booking.driver_arrival_notified_at).toLocaleTimeString()}

@@ -7,7 +7,7 @@ import FlyerPicker from "./FlyerPicker";
 
 const input = "w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm";
 
-export default function BlastComposer({ flyers, guests, onSent }) {
+export default function BlastComposer({ flyers, guests, onSent, onFlyersChanged }) {
   const [f, setF] = useState({ ...PRESETS[0], email: true, text: true, auto: true });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
@@ -17,7 +17,7 @@ export default function BlastComposer({ flyers, guests, onSent }) {
     if (!f.name.trim() || !f.subject.trim() || !f.message.trim()) { toast.error("Add a name, subject and message"); return; }
     if (!f.email && !f.text) { toast.error("Pick email, text or both"); return; }
     const ch = [f.email && "email", f.text && "text"].filter(Boolean).join(" + ");
-    if (!window.confirm(`Send "${f.subject}" by ${ch} to ${guests} guest(s)? Each guest gets it once.`)) return;
+    if (!window.confirm(`Send "${f.subject}" by ${ch} to ${guests} people (booked guests + saved extras)? Each person gets it once.`)) return;
     setBusy(true);
     try {
       const { name, subject, message, email, text, auto } = f;
@@ -44,13 +44,13 @@ export default function BlastComposer({ flyers, guests, onSent }) {
       </div>
       <textarea className={`${input} min-h-[120px]`} value={f.message} onChange={set("message")} data-testid="blast-message-input" />
       <p className="text-xs text-[#64748B] -mt-2">Tip: {"{first}"} becomes each guest's first name. Texts use the same message plus a link to the flyer.</p>
-      <FlyerPicker flyers={flyers} value={f.flyer} onChange={(v) => setF({ ...f, flyer: v })} />
+      <FlyerPicker flyers={flyers} value={f.flyer} onChange={(v) => setF((p) => ({ ...p, flyer: v }))} onChanged={onFlyersChanged} />
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.email} onChange={set("email")} data-testid="blast-email-checkbox" />Email</label>
         <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.text} onChange={set("text")} data-testid="blast-text-checkbox" />Text</label>
         <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.auto} onChange={set("auto")} data-testid="blast-auto-checkbox" />Also send to new guests as they book</label>
         <button type="button" onClick={send} disabled={busy} className="ml-auto inline-flex items-center gap-2 rounded-full bg-[#E86A3C] text-white px-4 py-2 font-semibold disabled:opacity-50" data-testid="holiday-flyer-send-btn">
-          <Send className="w-4 h-4" />{busy ? "Starting…" : `Send to ${guests} guest(s)`}
+          <Send className="w-4 h-4" />{busy ? "Starting…" : `Send to ${guests} people`}
         </button>
       </div>
     </div>

@@ -1333,7 +1333,7 @@ async def _run_reminder_tick() -> int:
         if not return_dt_full or not (now <= return_dt_full <= now + timedelta(minutes=30)):
             continue
         try:
-            report = send_return_leg_nudge(b, driver_number=driver_number, prefs=prefs,
+            report = send_return_leg_nudge(b, driver_number=b.get("driver_phone") or driver_number, prefs=prefs,
                                            late_links=late_links(b["id"]),
                                            return_dt=return_dt_full)
             await db.bookings.update_one(
@@ -5049,6 +5049,9 @@ async def driver_view_booking(booking_id: str):
         "passengers": b.get("passengers"),
         "notes": b.get("notes"),
         "flight_number": b.get("flight_number"),
+        "details": driver_dispatch_module.driver_details(b),
+        "pickup_map": driver_dispatch_module.maps_link(b.get("pickup_location")),
+        "return_map": driver_dispatch_module.maps_link(b.get("return_pickup_location") or b.get("dropoff_location")) if b.get("round_trip") else "",
         "driver_arrival_notified_at": b.get("driver_arrival_notified_at"),
         "eta_auto_ping_sent_at": b.get("eta_auto_ping_sent_at"),
         "handoff_photos": b.get("handoff_photos") or [],
@@ -5552,10 +5555,12 @@ async def _run_flight_status_tick() -> int:
             continue
 
         # Fan out each new event to admin + employees via owner SMS roster
-        from notifications import send_owner_sms  # noqa: PLC0415
+        from notifications import send_owner_sms, send_sms as _sms  # noqa: PLC0415
         for tag, msg in new_events:
             try:
                 send_owner_sms(body=msg, kind="flight_status", force_priority=True)
+                if b.get("driver_phone"):
+                    _sms(b["driver_phone"], f"ROX DRIVER · {msg}\nPickup: {b.get('pickup_location') or 'airport'}")
                 events_fired.append(tag)
                 fired += 1
             except Exception as e:  # noqa: BLE001
