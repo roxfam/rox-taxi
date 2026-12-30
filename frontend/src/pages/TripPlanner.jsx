@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, Loader2, MapPin, Plus, Route, Trash2, Users } from "lucide-react";
+import { Briefcase, CalendarDays, Loader2, MapPin, Plus, Route, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { LocationSelect } from "./Taxi";
 
 const money = (v) => `$${Number(v || 0).toFixed(2)}`;
-const blank = () => ({ date: "", time: "10:00", pickup: "", dropoff: "", stops: [], passengers: 2, notes: "" });
+const blank = () => ({ date: "", time: "10:00", pickup: "", dropoff: "", stops: [], passengers: 2, extra_luggage: 0, notes: "" });
 
 function RideCard({ ride, i, quote, places, onChange, onRemove }) {
   const set = (k, v) => onChange({ ...ride, [k]: v });
@@ -21,14 +21,17 @@ function RideCard({ ride, i, quote, places, onChange, onRemove }) {
           <button type="button" onClick={onRemove} className="text-[#94a3b8] hover:text-[#DC2626]" data-testid={`plan-ride-remove-${i}`}><Trash2 className="w-4 h-4" /></button>
         </div>
       </div>
-      <div className="grid sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <label className="text-xs text-[#64748B]"><CalendarDays className="inline w-3.5 h-3.5 mr-1" />Date
           <input type="date" value={ride.date} onChange={(e) => set("date", e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm" data-testid={`plan-ride-date-${i}`} /></label>
         <label className="text-xs text-[#64748B]">Pickup time
           <input type="time" value={ride.time} onChange={(e) => set("time", e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm" data-testid={`plan-ride-time-${i}`} /></label>
         <label className="text-xs text-[#64748B]"><Users className="inline w-3.5 h-3.5 mr-1" />Guests
           <input type="number" min={1} max={20} value={ride.passengers} onChange={(e) => set("passengers", Math.max(1, Math.min(20, parseInt(e.target.value || "1"))))} className="mt-1 w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm mono" data-testid={`plan-ride-pax-${i}`} /></label>
+        <label className="text-xs text-[#64748B]"><Briefcase className="inline w-3.5 h-3.5 mr-1" />Extra bags
+          <input type="number" min={0} max={10} value={ride.extra_luggage || 0} onChange={(e) => set("extra_luggage", Math.max(0, Math.min(10, parseInt(e.target.value || "0"))))} className="mt-1 w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm mono" data-testid={`plan-ride-bags-${i}`} /></label>
       </div>
+      <p className="text-[11px] text-[#94a3b8]" data-testid={`plan-ride-bags-note-${i}`}>1 checked bag + 1 carry-on per ride free · extra bags $3 each{quote?.luggage_fee > 0 ? ` (+${money(quote.luggage_fee)} included)` : ""}</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <LocationSelect label="Pickup" icon={<MapPin className="w-4 h-4 text-[#0B3B5C]" />} value={ride.pickup} onChange={(v) => set("pickup", v)} options={places} placeholder="Where we collect you…" testid={`plan-ride-pickup-${i}`} />
         <LocationSelect label="Drop-off" icon={<MapPin className="w-4 h-4 text-[#E86A3C]" />} value={ride.dropoff} onChange={(v) => set("dropoff", v)} options={places} placeholder="Where we take you…" testid={`plan-ride-dropoff-${i}`} />

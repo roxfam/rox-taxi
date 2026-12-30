@@ -26,6 +26,7 @@ class PlanRide(BaseModel):
     dropoff: str = Field(..., min_length=2, max_length=300)
     stops: List[str] = Field(default_factory=list, max_length=10)
     passengers: int = Field(2, ge=1, le=20)
+    extra_luggage: int = Field(0, ge=0, le=10)
     notes: Optional[str] = Field(None, max_length=300)
 
 
@@ -40,6 +41,7 @@ class DraftRide(BaseModel):
     dropoff: str = Field("", max_length=300)
     stops: List[str] = Field(default_factory=list, max_length=10)
     passengers: int = Field(2, ge=1, le=20)
+    extra_luggage: int = Field(0, ge=0, le=10)
     notes: Optional[str] = Field(None, max_length=300)
 
 
@@ -53,12 +55,14 @@ class PlanCheckoutIn(BaseModel):
 
 
 async def _price(rides: List[PlanRide]) -> dict:
-    from server import _price_multi_stop  # noqa: PLC0415
+    from server import _price_multi_stop, LUGGAGE_FEE_USD  # noqa: PLC0415
     out, total = [], 0.0
     for r in rides:
         q = await _price_multi_stop([r.pickup, *[s for s in r.stops if s.strip()], r.dropoff], r.passengers)
-        out.append({"ok": q["ok"], "error": q.get("error"), "fare": q["total"], "legs": q["legs"]})
-        total += q["total"] if q["ok"] else 0
+        bags = r.extra_luggage * LUGGAGE_FEE_USD
+        fare = round(q["total"] + bags, 2)
+        out.append({"ok": q["ok"], "error": q.get("error"), "fare": fare, "luggage_fee": bags, "legs": q["legs"]})
+        total += fare if q["ok"] else 0
     return {"rides": out, "total": round(total, 2), "ok": all(x["ok"] for x in out) and bool(out)}
 
 
@@ -110,7 +114,7 @@ async def checkout_plan(body: PlanCheckoutIn, request: Request, user=Depends(_us
         for r in rides:
             req = server.BookingCreate(
                 service_type="taxi", item_id="custom-ride", item_name=svc.get("name") or "Custom ride", price=float(svc.get("price") or 0),
-                booking_date=r.date, booking_time=r.time, passengers=r.passengers, pickup_location=r.pickup, dropoff_location=r.dropoff,
+                booking_date=r.date, booking_time=r.time, passengers=r.passengers, extra_luggage=r.extra_luggage, pickup_location=r.pickup, dropoff_location=r.dropoff,
                 stops=[s for s in r.stops if s.strip()] or None, notes=r.notes, customer_name=user.get("name") or user.get("email"),
                 customer_email=user["email"], customer_phone=body.phone, payment_method="stripe", trip_plan_id=plan["id"])
             res = await server.create_booking(req, request)

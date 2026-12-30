@@ -91,34 +91,86 @@ def test_save_and_get_plan():
     assert g.json()["rides"][0]["dropoff"] == "Downtown Nassau"
 
 
-# Saving a half-filled ride (blank date/pickup, as the UI's blank ride) -> 422
-def test_save_incomplete_ride_rejected():
+# Saving a half-filled ride (blank date/pickup, as the UI's blank ride) -> now accepted as a draft
+def test_save_incomplete_ride_accepted():
     r = requests.put(f"{BASE_URL}/api/trip-plans/mine", json={"rides": [
         {"date": "", "time": "10:00", "pickup": "", "dropoff": "", "passengers": 2, "stops": []}]}, headers=AUTH)
-    print("incomplete save status", r.status_code)
-    assert r.status_code == 422
+    assert r.status_code == 200, r.text
+    g = requests.get(f"{BASE_URL}/api/trip-plans/mine", headers=AUTH).json()
+    assert g["rides"][0]["pickup"] == "" and g["rides"][0]["time"] == "10:00"
 
 
-# Checkout -> one booking per ride + Stripe URL (do not pay)
-def test_checkout_plan():
+# Checkout with an incomplete ride -> 400 with ride number
+def test_checkout_incomplete_ride_400():
     requests.put(f"{BASE_URL}/api/trip-plans/mine", json={"rides": [
-        {"date": "2027-03-12", "time": "10:00", "pickup": "LPIA Airport", "dropoff": "Downtown Nassau", "passengers": 4, "stops": []}]}, headers=AUTH)
+        {"date": "2027-03-12", "time": "10:00", "pickup": "LPIA Airport", "dropoff": "Downtown Nassau", "passengers": 2},
+        {"date": "", "time": "10:00", "pickup": "Downtown Nassau", "dropoff": "", "passengers": 2}]}, headers=AUTH)
+    r = requests.post(f"{BASE_URL}/api/trip-plans/mine/checkout", json={"origin_url": BASE_URL, "phone": "+12425550100"}, headers=AUTH)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Ride 2: fill in the date, time, pickup and drop-off."
+
+
+def _db():
+    from dotenv import load_dotenv
+    from pymongo import MongoClient
+    load_dotenv("/app/backend/.env")
+    return MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+
+
+# Checkout -> one booking per ride + Stripe URL (do not pay); plan stays draft; re-checkout supersedes
+def test_checkout_plan_stays_draft_and_recheckout_cancels():
+    rides = [{"date": "2027-03-12", "time": "10:00", "pickup": "LPIA Airport", "dropoff": "Downtown Nassau", "passengers": 4, "stops": []}]
+    requests.put(f"{BASE_URL}/api/trip-plans/mine", json={"rides": rides}, headers=AUTH)
     r = requests.post(f"{BASE_URL}/api/trip-plans/mine/checkout", json={"origin_url": BASE_URL, "phone": "+12425550100"}, headers=AUTH)
     assert r.status_code == 200, r.text
     d = r.json()
     CREATED.extend(d["booking_ids"])
     assert d["checkout_url"].startswith("https://")
-    assert len(d["booking_ids"]) == 1
-    assert d["total"] > 55
-    print("checkout", d)
-    # draft is consumed: GET mine now returns empty draft
-    g = requests.get(f"{BASE_URL}/api/trip-plans/mine", headers=AUTH)
-    print("mine after checkout", g.json())
+    assert len(d["booking_ids"]) == 1 and d["total"] > 55
+    g = requests.get(f"{BASE_URL}/api/trip-plans/mine", headers=AUTH).json()
+    assert g["status"] == "draft" and g["rides"][0]["dropoff"] == "Downtown Nassau"
+    assert g["pending_booking_ids"] == d["booking_ids"]
+    db = _db()
+    b1 = db.bookings.find_one({"id": d["booking_ids"][0]})
+    assert b1["user_id"] == "TEST_tp_user" and b1["trip_plan_id"] == g["id"]
+    co = db.trip_plan_checkouts.find_one({"booking_ids": d["booking_ids"]}, {"_id": 0})
+    assert co and co["plan_id"] == g["id"] and co["user_id"] == "TEST_tp_user" and co["status"] == "checkout" and co["total"] == d["total"]
+    # status endpoint (unpaid)
+    st = requests.get(f"{BASE_URL}/api/trip-plans/checkout/{co['session_id']}", headers=AUTH)
+    assert st.status_code == 200, st.text
+    assert st.json()["status"] == "checkout"
+    assert requests.get(f"{BASE_URL}/api/trip-plans/checkout/{co['session_id']}").status_code == 401
+    assert requests.get(f"{BASE_URL}/api/trip-plans/checkout/cs_nope_TEST", headers=AUTH).status_code == 404
+    # second checkout cancels first unpaid booking
+    r2 = requests.post(f"{BASE_URL}/api/trip-plans/mine/checkout", json={"origin_url": BASE_URL, "phone": "+12425550100"}, headers=AUTH)
+    assert r2.status_code == 200, r2.text
+    d2 = r2.json()
+    CREATED.extend(d2["booking_ids"])
+    assert d2["booking_ids"] != d["booking_ids"]
+    assert db.bookings.find_one({"id": d["booking_ids"][0]})["status"] == "cancelled"
+    assert db.bookings.find_one({"id": d2["booking_ids"][0]})["status"] != "cancelled"
+    assert db.trip_plan_checkouts.find_one({"session_id": co["session_id"]})["status"] == "superseded"
     h = requests.get(f"{BASE_URL}/api/trip-plans/history", headers=AUTH)
-    assert h.status_code == 200 and h.json()[0]["status"] == "checkout"
+    assert h.status_code == 200 and h.json() == []
+
+
+# Paradise Island only as a return stop -> bridge toll applied
+def test_rt_toll_return_stop_only():
+    r = _book(passengers=2, round_trip=True, return_stops=["Paradise Island"])
+    assert r.status_code == 200, r.text
+    assert r.json().get("bridge_toll_fee") == 2
+
+
+# Bridge toll check endpoint used by the modal for return-only points
+@pytest.mark.parametrize("pts,toll", [(["LPIA Airport", "Downtown Nassau", "Atlantis", "LPIA Airport"], 2.0),
+                                      (["LPIA Airport", "Downtown Nassau", "Downtown Nassau", "LPIA Airport"], 0.0)])
+def test_bridge_toll_endpoint(pts, toll):
+    r = requests.post(f"{BASE_URL}/api/taxi/bridge-toll", json={"points": pts})
+    assert r.status_code == 200 and r.json()["toll"] == toll
 
 
 def test_checkout_empty_plan_400():
+    requests.put(f"{BASE_URL}/api/trip-plans/mine", json={"rides": []}, headers=AUTH)
     r = requests.post(f"{BASE_URL}/api/trip-plans/mine/checkout", json={"origin_url": BASE_URL, "phone": "+12425550100"}, headers=AUTH)
     assert r.status_code == 400
 

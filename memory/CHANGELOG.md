@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-30
+- Trip planner fixes: totals show "—" + reason instead of $0.00 in leg mode; Save accepts unfinished rides; plan stays a draft through Stripe (cancel keeps rides, re-checkout cancels old unpaid bookings via trip_plan_checkouts); checkout rolls back bookings on failure; plan bookings get user_id; return legs numbered from 1, real leg count in discount line; Paradise toll on return points.
+- Taxi page: adding stops no longer switches off round trip.
+- Trip planner: "Extra bags" per ride ($3 each, priced into the ride fare and the booking's extra_luggage).
 - Text links: every SMS/WhatsApp body now gets https:// added to bare roxtaxi.com / wa.me links (`notifications._linkify`), so phones make them tappable.
 - Broken link paths fixed (App.js): /admin/bookings/:id → /admin?focus=ID&open=1 (opens booking detail), /my/bookings → /my-bookings, /attendant/pass/:id → /booking/:id/pass, /groups/checkout → /groups/book, unknown paths → home (no more blank page).
 - Admin login keeps the original link (`?next=`) and returns there after sign-in (Dashboard, Manage, Quotes).

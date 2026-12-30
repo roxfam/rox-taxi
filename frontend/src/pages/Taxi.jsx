@@ -512,7 +512,7 @@ export default function Taxi() {
  */
 function StopsEditor({ form, setForm, options }) {
   const stops = form.stops || [];
-  const setStops = (next) => setForm({ ...form, stops: next, ...(next.length ? { round_trip: false } : {}) });
+  const setStops = (next) => setForm({ ...form, stops: next });
   return (
     <div className="space-y-3" data-testid="taxi-stops-editor">
       {stops.map((s, n) => (
