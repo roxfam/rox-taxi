@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the backend and frontend of the New Year hero (fireworks + drone canvas, countdown, NY gift card lineup), the NY gift themes, and the admin pay-link delivery status and text/email pay link dialogs. Everything requested works. Backend: 8 passed, 1 skipped (no real booking has pay_text_last_sent_at). Hero (desktop 1440x900): title 'Happy New Year 2027.', canvas full hero size and drawing (3410 sampled lit pixels), hero 1041px tall (>=900), countdown '01 days 16 hrs 28 min 55 sec until 2027', 3 NY gift cards, prev/next arrows visible. Hero (mobile 390x844): hero 1887px tall, canvas covers it, scrollWidth=390 so no horizontal scroll, prev/next hidden. The holiday slide stays 10s, then rotates. Clicking ny_champagne goes to /gift-cards?theme=ny_champagne with ring-2 on gift-theme-ny_champagne and preview line 'Pop the bubbly in paradise'. The picker lists ny_fireworks, ny_champagne, ny_junkanoo first. Admin: a TEST booking with a failed pay_text_log shows 'Check delivery'. Clicking it shows 'Text +15550000000: Not delivered (x)' and 'Not reached, call the guest'. The text dialog's guest checkbox is checked by default, unchecking it switches the heading to 'Text to the numbers below', the extra input accepts typing, and Cancel closes it. The email dialog's guest checkbox is checked by default and can be unchecked. No send button was clicked. No page errors.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/admin/bookings/{id}/pay-link-delivery", "issue": "Uses x['at'] without a guard, so a pay_text_log entry with no 'at' key would cause a 500 (KeyError). Only theoretical: current writes always set 'at'."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SendPaymentEmailDialog / TextPayLinkDialog", "issue": "The Escape key does not close the dialog. Only Cancel does.", "selector": "[data-testid='send-payment-email-dialog']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home hero mobile", "issues": ["Because the holiday slide repeats before every other slide, the hero shows about 20 dots on 390px. That is busy, so consider a compact indicator."]},
+      {"screen": "Admin PayLinkDelivery", "issues": ["'Not reached, call the guest' is decided only by the 'delivered' state. If an email was 'sent' (accepted by the mail server) and the text failed, it still says 'Not reached'. Consider counting email 'sent' as partially reached."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ny_hero_paylink_delivery_iter56.py", "/app/test_reports/pytest/pytest_iter56.xml"],
+  "action_items": [
+    "Optional: let Escape close the text and email pay link dialogs",
+    "Optional: in PayLinkDelivery, count an accepted email (state 'sent') as reached, or show a softer warning",
+    "Optional: guard t.get('at') in admin_pay_link_delivery"
+  ],
+  "critical_code_review_comments": [
+    "admin_text_pay_link reuses the variable name `body` (first the request model, then the SMS text string). It works today but is fragile. Rename it to msg.",
+    "NewYearCountdown returns null when more than 7 days remain. That is intended, but nothing replaces it outside that window."
+  ],
+  "updated_files": ["/app/backend/tests/test_ny_hero_paylink_delivery_iter56.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST booking TEST-NY56DL (UI) and TEST<hex> (pytest fixture) in Mongo. Both were deleted, and 0 TEST bookings remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Admin API calls with a cookie session need an X-CSRF-Token header taken from the admin_csrf cookie. Test the gift theme model by sending amount=10, which returns 422 on amount only, so no Stripe session is created. The holiday hero slide alternates every 10s, and hero-dot-0 returns to it. The countdown only renders within 7 days of New Year."
+}

@@ -586,7 +586,10 @@ function CableBeachHomePromo() {
   const SLIDES = adminSlides && adminSlides.length > 0 ? adminSlides : FALLBACK_SLIDES;
   const [slideIdx, setSlideIdx] = useState(0);
   const [paused, setPaused] = useState(false);
-
+  const [upto, setUpto] = useState(0);
+  useEffect(() => {
+    setUpto((u) => Math.max(u, slideIdx));
+  }, [slideIdx]);
   useEffect(() => {
     const api = process.env.REACT_APP_BACKEND_URL;
     fetch(`${api}/api/cable-beach/weather`)
@@ -639,6 +642,7 @@ function CableBeachHomePromo() {
         >
           {SLIDES.map((s, i) => {
             const active = i === slideIdx;
+            if (i > upto + 1) return null;
             return (
               <picture
                 key={`${s.src}-${i}`}
@@ -661,7 +665,7 @@ function CableBeachHomePromo() {
                   src={s.src}
                   alt={s.alt || "Cable Beach photo"}
                   loading="lazy"
-                  fetchpriority={i === 0 ? "high" : "auto"}
+                  fetchpriority="auto"
                   className="w-full h-full object-cover group-hover:scale-105"
                   style={{
                     transform: active ? "scale(1.06)" : "scale(1)",

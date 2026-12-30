@@ -24,6 +24,8 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
   const slides = useMemo(() => (leadSlide ? apiSlides.flatMap((s) => [leadSlide, s]) : apiSlides), [leadSlide, apiSlides]);
   const [i, setI] = useState(0);
   const timerRef = useRef(null);
+  const leadRef = useRef(leadSlide);
+  leadRef.current = leadSlide;
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +33,7 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
       if (!alive) return;
       if (Array.isArray(r.data) && r.data.length) {
         setSlides(r.data);
-        if (!leadSlide) setI(Math.floor(Math.random() * r.data.length));
+        if (!leadRef.current) setI(Math.floor(Math.random() * r.data.length));
       }
     }).catch(() => {});
     return () => { alive = false; };
@@ -41,11 +43,12 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
     if (leadSlide) setI(0);
   }, [leadSlide]);
 
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (slides.length <= 1) return undefined;
-    timerRef.current = setInterval(() => setI((v) => (v + 1) % slides.length), intervalMs);
-    return () => clearInterval(timerRef.current);
-  }, [slides.length, intervalMs]);
+    if (slides.length <= 1 || paused) return undefined;
+    timerRef.current = setTimeout(() => setI((v) => (v + 1) % slides.length), slides[i]?.duration || intervalMs);
+    return () => clearTimeout(timerRef.current);
+  }, [slides, i, intervalMs, paused]);
 
   // Preload the NEXT slide's image so the crossfade lands on a warm bitmap
   // and there's no visible "pop" from decode/network latency on slower links.
@@ -60,10 +63,8 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
     return () => clearTimeout(t);
   }, [i, slides]);
 
-  const pause = () => { if (timerRef.current) clearInterval(timerRef.current); };
-  const resume = () => {
-    if (slides.length > 1) timerRef.current = setInterval(() => setI((v) => (v + 1) % slides.length), intervalMs);
-  };
+  const pause = () => setPaused(true);
+  const resume = () => setPaused(false);
 
   const slide = slides[i] || slides[0];
   const prev = () => setI((v) => (v - 1 + slides.length) % slides.length);
@@ -100,7 +101,7 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
             backgroundSize: slide.id === "hero-ardastra" ? "contain" : "cover",
             backgroundRepeat: "no-repeat",
             backgroundColor: slide.id === "hero-ardastra" ? "#0B192C" : undefined,
-            backgroundPosition: slide.id === "hero-fort-charlotte" ? "center 30%" : slide.id === "hero-junkanoo" ? "center 35%" : "center",
+            backgroundPosition: slide.holiday ? "68% center" : slide.id === "hero-fort-charlotte" ? "center 30%" : slide.id === "hero-junkanoo" ? "center 35%" : "center",
           }}
           className="absolute inset-0 will-change-transform"
           data-testid={`hero-slide-${slide.id}`}

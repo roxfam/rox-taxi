@@ -1,34 +1,70 @@
 import { useEffect, useRef } from "react";
 
 const COLORS = ["#FFD98A", "#FFFFFF", "#FFB4A2", "#9BE7FF", "#F5E1A4", "#C4B5FD", "#FCA5A5"];
-const SHAPES = [() => String(new Date().getMonth() === 0 ? new Date().getFullYear() : new Date().getFullYear() + 1), () => "ROX", () => "♥"];
+const year = () => String(new Date().getMonth() === 0 ? new Date().getFullYear() : new Date().getFullYear() + 1);
+// Drone show script: [text (\n = two lines), LED colour A, LED colour B]
+const SCRIPT = [
+  ["THANK YOU", [255, 255, 255], [190, 225, 255]],
+  ["FOR TRAVELLING\nWITH US", [255, 222, 160], [255, 255, 255]],
+  ["ROX TAXI\n& TOURS", [212, 169, 74], [255, 236, 190]],
+  [null, [255, 255, 255], [155, 231, 255]],
+  ["HAPPY\nNEW YEAR", [255, 214, 140], [255, 160, 170]],
+];
+const N = 820;
+const CW = 600, CH = 160;
 
-// Sample lit pixels of a word into n target points (normalised 0..1).
-function shapePoints(text, n) {
+// Evenly spaced drone positions along a phrase (normalised 0..1).
+function shapePoints(text) {
   const c = document.createElement("canvas");
-  c.width = 400; c.height = 160;
+  c.width = CW; c.height = CH;
   const g = c.getContext("2d");
-  g.fillStyle = "#fff";
-  g.font = `900 ${text.length > 2 ? 130 : 150}px Georgia, serif`;
-  g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, 200, 86);
-  const d = g.getImageData(0, 0, 400, 160).data;
-  const pts = [];
-  for (let y = 0; y < 160; y += 5) for (let x = 0; x < 400; x += 5) if (d[(y * 400 + x) * 4 + 3] > 128) pts.push([x / 400, y / 160]);
-  const out = [];
-  for (let i = 0; i < n; i++) out.push(pts[Math.floor((i / n) * pts.length)] || [Math.random(), Math.random()]);
-  return out;
+  const lines = text.split("\n");
+  let size = lines.length > 1 ? 66 : 104;
+  const font = (s) => `600 ${s}px "Helvetica Neue", Arial, sans-serif`;
+  g.font = font(size);
+  if ("letterSpacing" in g) g.letterSpacing = `${Math.round(size * 0.12)}px`;
+  const widest = Math.max(...lines.map((l) => g.measureText(l).width));
+  if (widest > CW - 24) {
+    size = Math.floor(size * ((CW - 24) / widest));
+    g.font = font(size);
+    if ("letterSpacing" in g) g.letterSpacing = `${Math.round(size * 0.12)}px`;
+  }
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+  const lh = size * 1.12;
+  lines.forEach((l, k) => g.fillText(l, CW / 2, CH / 2 + (k - (lines.length - 1) / 2) * lh + 3));
+  const d = g.getImageData(0, 0, CW, CH).data;
+  const lit = [];
+  for (let y = 0; y < CH; y += 2) for (let x = 0; x < CW; x += 2) if (d[(y * CW + x) * 4 + 3] > 150) lit.push([x, y]);
+  for (let i = lit.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [lit[i], lit[j]] = [lit[j], lit[i]]; }
+  // Greedy blue-noise pick: keep points at least `gap` px apart, shrink gap until N fit.
+  let out = [];
+  for (let gap = 5; gap >= 1.5 && out.length < N; gap -= 0.5) {
+    out = [];
+    const grid = new Map();
+    const cell = (x, y) => `${Math.floor(x / gap)},${Math.floor(y / gap)}`;
+    for (const [x, y] of lit) {
+      let ok = true;
+      for (let ox = -1; ox <= 1 && ok; ox++) for (let oy = -1; oy <= 1 && ok; oy++) {
+        const p = grid.get(`${Math.floor(x / gap) + ox},${Math.floor(y / gap) + oy}`);
+        if (p && (p[0] - x) ** 2 + (p[1] - y) ** 2 < gap * gap) ok = false;
+      }
+      if (ok) { grid.set(cell(x, y), [x, y]); out.push([x, y]); if (out.length >= N) break; }
+    }
+  }
+  const pts = out.map(([x, y]) => [x / CW, y / CH]);
+  while (pts.length < N) pts.push(pts[pts.length % Math.max(out.length, 1)] || [0.5, 0.5]);
+  return pts.sort((a, b) => a[0] - b[0]);
 }
 
 function burst(parts, x, y, scale) {
   const col = COLORS[Math.floor(Math.random() * COLORS.length)];
   const col2 = Math.random() < 0.4 ? COLORS[Math.floor(Math.random() * COLORS.length)] : col;
-  const n = 70 + Math.floor(Math.random() * 50);
-  const sp = (2.2 + Math.random() * 1.8) * scale;
+  const n = 80 + Math.floor(Math.random() * 50);
+  const sp = (1.3 + Math.random() * 0.9) * scale;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.08;
-    const v = sp * (0.55 + Math.random() * 0.45);
-    parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.009 + Math.random() * 0.008,
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.06;
+    const v = sp * (0.6 + Math.random() * 0.4);
+    parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.0045 + Math.random() * 0.004,
       col: i % 2 ? col : col2, glitter: Math.random() < 0.35 });
   }
 }
@@ -38,97 +74,122 @@ export default function NewYearSky() {
   useEffect(() => {
     const cv = ref.current;
     const ctx = cv.getContext("2d");
+    const fx = document.createElement("canvas");
+    const fctx = fx.getContext("2d");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let W = 0, H = 0, raf = 0, t = 0, shape = 0, nextShapeAt = 0;
+    let W = 0, H = 0, raf = 0, t = 0, step = 0, nextAt = 0, ledA = [255, 255, 255], ledB = [255, 255, 255], toA = ledA, toB = ledB;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const rockets = [], parts = [];
     const mobile = () => W < 768;
-    const N = 140;
-    const drones = Array.from({ length: N }, () => ({ x: Math.random(), y: Math.random() * 0.4, tx: Math.random(), ty: Math.random() * 0.4, tw: Math.random() * 6 }));
+    const drones = Array.from({ length: N }, (_, i) => {
+      const gx = (i % 60) / 60, gy = 1.25 + Math.floor(i / 60) * 0.03;
+      return { x: gx, y: gy, tx: gx, ty: gy, sx: gx, sy: gy, ph: Math.random() * 6.28, delay: 0, tint: 0.9 + Math.random() * 0.1 };
+    });
+    let moveStart = 0;
 
     const resize = () => {
       W = cv.clientWidth; H = cv.clientHeight;
-      cv.width = W * dpr; cv.height = H * dpr;
+      for (const c of [cv, fx]) { c.width = W * dpr; c.height = H * dpr; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     const box = () => {
-      if (mobile()) return { x: W * 0.12, y: 10, w: W * 0.76, h: W * 0.3 };
-      const w = Math.min(W * 0.4, 380);
-      return { x: W * 0.74 - w / 2, y: 12, w, h: w / 2.5 };
+      if (mobile()) return { x: W * 0.03, y: 6, w: W * 0.94, h: (W * 0.94) * (CH / CW) };
+      const w = Math.min(W * 0.52, 700);
+      return { x: W * 0.975 - w, y: 0, w, h: w * (CH / CW) };
     };
-    const setShape = () => {
-      const pts = shapePoints(SHAPES[shape % SHAPES.length](), N);
-      drones.forEach((d, i) => { d.tx = pts[i][0]; d.ty = pts[i][1]; });
-      shape += 1;
+    const nextShape = () => {
+      const [txt, a, bb] = SCRIPT[step % SCRIPT.length];
+      const pts = shapePoints(txt || `WELCOME\n${year()}`);
+      // Wave from left to right, with a touch of randomness, like a choreographed fleet.
+      drones.forEach((d, i) => { d.sx = d.x; d.sy = d.y; d.tx = pts[i][0]; d.ty = pts[i][1]; d.delay = pts[i][0] * 45 + Math.random() * 12; });
+      toA = a; toB = bb; moveStart = t; step += 1;
     };
-    const scatter = () => drones.forEach((d) => { d.tx = Math.random(); d.ty = Math.random() * 0.9; });
 
     const launch = () => {
-      rockets.push({ x: W * (0.05 + Math.random() * 0.9), y: H, vy: -(H / 85) * (0.85 + Math.random() * 0.3),
-        top: H * (0.06 + Math.random() * 0.26), trail: [] });
+      rockets.push({ x: W * (0.05 + Math.random() * 0.9), y: H, vy: -(H / 140) * (0.85 + Math.random() * 0.3),
+        top: H * (0.1 + Math.random() * 0.25) });
     };
+    const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
-    const frame = () => {
+    const step60 = () => {
       t += 1;
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "lighter";
+      fctx.globalCompositeOperation = "destination-out";
+      fctx.fillStyle = "rgba(0,0,0,0.12)";
+      fctx.fillRect(0, 0, W, H);
+      fctx.globalCompositeOperation = "lighter";
 
-      if (t >= nextShapeAt) {
-        setShape();
-        nextShapeAt = t + 420;
-      }
-      if (t === nextShapeAt - 90) scatter();
-      const b = box();
-      for (const d of drones) {
-        d.x += (d.tx - d.x) * 0.035; d.y += (d.ty - d.y) * 0.035;
-        const x = b.x + d.x * b.w, y = b.y + d.y * b.h;
-        const a = 0.65 + Math.sin(t * 0.08 + d.tw) * 0.35;
-        ctx.fillStyle = `rgba(190,225,255,${a * 0.18})`;
-        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.283); ctx.fill();
-        ctx.fillStyle = `rgba(235,245,255,${a})`;
-        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.283); ctx.fill();
-      }
-
-      if (Math.random() < (mobile() ? 0.02 : 0.04)) launch();
+      if (Math.random() < (mobile() ? 0.008 : 0.014)) launch();
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
-        r.y += r.vy; r.vy *= 0.985; r.x += Math.sin(t * 0.3 + i) * 0.3;
-        ctx.fillStyle = "rgba(255,220,160,0.9)";
-        ctx.beginPath(); ctx.arc(r.x, r.y, 1.6, 0, 6.283); ctx.fill();
-        ctx.fillStyle = "rgba(255,180,90,0.25)";
-        ctx.fillRect(r.x - 0.6, r.y, 1.2, 14);
-        if (r.y <= r.top || r.vy > -1.2) { burst(parts, r.x, r.y, mobile() ? 0.8 : 1.15); rockets.splice(i, 1); }
+        r.y += r.vy; r.vy *= 0.992; r.x += Math.sin(t * 0.15 + i) * 0.2;
+        fctx.fillStyle = "rgba(255,220,160,0.9)";
+        fctx.beginPath(); fctx.arc(r.x, r.y, 1.5, 0, 6.283); fctx.fill();
+        if (r.y <= r.top || r.vy > -0.8) { burst(parts, r.x, r.y, mobile() ? 0.8 : 1.1); rockets.splice(i, 1); }
       }
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
         p.px = p.x; p.py = p.y;
-        p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.035; p.x += p.vx; p.y += p.vy;
+        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.012; p.x += p.vx; p.y += p.vy;
         p.life -= p.decay;
         if (p.life <= 0) { parts.splice(i, 1); continue; }
-        const a = p.glitter ? p.life * (0.4 + Math.random() * 0.6) : p.life;
-        ctx.strokeStyle = p.col; ctx.globalAlpha = a; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
-        ctx.globalAlpha = 1;
+        fctx.strokeStyle = p.col; fctx.globalAlpha = p.glitter ? p.life * (0.4 + Math.random() * 0.6) : p.life; fctx.lineWidth = 1.5;
+        fctx.beginPath(); fctx.moveTo(p.px, p.py); fctx.lineTo(p.x, p.y); fctx.stroke();
+        fctx.globalAlpha = 1;
       }
+    };
+
+    let last = 0, acc = 0;
+    const frame = (now) => {
+      acc += Math.min(100, now - (last || now));
+      last = now;
+      let n = 0;
+      while (acc >= 16.67 && n < 4) { step60(); acc -= 16.67; n += 1; }
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(fx, 0, 0, W, H);
+      if (t >= nextAt) { nextShape(); nextAt = t + 360; }
+      ledA = ledA.map((v, k) => v + (toA[k] - v) * 0.03);
+      ledB = ledB.map((v, k) => v + (toB[k] - v) * 0.03);
+      const b = box();
+      ctx.globalCompositeOperation = "lighter";
+      for (const d of drones) {
+        const k = Math.min(1, Math.max(0, (t - moveStart - d.delay) / 120));
+        const e = ease(k);
+        // Arc slightly upward mid-flight, as drones climb over each other.
+        const lift = Math.sin(e * Math.PI) * 0.12;
+        d.x = d.sx + (d.tx - d.sx) * e; d.y = d.sy + (d.ty - d.sy) * e - lift;
+        const hover = Math.sin(t * 0.025 + d.ph) * 0.5;
+        const x = b.x + d.x * b.w, y = b.y + d.y * b.h + hover;
+        const moving = k > 0 && k < 1 ? 0.45 : 1;
+        const a = (0.9 + Math.sin(t * 0.04 + d.ph) * 0.1) * moving * d.tint;
+        const mix = Math.min(1, Math.max(0, d.x + Math.sin(t * 0.01) * 0.25));
+        const r = Math.round(ledA[0] + (ledB[0] - ledA[0]) * mix);
+        const g = Math.round(ledA[1] + (ledB[1] - ledA[1]) * mix);
+        const bl = Math.round(ledA[2] + (ledB[2] - ledA[2]) * mix);
+        ctx.fillStyle = `rgba(${r},${g},${bl},${a * 0.16})`;
+        ctx.beginPath(); ctx.arc(x, y, mobile() ? 2.4 : 3.6, 0, 6.283); ctx.fill();
+        ctx.fillStyle = `rgba(${Math.min(255, r + 30)},${Math.min(255, g + 30)},${Math.min(255, bl + 30)},${a})`;
+        ctx.beginPath(); ctx.arc(x, y, mobile() ? 0.85 : 1.35, 0, 6.283); ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
       raf = requestAnimationFrame(frame);
     };
 
     resize();
     window.addEventListener("resize", resize);
     if (reduce) {
-      setShape();
-      drones.forEach((d) => { d.x = d.tx; d.y = d.ty; });
+      step = 3;
+      nextShape();
       const b = box();
-      ctx.fillStyle = "rgba(235,245,255,.9)";
-      drones.forEach((d) => { ctx.beginPath(); ctx.arc(b.x + d.x * b.w, b.y + d.y * b.h, 1.6, 0, 6.283); ctx.fill(); });
+      ctx.fillStyle = "rgba(255,217,138,.95)";
+      drones.forEach((d) => { ctx.beginPath(); ctx.arc(b.x + d.tx * b.w, b.y + d.ty * b.h, 1.3, 0, 6.283); ctx.fill(); });
     } else {
       raf = requestAnimationFrame(frame);
     }
     const vis = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden && !reduce) raf = requestAnimationFrame(frame);
+      if (!document.hidden && !reduce) { last = 0; raf = requestAnimationFrame(frame); }
     };
     document.addEventListener("visibilitychange", vis);
     return () => {

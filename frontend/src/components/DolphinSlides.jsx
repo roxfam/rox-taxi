@@ -47,6 +47,10 @@ export function DolphinSlides() {
   }, []);
 
   const go = (fn) => { setI(fn); setTick((t) => t + 1); };
+  const [upto, setUpto] = useState(0);
+  useEffect(() => {
+    setUpto((u) => Math.max(u, i % slides.length));
+  }, [i, slides.length]);
   useSwipe(ref, slides.length, go);
 
   useEffect(() => {
@@ -57,7 +61,7 @@ export function DolphinSlides() {
 
   return (
     <div ref={ref} className="absolute inset-0" data-testid="dolphin-slides">
-      {slides.map((src, n) => (
+      {slides.map((src, n) => (n > upto + 1 ? null : (
         <img
           key={`${src}-${n}`}
           src={src}
@@ -68,7 +72,7 @@ export function DolphinSlides() {
           style={{ transition: "opacity 2600ms cubic-bezier(0.4, 0, 0.2, 1), transform 9000ms ease-out", willChange: "opacity, transform" }}
           className={`photo-enhance absolute inset-0 w-full h-full object-cover ${n === i % slides.length ? "opacity-100 scale-[1.06]" : "opacity-0 scale-100"}`}
         />
-      ))}
+      )))}
       <div className="absolute bottom-4 right-5 flex gap-1.5" data-testid="dolphin-slide-dots">
         {slides.map((src, n) => (
           <span
