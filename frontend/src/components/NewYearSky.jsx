@@ -9,15 +9,20 @@ const SCRIPT = [
   ["ROX TAXI\n& TOURS", [222, 178, 90], [255, 232, 185]],
   [null, [255, 246, 228], [255, 205, 150]],
   ["HAPPY\nNEW YEAR", [255, 214, 150], [255, 190, 170]],
+  ["@logo", [212, 169, 74], [255, 226, 160]],
 ];
 const N = 820;
 const CW = 600, CH = 160;
 
 // Evenly spaced drone positions along a phrase (normalised 0..1).
-function shapePoints(text) {
+function shapePoints(text, logo) {
   const c = document.createElement("canvas");
   c.width = CW; c.height = CH;
   const g = c.getContext("2d");
+  if (text === "@logo" && logo) {
+    const h = CH * 0.96, w = h * (logo.width / logo.height);
+    g.drawImage(logo, (CW - w) / 2, (CH - h) / 2, w, h);
+  } else {
   const lines = text.split("\n");
   let size = lines.length > 1 ? 66 : 104;
   const font = (s) => `600 ${s}px "Helvetica Neue", Arial, sans-serif`;
@@ -32,6 +37,7 @@ function shapePoints(text) {
   g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
   const lh = size * 1.12;
   lines.forEach((l, k) => g.fillText(l, CW / 2, CH / 2 + (k - (lines.length - 1) / 2) * lh + 3));
+  }
   const d = g.getImageData(0, 0, CW, CH).data;
   const lit = [];
   for (let y = 0; y < CH; y += 2) for (let x = 0; x < CW; x += 2) if (d[(y * CW + x) * 4 + 3] > 150) lit.push([x, y]);
@@ -87,6 +93,8 @@ export default function NewYearSky() {
         z: 0.8 + Math.random() * 0.4, jx: Math.random() * 6.28, jy: Math.random() * 6.28, warm: (Math.random() - 0.5) * 18, flash: 0 };
     });
     let moveStart = 0, celebrated = true;
+    const logoImg = new Image();
+    logoImg.src = "/drone-logo.png";
 
     const resize = () => {
       W = cv.clientWidth; H = cv.clientHeight;
@@ -101,7 +109,7 @@ export default function NewYearSky() {
     };
     const nextShape = () => {
       const [txt, a, bb] = SCRIPT[step % SCRIPT.length];
-      const pts = shapePoints(txt || `WELCOME\n${year()}`);
+      const pts = shapePoints(txt === "@logo" && !logoImg.complete ? "ROX" : txt || `WELCOME\n${year()}`, logoImg);
       // Each drone flies its own curved route at its own altitude, like a real fleet avoiding collisions.
       drones.forEach((d, i) => {
         d.sx = d.x; d.sy = d.y; d.tx = pts[i][0]; d.ty = pts[i][1];
@@ -156,7 +164,7 @@ export default function NewYearSky() {
 
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(fx, 0, 0, W, H);
-      if (t >= nextAt) { nextShape(); nextAt = t + 470; }
+      if (t >= nextAt) { nextShape(); nextAt = t + (SCRIPT[(step - 1) % SCRIPT.length][0] === "@logo" ? 720 : 470); }
       ledA = ledA.map((v, k) => v + (toA[k] - v) * 0.025);
       ledB = ledB.map((v, k) => v + (toB[k] - v) * 0.025);
       const b = box();

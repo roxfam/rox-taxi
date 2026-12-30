@@ -14,7 +14,7 @@ export function isHolidayActive(cfg) {
   return m === 11 || (m === 10 && d.getDate() >= 25) || (m === 0 && d.getDate() <= 6);
 }
 
-export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.", duration: 44000 };
+export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.", duration: 52000 };
 
 const newYear = () => { const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() : d.getFullYear() + 1; };
 
