@@ -1056,11 +1056,55 @@ async def admin_text_pay_link(booking_id: str, body: Optional[TextPayIn] = None,
     r = next((v for v in results.values() if v.get("sent")), next(iter(results.values())))
     await _db.bookings.update_one({"id": b["id"]}, {
         "$set": {"pay_text_last_sent_at": _now_iso(), "payment_extra_phones": extras},
-        "$push": {"status_history": {"status": b.get("status"), "at": _now_iso(), "by": admin,
+        "$push": {"pay_text_log": {"$each": [{"at": _now_iso(), "to": p, "sms_sid": v.get("sid"), "sms_error": v.get("error"),
+                                               "wa_sid": (v.get("whatsapp") or {}).get("sid"), "wa_error": (v.get("whatsapp") or {}).get("error")}
+                                              for p, v in results.items()], "$slice": -30},
+                  "status_history": {"status": b.get("status"), "at": _now_iso(), "by": admin,
                                      "note": f"Pay link texted to {len([v for v in results.values() if v.get('sent')])} number(s)" if r.get("sent") else f"Pay link text failed: {r.get('error')}"}},
     })
     return {"sent": bool(r.get("sent")), "to": ", ".join(recipients), "url": url, "error": r.get("error"),
             "failed": [p for p, v in results.items() if not v.get("sent")]}
+
+
+TWILIO_ERRORS = {30034: "carrier blocked (US number not registered)", 30003: "phone off or unreachable", 30005: "unknown or inactive number",
+                 30006: "landline or can't receive texts", 30007: "blocked as spam by carrier", 30008: "unknown carrier error",
+                 63016: "outside WhatsApp 24h window", 63003: "not on WhatsApp", 21211: "invalid number", 21610: "guest replied STOP"}
+
+
+def _twilio_status(msid: Optional[str], err: Optional[str]) -> Optional[dict]:
+    if not msid:
+        return {"state": "failed", "detail": err} if err else None
+    from secrets_store import get_secret  # noqa: PLC0415
+    try:
+        from twilio.rest import Client  # noqa: PLC0415
+        m = Client(get_secret("TWILIO_ACCOUNT_SID", ""), get_secret("TWILIO_AUTH_TOKEN", "")).messages(msid).fetch()
+    except Exception as e:  # noqa: BLE001
+        return {"state": "unknown", "detail": str(e)[:120]}
+    st = m.status
+    state = "delivered" if st in ("delivered", "read") else "failed" if st in ("failed", "undelivered") else "pending"
+    detail = "read" if st == "read" else (TWILIO_ERRORS.get(m.error_code) or (f"error {m.error_code}" if m.error_code else None))
+    return {"state": state, "detail": detail}
+
+
+@router.get("/admin/bookings/{booking_id}/pay-link-delivery")
+async def admin_pay_link_delivery(booking_id: str, _: str = Depends(_admin_dep)):
+    b = await _db.bookings.find_one({"id": booking_id.upper()}, {"_id": 0, "pay_text_log": 1, "payment_email_log": 1})
+    if not b:
+        raise HTTPException(404, "Booking not found")
+    texts = []
+    log = b.get("pay_text_log") or []
+    last_at = log[-1]["at"][:16] if log else None
+    for t in [x for x in log if x["at"][:16] == last_at]:
+        sms, wa = await asyncio.gather(asyncio.to_thread(_twilio_status, t.get("sms_sid"), t.get("sms_error")),
+                                       asyncio.to_thread(_twilio_status, t.get("wa_sid"), t.get("wa_error")))
+        texts.append({"to": t["to"], "at": t["at"], "sms": sms, "whatsapp": wa})
+    emails = []
+    elog = (b.get("payment_email_log") or [])[-1:]
+    for e in elog:
+        res = e.get("results") or {x.strip(): e.get("result") or {} for x in (e.get("to") or "").split(",") if x.strip()}
+        for to, v in res.items():
+            emails.append({"to": to, "at": e.get("sent_at"), "state": "sent" if v.get("sent") else "failed", "detail": v.get("error")})
+    return {"texts": texts, "emails": emails}
 
 
 class BookingCancel(BaseModel):

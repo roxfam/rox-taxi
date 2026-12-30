@@ -912,6 +912,7 @@ async def admin_send_payment_email(booking_id: str, req: SendPaymentEmailRequest
                 "paid_at_send": paid,
                 "note": owner_note or None,
                 "result": result,
+                "results": {k: {"sent": bool(v.get("sent")), "error": v.get("error")} for k, v in results.items()},
             },
         }},
     )

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, money, BACKEND_URL, isAdminAuthed, adminLogout, clearAdminAuth } from "../lib/api";
 import ResendPayLinkButton from "./admin/ResendPayLinkButton";
 import TextPayLinkButton from "./admin/TextPayLinkButton";
+import PayLinkDelivery from "./admin/PayLinkDelivery";
 import RefundHistory from "./admin/RefundHistory";
 import BookingRowActions from "./admin/BookingRowActions";
 import BookingCalendar from "./admin/BookingCalendar";
@@ -583,6 +584,7 @@ export default function AdminDashboard() {
                         {!["paid", "refunded", "partially_refunded"].includes(b.payment_status) && !["cancelled", "completed"].includes(b.status) && (
                           <div className="flex flex-wrap gap-1"><ResendPayLinkButton booking={b} onSent={load} /><TextPayLinkButton booking={b} onSent={load} /></div>
                         )}
+                        <PayLinkDelivery booking={b} />
                       </td>
                       <td className="px-4 py-3">
                         <NotifyCell booking={b} onRefresh={load} />

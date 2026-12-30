@@ -316,8 +316,8 @@ def _send_sms_only(to_number: str, body: str) -> dict:
         from phone_utils import normalize_phone  # noqa: PLC0415
         to_number = normalize_phone(to_number)
         client = Client(sid, token)
-        client.messages.create(from_=from_num, to=to_number, body=body)
-        return {"sent": True, "provider": "twilio", "error": None}
+        m = client.messages.create(from_=from_num, to=to_number, body=body)
+        return {"sent": True, "provider": "twilio", "error": None, "sid": m.sid}
     except Exception as e:  # noqa: BLE001
         logger.warning("Twilio error: %s", e)
         return {"sent": False, "provider": "twilio", "error": str(e)}
@@ -374,8 +374,8 @@ def send_whatsapp(to_number: str, body: str, guest: bool = False) -> dict:
             kw.update(content_sid=tpl, content_variables=json.dumps({"1": flat[:900]}))
         else:
             kw["body"] = body
-        Client(sid, token).messages.create(**kw)
-        return {"sent": True, "provider": "whatsapp", "error": None}
+        m = Client(sid, token).messages.create(**kw)
+        return {"sent": True, "provider": "whatsapp", "error": None, "sid": m.sid}
     except Exception as e:  # noqa: BLE001
         logger.warning("WhatsApp error: %s", e)
         return {"sent": False, "provider": "whatsapp", "error": str(e)}
