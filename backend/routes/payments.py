@@ -392,6 +392,9 @@ async def stripe_webhook(request: Request):
         if (result.metadata or {}).get("type") == "tip_topup":
             from routes.tip_topup import apply_tip_paid  # noqa: PLC0415
             await apply_tip_paid(result.session_id)
+        if (result.metadata or {}).get("type") == "trip_plan":
+            from routes.trip_plans import mark_plan_paid  # noqa: PLC0415
+            await mark_plan_paid(result.session_id)
     return {"status": "ok"}
 
 
@@ -439,6 +442,9 @@ async def _process_stripe_event(event: dict) -> None:
                 if metadata.get("type") == "tip_topup":
                     from routes.tip_topup import apply_tip_paid  # noqa: PLC0415
                     await apply_tip_paid(session_id)
+                if metadata.get("type") == "trip_plan":
+                    from routes.trip_plans import mark_plan_paid  # noqa: PLC0415
+                    await mark_plan_paid(session_id)
         elif etype in ("checkout.session.expired", "checkout.session.async_payment_failed"):
             from routes.payment_digest import send_payment_retry  # noqa: PLC0415
             reason = "expired" if etype.endswith("expired") else "failed"

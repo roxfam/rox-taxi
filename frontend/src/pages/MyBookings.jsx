@@ -387,6 +387,9 @@ export default function MyBookings() {
       </div>
 
       <h2 className="serif text-3xl text-[#0B3B5C] mt-12">Your bookings</h2>
+      <Link to="/account/trip-planner" className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#0B3B5C] text-white px-5 py-2.5 text-sm font-semibold hover:bg-[#E86A3C] transition-colors" data-testid="my-bookings-trip-planner-link">
+        Plan your whole trip: all pickups &amp; drop-offs, pay once →
+      </Link>
       <TripSummary bookings={bookings} />
       <DiscountBadge />
       <ProfileCard />

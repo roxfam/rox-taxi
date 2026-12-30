@@ -250,7 +250,28 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopsKey, hasStops]);
-  const isRoundTrip = serviceType === "taxi" && !!form.round_trip && !hasStops;
+  const isRoundTrip = serviceType === "taxi" && !!form.round_trip;
+  const returnStops = isRoundTrip ? (form.return_stops || []).filter((s) => String(s || "").trim()) : [];
+  const returnPax = Number(form.return_passengers || form.passengers || 1);
+  const rtLegs = isRoundTrip && (hasStops || returnStops.length > 0 || returnPax !== Number(form.passengers || 1));
+  const [rtQuote, setRtQuote] = useState(null);
+  const rtKey = rtLegs ? JSON.stringify([form.pickup_location, ...stopsList, form.dropoff_location, form.passengers,
+    form.return_pickup_location || form.dropoff_location, ...returnStops, form.return_dropoff_location || form.pickup_location, returnPax]) : "";
+  useEffect(() => {
+    if (!rtKey) { setRtQuote(null); return undefined; }
+    const out = [form.pickup_location, ...stopsList, form.dropoff_location];
+    const ret = [form.return_pickup_location || form.dropoff_location, ...returnStops, form.return_dropoff_location || form.pickup_location];
+    if ([...out, ...ret].some((p) => !String(p || "").trim())) { setRtQuote({ ok: false, error: "Fill in every pickup, stop and drop-off to see the price.", total: 0 }); return undefined; }
+    const t = setTimeout(() => {
+      Promise.all([
+        api.post("/taxi/multi-quote", { points: out, passengers: Number(form.passengers) || 1 }),
+        api.post("/taxi/multi-quote", { points: ret, passengers: returnPax }),
+      ]).then(([a, b]) => setRtQuote({ ok: a.data.ok && b.data.ok, error: a.data.error || b.data.error, total: Number(a.data.total || 0) + Number(b.data.total || 0), out: a.data, ret: b.data }))
+        .catch(() => setRtQuote({ ok: false, error: "Couldn't price this trip.", total: 0 }));
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rtKey]);
   const singleFare = Number(item?.price || 0);
   // Per-person taxi routes (beach runs) — fare × pax instead of flat.
   const pinRe = /-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
@@ -322,7 +343,9 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const carSeatCount = serviceType === "taxi" ? Number(form.car_seats || 0) : 0;
   const airportArrival = serviceType === "taxi" && isAirportArrival(item?.id, form.pickup_location, form.dropoff_location);
   const carSeatFee = carSeatCount * CAR_SEAT_FEE;
-  const rawBase = hasStops
+  const rawBase = rtLegs
+    ? Number(rtQuote?.total || 0)
+    : hasStops
     ? Number(multiQuote?.total || 0)
     : isDistanceRide
     ? Number(distQuote?.fare || item?.price || 0) * (isRoundTrip ? 2 : 1)
@@ -344,13 +367,13 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   // Round-trip discount doesn't apply to per-person tours (not routes) OR
   // to routes with an explicit round_trip_price_override / per-pax override
   // — the override IS the discounted price.
-  const roundTripDiscount = (isRoundTrip && !hasChildPricing && !hasRtOverride && !hasRtPerPaxOverride) ? rawBase * ROUND_TRIP_DISCOUNT_PCT : 0;
+  const roundTripDiscount = rtLegs ? rawBase * ROUND_TRIP_DISCOUNT_PCT : (isRoundTrip && !hasChildPricing && !hasRtOverride && !hasRtPerPaxOverride) ? rawBase * ROUND_TRIP_DISCOUNT_PCT : 0;
   const base = rawBase - roundTripDiscount - groupDiscount;
   const luggageFee = serviceType === "taxi" && !hasChildPricing ? Number(form.extra_luggage || 0) * LUGGAGE_FEE : 0;
   // Extra-passenger surcharge (+$5/pax over 2) only applies to flat-fare
   // taxi routes. Per-person routes skip it because each rider already
   // pays their own share.
-  const passengerFee = serviceType === "taxi" && !hasStops && !hasChildPricing && !isPerPersonTaxi && Number(form.passengers || 0) > PASSENGER_INCLUDED
+  const passengerFee = serviceType === "taxi" && !rtLegs && !hasStops && !hasChildPricing && !isPerPersonTaxi && Number(form.passengers || 0) > PASSENGER_INCLUDED
     ? (Number(form.passengers) - PASSENGER_INCLUDED) * PASSENGER_FEE * (isRoundTrip ? 2 : 1)
     : 0;
   const rentalDeposit = serviceType === "rental" ? RENTAL_DEPOSIT : 0;
@@ -527,7 +550,11 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
       toast.error(`Car rentals have a ${RENTAL_MIN_DAYS}-day minimum. Please increase the number of days.`);
       return;
     }
-    if (hasStops && !multiQuote?.ok) {
+    if (rtLegs && !rtQuote?.ok) {
+      toast.error(rtQuote?.error || "Please check your round-trip legs.");
+      return;
+    }
+    if (hasStops && !rtLegs && !multiQuote?.ok) {
       toast.error(multiQuote?.error || "Please check your stops.");
       return;
     }
@@ -593,6 +620,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         return_date: form.round_trip ? (form.return_date || "") : "",
         return_pickup_location: form.round_trip ? (form.return_pickup_location || form.dropoff_location || null) : null,
         return_dropoff_location: form.round_trip ? (form.return_dropoff_location || form.pickup_location || null) : null,
+        return_passengers: isRoundTrip ? returnPax : null,
+        return_stops: isRoundTrip && returnStops.length ? returnStops : null,
         flight_number: form.flight_number ? form.flight_number.trim().toUpperCase().replace(/\s+/g, "") : null,
         cruise_ship: form.cruise_ship?.trim() || null,
         selected_addon_ids: (serviceType === "taxi" || serviceType === "tour") ? selectedAddonIds : undefined,
@@ -823,7 +852,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                       <button type="button" onClick={() => setForm({ ...form, passengers: Math.max(1, Number(form.passengers) - 1) })} className="w-10 h-10 rounded-full border border-[#E2E8F0] text-lg hover:border-[#0B3B5C] active:scale-95" data-testid="pax-minus">−</button>
                       <input type="number" min={1} max={20} required value={form.passengers} onChange={(e) => setForm({ ...form, passengers: Math.max(1, Math.min(20, parseInt(e.target.value || "1"))) })} className="w-20 text-center rounded-xl border border-[#E2E8F0] py-2.5 text-sm mono" data-testid="booking-passengers" />
                       <button type="button" onClick={() => setForm({ ...form, passengers: Math.min(20, Number(form.passengers) + 1) })} className="w-10 h-10 rounded-full border border-[#E2E8F0] text-lg hover:border-[#0B3B5C] active:scale-95" data-testid="pax-plus">+</button>
-                      {serviceType === "taxi" && !isPerPersonTaxi && Number(form.passengers) > PASSENGER_INCLUDED && (
+                      {serviceType === "taxi" && !isPerPersonTaxi && !rtLegs && !hasStops && Number(form.passengers) > PASSENGER_INCLUDED && (
                         <span className="text-xs text-[#E86A3C] font-semibold" data-testid="pax-fee-note">+ ${passengerFee} · {Number(form.passengers) - PASSENGER_INCLUDED} extra passenger(s) × ${PASSENGER_FEE}{isRoundTrip ? " × 2 legs" : ""}</span>
                       )}
                       {isPerPersonTaxi && (
@@ -1199,11 +1228,11 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                         : <span className="text-[#DC2626] font-semibold">{distQuote?.error || "Calculating…"}</span>}
                     </div>
                   )}
-                  {hasStops && (
+                  {(hasStops || rtLegs) && (
                     <div className="mt-2 text-xs border-t border-[#E2E8F0] pt-2 space-y-1" data-testid="multi-stop-legs">
-                      {(multiQuote?.legs || []).map((lg, n) => (
+                      {(rtLegs ? [...(rtQuote?.out?.legs || []), ...(rtQuote?.ret?.legs || []).map((l) => ({ ...l, back: true }))] : (multiQuote?.legs || [])).map((lg, n) => (
                         <div key={`${lg.from}-${n}`} className="flex justify-between gap-3" data-testid={`multi-stop-leg-${n}`}>
-                          <span className="text-[#64748B]">Leg {n + 1}: {lg.from} → {lg.to}{lg.per_person ? ` (× ${form.passengers} pax)` : ""}</span>
+                          <span className="text-[#64748B]">{lg.back ? "Return" : "Leg"} {n + 1}: {lg.from} → {lg.to} ({lg.back ? returnPax : form.passengers} guests)</span>
                           <span className="mono font-semibold text-[#0B3B5C]">${Number(lg.fare).toFixed(2)}</span>
                         </div>
                       ))}

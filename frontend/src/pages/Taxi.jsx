@@ -10,6 +10,7 @@ import { alternatesFor } from "../lib/seoLocales";
 const ALT = alternatesFor("taxi");
 import { Car, ArrowRight, Plane, Anchor, ShoppingBag, Utensils, Palmtree, MapPin, Ship, Hotel, ChevronDown, Trophy } from "lucide-react";
 import { SeoFaq } from "../components/SeoFaq";
+import ReturnLegExtras from "../components/ReturnLegExtras";
 
 const TAXI_FAQS = [
   ["How much is a taxi from Nassau airport (LPIA)?", "Fixed routes start from $35 to Cable Beach and the West Bay hotels. Any other pickup or drop-off in Nassau is priced by distance: a $18 base plus $2 per km, with the $2 Paradise Island bridge toll added only when you cross the bridge."],
@@ -396,7 +397,7 @@ export default function Taxi() {
                 );
               })()}
 
-              {!(form.stops || []).length && (
+              {(
               <label
                 className={`flex items-center gap-3 rounded-xl border p-4 cursor-pointer transition-colors ${
                   form.round_trip
@@ -479,6 +480,7 @@ export default function Taxi() {
                       testid="taxi-return-dropoff"
                     />
                   </div>
+                  <ReturnLegExtras form={form} setForm={setForm} placeOptions={placeOptions} Select={LocationSelect} />
                 </div>
               )}
 
@@ -541,7 +543,7 @@ function StopsEditor({ form, setForm, options }) {
   );
 }
 
-function LocationSelect({ label, icon, value, onChange, options, placeholder, testid }) {
+export function LocationSelect({ label, icon, value, onChange, options, placeholder, testid }) {
   const preset = options.includes(value);
   const [mode, setMode] = useState(!value || preset ? "preset" : "custom");
   const [q, setQ] = useState("");

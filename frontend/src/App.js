@@ -49,6 +49,7 @@ const AdminManage = lazy(() => import("./pages/AdminManage"));
 const AdminGroups = lazy(() => import("./pages/AdminGroups"));
 const AdminQuotes = lazy(() => import("./pages/AdminQuotes"));
 const MyBookings = lazy(() => import("./pages/MyBookings"));
+const TripPlanner = lazy(() => import("./pages/TripPlanner"));
 const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -183,6 +184,7 @@ function AppRouter() {
       <Route path="/booking/:id/chat" element={<CustomerShell><GuestChat /></CustomerShell>} />
       <Route path="/rate" element={<RateTrip />} />
       <Route path="/my-bookings" element={<CustomerShell><MyBookings /></CustomerShell>} />
+      <Route path="/account/trip-planner" element={<CustomerShell><TripPlanner /></CustomerShell>} />
       <Route path="/login" element={<CustomerShell><Login /></CustomerShell>} />
       <Route path="/signup" element={<CustomerShell><Signup /></CustomerShell>} />
       <Route path="/reset-password" element={<CustomerShell><ResetPassword /></CustomerShell>} />

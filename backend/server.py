@@ -208,6 +208,9 @@ class BookingCreate(BaseModel):
     return_date: Optional[str] = Field(None, max_length=16)
     return_pickup_location: Optional[str] = Field(None, max_length=300)
     return_dropoff_location: Optional[str] = Field(None, max_length=300)
+    return_passengers: Optional[int] = Field(None, ge=1, le=20)  # taxi round trip: guests on the return leg
+    return_stops: Optional[List[str]] = Field(None, max_length=25)  # taxi round trip: stops on the way back
+    trip_plan_id: Optional[str] = Field(None, max_length=40)
     tip_amount: Optional[float] = Field(0, ge=0, le=1000)
     flight_number: Optional[str] = Field(None, max_length=12)
     drinks_stop: Optional[bool] = False  # airport→hotel: free 15-min liquor/grocery stop
@@ -3152,7 +3155,28 @@ async def create_booking(req: BookingCreate, request: Request):
             if req.drinks_stop:
                 booking["drinks_stop"] = True
         _stops = [s.strip()[:120] for s in (req.stops or []) if s and s.strip()]
-        if _stops:
+        _rstops = [s.strip()[:120] for s in (req.return_stops or []) if s and s.strip()] if req.round_trip else []
+        _rpax = int(req.return_passengers or req.passengers or 1)
+        _rt_legs = bool(req.round_trip and (_stops or _rstops or _rpax != int(req.passengers or 1)))
+        if _rt_legs:
+            # Round trip priced leg by leg: each direction has its own stops and guest count.
+            _out = await _price_multi_stop([req.pickup_location or "", *_stops, req.dropoff_location or ""], int(req.passengers or 1))
+            _ret = await _price_multi_stop([req.return_pickup_location or req.dropoff_location or "", *_rstops,
+                                            req.return_dropoff_location or req.pickup_location or ""], _rpax)
+            for _q in (_out, _ret):
+                if not _q["ok"]:
+                    raise HTTPException(400, _q["error"])
+            base = round(_out["total"] + _ret["total"], 2)
+            booking["stops"] = _stops
+            booking["return_stops"] = _rstops
+            booking["return_passengers"] = _rpax
+            booking["trip_legs"] = _out["legs"] + [{**lg, "return_leg": True} for lg in _ret["legs"]]
+            _route_note = ("Out: " + " → ".join([req.pickup_location or "", *_stops, req.dropoff_location or ""])
+                           + f" · Return ({_rpax} guests): " + " → ".join(lg["from"] for lg in _ret["legs"]) + f" → {_ret['legs'][-1]['to']}")
+            _prev = str(booking.get("notes") or req.notes or "").strip()
+            booking["notes"] = f"{_prev} · {_route_note}" if _prev else _route_note
+            _per_person_taxi = True  # legs already include passenger pricing
+        elif _stops:
             if req.round_trip:
                 raise HTTPException(400, "Round trips can't have extra stops. Book the return as a separate ride.")
             _mq = await _price_multi_stop([req.pickup_location or "", *_stops, req.dropoff_location or ""], int(req.passengers or 1))
@@ -3195,7 +3219,16 @@ async def create_booking(req: BookingCreate, request: Request):
         # For per-person taxi routes we support `round_trip_price_per_pax` so
         # a route can advertise a cheaper round-trip rate (e.g. Paradise →
         # Love Beach: $40 one-way, $35 pp round-trip = $70 for 2).
-        if req.round_trip:
+        if req.round_trip and _rt_legs:
+            round_trip_discount = 0.0 if _fees_px.ADMIN_MADE.get() else round(base * ROUND_TRIP_DISCOUNT_PCT, 2)
+            booking["round_trip"] = True
+            if round_trip_discount:
+                booking["round_trip_discount"] = round_trip_discount
+            if req.return_time:
+                booking["return_time"] = req.return_time.strip()[:32]
+            if req.return_date:
+                booking["return_date"] = req.return_date.strip()[:16]
+        elif req.round_trip:
             _dist = booking.get("taxi_pricing_mode") == "distance"
             _rt_override = float(_svc_doc.get("round_trip_price_override") or 0.0) if not (_per_person_taxi or _dist) else 0.0
             _rt_pp_override = float(_svc_doc.get("round_trip_price_per_pax") or 0.0) if (_per_person_taxi and not _dist) else 0.0
@@ -7557,6 +7590,10 @@ api_router.include_router(team_sms_module.router)
 
 payment_digest_module.configure(db=db, require_admin=require_admin, now_iso=now_iso)
 api_router.include_router(payment_digest_module.router)
+
+from routes import trip_plans as trip_plans_module  # noqa: E402
+trip_plans_module._db = db
+api_router.include_router(trip_plans_module.router)
 
 
 
