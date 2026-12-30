@@ -27,7 +27,9 @@ export default function TipTopUp() {
   const [loadErr, setLoadErr] = useState("");
   const [amountMode, setAmountMode] = useState(10);
   const [customAmount, setCustomAmount] = useState("");
-  const [method, setMethod] = useState("cash");
+  const [method, setMethod] = useState("card");
+  const tipSession = params.get("tip_session") || "";
+  const [paidTotal, setPaidTotal] = useState(null);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -55,9 +57,34 @@ export default function TipTopUp() {
     return Number(amountMode) || 0;
   }, [amountMode, customAmount]);
 
+  useEffect(() => {
+    if (!tipSession || !bookingId || !token) return undefined;
+    let n = 0;
+    const poll = () => api.get(`/bookings/${encodeURIComponent(bookingId)}/tip-checkout/${encodeURIComponent(tipSession)}`, { params: { t: token } })
+      .then(({ data }) => {
+        if (data.status === "paid") { setPaidTotal(data.paid_total); setSubmitted(true); toast.success(`Thank you! ${money(data.amount)} tip received`); }
+        else if (n++ < 8) setTimeout(poll, 2500);
+      })
+      .catch(() => {});
+    poll();
+    return undefined;
+  }, [tipSession, bookingId, token]);
+
   const submit = async () => {
     if (amount < 1) { toast.error("Enter at least $1"); return; }
     if (submitting) return;
+    if (method === "card") {
+      setSubmitting(true);
+      try {
+        const { data } = await api.post(`/bookings/${encodeURIComponent(bookingId)}/tip-checkout`,
+          { amount, origin_url: window.location.origin, note: note.trim() || undefined }, { params: { t: token } });
+        window.location.href = data.checkout_url;
+      } catch (e) {
+        toast.error(e?.response?.data?.detail || "Couldn't start card payment");
+        setSubmitting(false);
+      }
+      return;
+    }
     setSubmitting(true);
     try {
       const { data } = await api.post(
@@ -196,10 +223,9 @@ export default function TipTopUp() {
             </div>
             <div className="mt-3 flex flex-wrap gap-2" data-testid="tip-topup-methods">
               {[
-                { id: "cash", label: "Cash on pickup" },
+                { id: "card", label: "Pay by card now" },
+                { id: "cash", label: "Cash" },
                 { id: "zelle", label: "Zelle" },
-                { id: "venmo", label: "Venmo" },
-                { id: "paypal", label: "PayPal" },
               ].map((m) => {
                 const active = method === m.id;
                 return (
@@ -241,11 +267,11 @@ export default function TipTopUp() {
               data-testid="tip-topup-submit"
               className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#E86A3C] text-white px-6 py-3.5 text-base font-bold hover:bg-[#d55a30] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_15px_35px_rgba(232,106,60,0.35)]"
             >
-              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Submitting…</> : <>Pledge {money(amount || 0)} <Heart className="w-4 h-4" /></>}
+              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> {method === "card" ? "Opening secure checkout…" : "Submitting…"}</> : <>{method === "card" ? `Tip ${money(amount || 0)} by card` : `Pledge ${money(amount || 0)}`} <Heart className="w-4 h-4" /></>}
             </button>
 
             <p className="mt-3 text-[11px] text-[#94a3b8] text-center leading-relaxed">
-              We'll flag your top-up to the driver. Payment happens through the channel you chose — no extra card charge here.
+              {method === "card" ? "Secure card payment by Stripe. 100% of your tip goes to your driver." : "We'll let your driver know. Send it by the method you chose — no card charge here."}
             </p>
           </div>
         )}
@@ -259,7 +285,7 @@ export default function TipTopUp() {
               We'll get it to {info.driver_name || "your driver"}.
             </div>
             <div className="mt-2 text-sm text-white/85">
-              Total pledged: <span className="mono font-black">{money(info.current_topup || 0)}</span>
+              {paidTotal != null ? <>Tips paid by card: <span className="mono font-black">{money(paidTotal)}</span></> : <>Total pledged: <span className="mono font-black">{money(info.current_topup || 0)}</span></>}
             </div>
             <div className="mt-6 text-[11px] tracking-[0.28em] uppercase text-white/70">
               <Sparkles className="w-3 h-3 inline mr-1" /> Thanks for riding with us

@@ -12,7 +12,7 @@ import os
 from datetime import datetime, timezone, timedelta
 from typing import Callable, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 
@@ -177,9 +177,86 @@ async def tip_topup_info(booking_id: str, t: str):
         "booking_date": b.get("booking_date", ""),
         "current_tip": round(float(b.get("tip_amount") or 0), 2),
         "current_topup": round(float(b.get("tip_topup_pledged") or 0), 2),
+        "current_topup_paid": round(float(b.get("tip_topup_paid") or 0), 2),
+        "service_type": b.get("service_type"),
         "driver_name": b.get("driver_name") or b.get("assigned_driver") or "",
         "status": b.get("status"),
     }
+class TipCheckoutIn(BaseModel):
+    amount: float = Field(..., ge=1, le=500)
+    origin_url: str = Field(..., max_length=300)
+    note: Optional[str] = Field(default=None, max_length=200)
+
+
+def _stripe(request_base: str):
+    import secrets_store  # noqa: PLC0415
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout  # noqa: PLC0415
+    key = secrets_store.get_secret("STRIPE_API_KEY", "")
+    if not key:
+        raise HTTPException(503, "Card payments aren't set up yet. Please choose cash or Zelle.")
+    return StripeCheckout(api_key=key, webhook_url=f"{request_base.rstrip('/')}/api/webhook/stripe")
+
+
+@router.post("/bookings/{booking_id}/tip-checkout")
+async def tip_checkout(booking_id: str, t: str, req: TipCheckoutIn, request: Request):
+    """Guest pays a post-trip tip by card (Stripe Checkout). The booking itself is untouched."""
+    if not _verify_tip_token(booking_id, t):
+        raise HTTPException(401, "Invalid link")
+    b = await _db.bookings.find_one({"id": booking_id})
+    if not b:
+        raise HTTPException(404, "Booking not found")
+    if (b.get("service_type") or "").lower() == "rental":
+        raise HTTPException(400, "Tips aren't available for rentals")
+    from emergentintegrations.payments.stripe.checkout import CheckoutSessionRequest  # noqa: PLC0415
+    sc = _stripe(str(request.base_url))
+    amount = round(float(req.amount), 2)
+    page = f"{req.origin_url.rstrip('/')}/tip-topup?id={b['id']}&t={t}"
+    s = await sc.create_checkout_session(CheckoutSessionRequest(
+        amount=amount, currency="usd", success_url=f"{page}&tip_session={{CHECKOUT_SESSION_ID}}", cancel_url=page,
+        metadata={"type": "tip_topup", "tip_booking_id": b["id"], "amount": f"{amount:.2f}"},
+    ))
+    await _db.tip_payments.insert_one({"session_id": s.session_id, "booking_id": b["id"], "amount": amount,
+                                       "note": (req.note or "").strip(), "status": "pending", "created_at": _now_iso()})
+    return {"checkout_url": s.url, "session_id": s.session_id}
+
+
+async def apply_tip_paid(session_id: str) -> Optional[dict]:
+    """Idempotently credit a paid card tip to its booking (webhook or return-page poll)."""
+    tp = await _db.tip_payments.find_one_and_update({"session_id": session_id, "status": "pending"},
+                                                    {"$set": {"status": "paid", "paid_at": _now_iso()}})
+    if not tp:
+        return None
+    b = await _db.bookings.find_one_and_update(
+        {"id": tp["booking_id"]},
+        {"$inc": {"tip_topup_paid": tp["amount"]}, "$set": {"tip_topup_paid_at": _now_iso()},
+         "$push": {"tip_topup_payments": {"session_id": session_id, "amount": tp["amount"], "at": _now_iso(), "note": tp.get("note")}}},
+        return_document=True)
+    try:
+        from notifications import send_owner_sms  # noqa: PLC0415
+        send_owner_sms(f"Rox tip paid by card: {(b or {}).get('customer_name', 'Guest')} tipped ${tp['amount']:.2f} "
+                       f"for {(b or {}).get('driver_name') or 'the driver'} on booking {tp['booking_id']}.")
+    except Exception:  # noqa: BLE001
+        pass
+    return tp
+
+
+@router.get("/bookings/{booking_id}/tip-checkout/{session_id}")
+async def tip_checkout_status(booking_id: str, session_id: str, t: str, request: Request):
+    if not _verify_tip_token(booking_id, t):
+        raise HTTPException(401, "Invalid link")
+    tp = await _db.tip_payments.find_one({"session_id": session_id, "booking_id": booking_id})
+    if not tp:
+        raise HTTPException(404, "Tip payment not found")
+    if tp["status"] != "paid":
+        st = await _stripe(str(request.base_url)).get_checkout_status(session_id)
+        if st.payment_status == "paid":
+            await apply_tip_paid(session_id)
+            tp["status"] = "paid"
+    b = await _db.bookings.find_one({"id": booking_id}, {"tip_topup_paid": 1})
+    return {"status": tp["status"], "amount": tp["amount"], "paid_total": round(float((b or {}).get("tip_topup_paid") or 0), 2)}
+
+
+
 
 
 @router.post("/bookings/{booking_id}/tip-topup")

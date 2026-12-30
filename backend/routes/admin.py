@@ -2312,7 +2312,7 @@ async def _compute_weekly_report(days: int = 7) -> dict:
 
     revenue = round(sum(float(b.get("total") or 0) for b in paid), 2)
     tips = round(sum(float(b.get("tip_amount") or 0) for b in paid), 2)
-    tips_topup = round(sum(float(b.get("tip_topup_pledged") or 0) for b in paid), 2)
+    tips_topup = round(sum(float(b.get("tip_topup_pledged") or 0) + float(b.get("tip_topup_paid") or 0) for b in paid), 2)
 
     # Split by service_type
     by_service: Dict[str, Dict[str, Any]] = {}

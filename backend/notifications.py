@@ -818,6 +818,7 @@ def notify_guest_trip_complete(booking: dict, prefs: Optional[dict] = None,
     who = (booking.get("customer_name") or "there").split(" ")[0]
     driver = booking.get("driver_name") or booking.get("assigned_driver") or "your driver"
     item = booking.get("item_name") or "your Rox ride"
+    tips = (booking.get("service_type") or "").lower() != "rental" and bool(tip_link)
 
     subject = f"🎉 How was your Rox ride? — {booking['id']}"
     text = (
@@ -825,8 +826,8 @@ def notify_guest_trip_complete(booking: dict, prefs: Optional[dict] = None,
         f"You just wrapped up {item} with {driver}. Thanks for riding with Rox!\n\n"
         f"Rate the trip in one tap: {rating_link}\n"
         + (f"Loved it? Share it on Google (30 sec): {review_url}\n" if review_url else "")
-        + f"Bump {driver}'s tip: {tip_link}\n\n"
-        f"— Rox Taxi Service & Tours"
+        + (f"Want to thank {driver}? Add a tip online (100% goes to them): {tip_link}\n\n" if tips else "\n")
+        + "— Rox Taxi Service & Tours"
     )
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;padding:32px;background:#FAF9F6;">
@@ -843,11 +844,11 @@ def notify_guest_trip_complete(booking: dict, prefs: Optional[dict] = None,
         {f'<div style="margin-top:14px;"><a href="{review_url}" style="display:inline-block;background:#4285F4;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;font-size:13px;">Leave a Google review →</a></div>' if review_url else ''}
       </div>
 
-      <div style="background:#0B3B5C;color:#fff;border-radius:16px;padding:20px;margin-top:16px;text-align:center;">
+      {f'''<div style="background:#0B3B5C;color:#fff;border-radius:16px;padding:20px;margin-top:16px;text-align:center;">
         <div style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#D4A94A;font-weight:700;">Loved {driver}?</div>
-        <p style="color:#F8F5EC;font-size:14px;margin:10px 0 12px;">Add to their tip in one tap — drivers keep 100%.</p>
-        <a href="{tip_link}" style="display:inline-block;background:#D4A94A;color:#0B3B5C;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;font-size:13px;">Bump the tip →</a>
-      </div>
+        <p style="color:#F8F5EC;font-size:14px;margin:10px 0 12px;">Leave an optional tip online by card, or by cash or Zelle. Drivers keep 100%.</p>
+        <a href="{tip_link}" style="display:inline-block;background:#D4A94A;color:#0B3B5C;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;font-size:13px;">Add a tip &rarr;</a>
+      </div>''' if tips else ''}
 
       <p style="color:#94a3b8;font-size:11px;margin-top:24px;">Booking {booking['id']} · Rox Taxi Service &amp; Tours · Nassau</p>
     </div>
@@ -863,7 +864,7 @@ def notify_guest_trip_complete(booking: dict, prefs: Optional[dict] = None,
         sms = (
             f"Rox: 🎉 Thanks for riding with {driver}! Rate in 1 tap: {rating_link}"
             + (f" · Review us on Google: {review_url}" if review_url else "")
-            + f" · Bump the tip: {tip_link}"
+            + (f" · Optional tip for {driver}: {tip_link}" if tips else "")
         )
         result = send_sms(booking["customer_phone"], sms)
         report["sms"].update(result)
