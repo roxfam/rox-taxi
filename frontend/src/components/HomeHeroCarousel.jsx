@@ -145,7 +145,7 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2" data-testid="hero-dots">
             {slides.map((s, idx) => (
               <button
-                key={s.id}
+                key={`${s.id}-${idx}`}
                 type="button"
                 onClick={() => setI(idx)}
                 aria-label={`Go to slide ${idx + 1}`}

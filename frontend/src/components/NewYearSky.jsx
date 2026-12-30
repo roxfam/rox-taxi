@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { playCheer, playPop } from "../lib/nySound";
 
 const COLORS = ["#FFD98A", "#FFFFFF", "#FFB4A2", "#9BE7FF", "#F5E1A4", "#C4B5FD", "#FCA5A5"];
 const year = () => String(new Date().getMonth() === 0 ? new Date().getFullYear() : new Date().getFullYear() + 1);
@@ -80,7 +81,7 @@ function shapePoints(text, logo) {
 }
 
 function burst(parts, x, y, scale) {
-  if (parts.length > 7000) return;
+  if (parts.length > 7000) return 1;
   const col = COLORS[Math.floor(Math.random() * COLORS.length)];
   const col2 = Math.random() < 0.4 ? COLORS[Math.floor(Math.random() * COLORS.length)] : col;
   const n = 110 + Math.floor(Math.random() * 60);
@@ -98,6 +99,7 @@ function burst(parts, x, y, scale) {
     parts.push({ cx: x, cy: y, X: 0, Y: 0, Z: 0, vx: dx * v, vy: dy * v, vz: dz * v, x, y, px: x, py: y, depth,
       life: 1, decay: 0.0045 + Math.random() * 0.004, col: i % 2 ? col : col2, glitter: Math.random() < 0.35 });
   }
+  return depth;
 }
 
 export default function NewYearSky() {
@@ -117,7 +119,7 @@ export default function NewYearSky() {
       return { x: gx, y: gy, tx: gx, ty: gy, sx: gx, sy: gy, ph: Math.random() * 6.28, delay: 0, tint: 0.85 + Math.random() * 0.15,
         z: 0.8 + Math.random() * 0.4, jx: Math.random() * 6.28, jy: Math.random() * 6.28, warm: (Math.random() - 0.5) * 18, flash: 0 };
     });
-    let moveStart = 0, celebrated = true, lastCount = 0, finale = false, boost = 1, curLogo = false, curAway = false, logoK = 0;
+    let moveStart = 0, celebrated = true, lastCount = 0, finale = false, boost = 1, curLogo = false, curAway = false, logoK = 0, lastPop = 0;
     const logoImg = new Image();
     logoImg.src = "/drone-logo.png";
 
@@ -172,7 +174,11 @@ export default function NewYearSky() {
         r.y += r.vy; r.vy *= 0.992; r.x += Math.sin(t * 0.15 + i) * 0.2;
         fctx.fillStyle = "rgba(255,220,160,0.9)";
         fctx.beginPath(); fctx.arc(r.x, r.y, 1.5, 0, 6.283); fctx.fill();
-        if (r.y <= r.top || r.vy > -0.8) { burst(parts, r.x, r.y, (mobile() ? 0.8 : 1.1) * (boost > 1 ? 1.35 : 1)); rockets.splice(i, 1); }
+        if (r.y <= r.top || r.vy > -0.8) {
+          const depth = burst(parts, r.x, r.y, (mobile() ? 0.8 : 1.1) * (boost > 1 ? 1.35 : 1));
+          if (t - lastPop > 7) { lastPop = t; playPop(depth, (r.x / W) * 2 - 1); }
+          rockets.splice(i, 1);
+        }
       }
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
@@ -208,6 +214,7 @@ export default function NewYearSky() {
         if (!finale) {
           finale = true;
           nextShape(["HAPPY\nNEW YEAR", [255, 214, 150], [255, 246, 228]], true);
+          playCheer(1.8);
           for (let k = 0; k < 14; k++) launch();
         }
         nextAt = t + 1e9; boost = 9;
@@ -225,6 +232,7 @@ export default function NewYearSky() {
       // Celebrate each finished formation with a pair of bursts on either side.
       if (t - moveStart >= 230 && !celebrated && !reduce) {
         celebrated = true;
+        playCheer(0.6);
         for (const side of [-1, 1]) {
           rockets.push({ x: b.x + b.w / 2 + side * (b.w / 2 + 30 + Math.random() * 40), y: H, vy: -(H / 140), top: b.y + b.h * (0.2 + Math.random() * 0.4) });
         }

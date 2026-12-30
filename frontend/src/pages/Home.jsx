@@ -665,7 +665,7 @@ function CableBeachHomePromo() {
                   src={s.src}
                   alt={s.alt || "Cable Beach photo"}
                   loading="lazy"
-                  fetchpriority="auto"
+                  fetchPriority="auto"
                   className="w-full h-full object-cover group-hover:scale-105"
                   style={{
                     transform: active ? "scale(1.06)" : "scale(1)",

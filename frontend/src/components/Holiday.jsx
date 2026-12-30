@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Gift, Sparkles } from "lucide-react";
+import { ArrowRight, Gift, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
+import { nySound, onSoundChange, setSound } from "../lib/nySound";
 import NewYearSky, { nassauMidnightMs } from "./NewYearSky";
 import { NY_THEMES, XmasCardArt } from "./XmasGiftArt";
 
@@ -70,15 +71,30 @@ function NewYearCountdown() {
   );
 }
 
+function SoundToggle() {
+  const [on, setOn] = useState(nySound.on);
+  useEffect(() => onSoundChange(setOn), []);
+  const Icon = on ? Volume2 : VolumeX;
+  return (
+    <button type="button" onClick={() => setSound(!on)} aria-pressed={on} data-testid="holiday-sound-toggle"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 backdrop-blur-md px-3 py-1.5 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:bg-white/20 transition-colors">
+      <Icon className="w-3.5 h-3.5" /> {on ? "Sound on" : "Sound off"}
+    </button>
+  );
+}
+
 export function HolidayHeroContent({ code, pct }) {
   const copy = () => {
     navigator.clipboard?.writeText(code).then(() => toast.success(`Code ${code} copied`)).catch(() => toast(`Your code: ${code}`));
   };
   return (
     <div className="text-white" data-testid="holiday-hero">
-      <span className="inline-flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5E1A4] mb-4 sm:mb-6" data-testid="holiday-hero-eyebrow">
-        <Sparkles className="w-3.5 h-3.5" /> Cheers from Nassau
-      </span>
+      <div className="flex flex-wrap items-center gap-3 mb-4 sm:mb-6">
+        <span className="inline-flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5E1A4]" data-testid="holiday-hero-eyebrow">
+          <Sparkles className="w-3.5 h-3.5" /> Cheers from Nassau
+        </span>
+        <SoundToggle />
+      </div>
       <h1 className="serif text-5xl sm:text-7xl leading-[0.9] tracking-tight" data-testid="holiday-hero-title">
         Happy New Year<br /><em className="rox-ny-title italic text-[#F5E1A4]">{newYear()}.</em>
       </h1>
