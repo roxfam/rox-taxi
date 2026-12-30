@@ -116,7 +116,7 @@ export default function Home() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.2 }}
-            className="lg:col-span-5 lg:pt-10"
+            className={`lg:col-span-5 ${slide.holiday ? "lg:pt-28" : "lg:pt-10"}`}
           >
             <QuickBookWidget />
           </motion.div>

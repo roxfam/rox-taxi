@@ -50,6 +50,15 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
     return () => clearTimeout(timerRef.current);
   }, [slides, i, intervalMs, paused]);
 
+  // Lead slide can demand the stage (e.g. the midnight countdown show).
+  useEffect(() => {
+    if (!leadSlide?.hold) return undefined;
+    const iv = setInterval(() => {
+      if (leadSlide.hold()) setI((v) => (slides[v]?.holiday ? v : slides.findIndex((s) => s.holiday)));
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [leadSlide, slides]);
+
   // Preload the NEXT slide's image so the crossfade lands on a warm bitmap
   // and there's no visible "pop" from decode/network latency on slower links.
   useEffect(() => {

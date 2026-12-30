@@ -4,15 +4,31 @@ const COLORS = ["#FFD98A", "#FFFFFF", "#FFB4A2", "#9BE7FF", "#F5E1A4", "#C4B5FD"
 const year = () => String(new Date().getMonth() === 0 ? new Date().getFullYear() : new Date().getFullYear() + 1);
 // Drone show script: [text (\n = two lines), LED colour A, LED colour B]
 const SCRIPT = [
-  ["THANK YOU", [255, 246, 228], [255, 222, 170]],
-  ["FOR TRAVELLING\nWITH US", [255, 226, 175], [255, 246, 228]],
-  ["ROX TAXI\n& TOURS", [222, 178, 90], [255, 232, 185]],
-  [null, [255, 246, 228], [255, 205, 150]],
-  ["HAPPY\nNEW YEAR", [255, 214, 150], [255, 190, 170]],
+  ["THANK YOU", [255, 205, 110], [255, 150, 175]],
+  ["FOR TRAVELLING\nWITH US", [130, 215, 255], [255, 236, 190]],
+  [null, [196, 160, 255], [255, 210, 120]],
+  ["HAPPY\nNEW YEAR", [255, 140, 170], [255, 214, 120]],
   ["@logo", [212, 169, 74], [255, 226, 160]],
 ];
 const N = 820;
 const CW = 600, CH = 160;
+
+// Midnight in Nassau (EST, UTC-5). `?nyTest=20` on the URL simulates midnight 20s after page load.
+const TEST_AT = (() => {
+  const s = Number(new URLSearchParams(window.location.search).get("nyTest"));
+  return s > 0 ? Date.now() + s * 1000 : 0;
+})();
+export function nassauMidnightMs() {
+  return TEST_AT || Date.UTC(Number(year()), 0, 1, 5, 0, 0);
+}
+// null | { count: 10..1 } | { finale: true }
+export function midnightPhase(now = Date.now()) {
+  const rem = nassauMidnightMs() - now;
+  if (rem > 10500) return null;
+  if (rem > 0) return { count: Math.min(10, Math.ceil(rem / 1000)) };
+  if (rem > -90000) return { finale: true };
+  return null;
+}
 
 // Evenly spaced drone positions along a phrase (normalised 0..1).
 function shapePoints(text, logo) {
@@ -24,7 +40,7 @@ function shapePoints(text, logo) {
     g.drawImage(logo, (CW - w) / 2, (CH - h) / 2, w, h);
   } else {
   const lines = text.split("\n");
-  let size = lines.length > 1 ? 66 : 104;
+  let size = /^\d{1,2}$/.test(text) ? 150 : lines.length > 1 ? 66 : 104;
   const font = (s) => `600 ${s}px "Helvetica Neue", Arial, sans-serif`;
   g.font = font(size);
   if ("letterSpacing" in g) g.letterSpacing = `${Math.round(size * 0.12)}px`;
@@ -63,6 +79,7 @@ function shapePoints(text, logo) {
 }
 
 function burst(parts, x, y, scale) {
+  if (parts.length > 7000) return;
   const col = COLORS[Math.floor(Math.random() * COLORS.length)];
   const col2 = Math.random() < 0.4 ? COLORS[Math.floor(Math.random() * COLORS.length)] : col;
   const n = 80 + Math.floor(Math.random() * 50);
@@ -92,7 +109,7 @@ export default function NewYearSky() {
       return { x: gx, y: gy, tx: gx, ty: gy, sx: gx, sy: gy, ph: Math.random() * 6.28, delay: 0, tint: 0.85 + Math.random() * 0.15,
         z: 0.8 + Math.random() * 0.4, jx: Math.random() * 6.28, jy: Math.random() * 6.28, warm: (Math.random() - 0.5) * 18, flash: 0 };
     });
-    let moveStart = 0, celebrated = true;
+    let moveStart = 0, celebrated = true, lastCount = 0, finale = false, boost = 1, curLogo = false, logoK = 0;
     const logoImg = new Image();
     logoImg.src = "/drone-logo.png";
 
@@ -107,19 +124,20 @@ export default function NewYearSky() {
       const w = Math.min(W * 0.45, 600);
       return { x: W * 0.975 - w, y: 0, w, h: w * (CH / CW) };
     };
-    const nextShape = () => {
-      const [txt, a, bb] = SCRIPT[step % SCRIPT.length];
+    const nextShape = (override, fast) => {
+      const [txt, a, bb] = override || SCRIPT[step % SCRIPT.length];
       const pts = shapePoints(txt === "@logo" && !logoImg.complete ? "ROX" : txt || `WELCOME\n${year()}`, logoImg);
       // Each drone flies its own curved route at its own altitude, like a real fleet avoiding collisions.
       drones.forEach((d, i) => {
         d.sx = d.x; d.sy = d.y; d.tx = pts[i][0]; d.ty = pts[i][1];
         const dx = d.tx - d.sx, dy = d.ty - d.sy, dist = Math.hypot(dx, dy);
-        const side = (Math.random() - 0.5) * 0.5 * dist;
-        d.cx = (d.sx + d.tx) / 2 - dy * side; d.cy = (d.sy + d.ty) / 2 + dx * side - (0.15 + Math.random() * 0.25) * d.z;
-        d.delay = pts[i][0] * 55 + Math.random() * 18;
-        d.dur = 110 + Math.min(dist, 2) * 90 + Math.random() * 35;
+        const side = (Math.random() - 0.5) * (fast ? 0.15 : 0.5) * dist;
+        d.cx = (d.sx + d.tx) / 2 - dy * side; d.cy = (d.sy + d.ty) / 2 + dx * side - (fast ? 0.04 : 0.15 + Math.random() * 0.25) * d.z;
+        d.delay = fast ? pts[i][0] * 6 + Math.random() * 4 : pts[i][0] * 55 + Math.random() * 18;
+        d.dur = fast ? 26 + Math.random() * 6 : 110 + Math.min(dist, 2) * 90 + Math.random() * 35;
       });
-      toA = a; toB = bb; moveStart = t; step += 1; celebrated = false;
+      toA = a; toB = bb; moveStart = t; celebrated = Boolean(fast); curLogo = txt === "@logo";
+      if (!override) step += 1;
     };
 
     const launch = () => {
@@ -135,13 +153,14 @@ export default function NewYearSky() {
       fctx.fillRect(0, 0, W, H);
       fctx.globalCompositeOperation = "lighter";
 
-      if (Math.random() < (mobile() ? 0.008 : 0.014)) launch();
+      if (Math.random() < (mobile() ? 0.008 : 0.014) * boost) launch();
+      if (boost > 1 && Math.random() < 0.05) for (let k = 0; k < 3; k++) launch();
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.y += r.vy; r.vy *= 0.992; r.x += Math.sin(t * 0.15 + i) * 0.2;
         fctx.fillStyle = "rgba(255,220,160,0.9)";
         fctx.beginPath(); fctx.arc(r.x, r.y, 1.5, 0, 6.283); fctx.fill();
-        if (r.y <= r.top || r.vy > -0.8) { burst(parts, r.x, r.y, mobile() ? 0.8 : 1.1); rockets.splice(i, 1); }
+        if (r.y <= r.top || r.vy > -0.8) { burst(parts, r.x, r.y, (mobile() ? 0.8 : 1.1) * (boost > 1 ? 1.35 : 1)); rockets.splice(i, 1); }
       }
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
@@ -164,10 +183,28 @@ export default function NewYearSky() {
 
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(fx, 0, 0, W, H);
+      const phase = midnightPhase();
+      if (phase?.count) {
+        if (phase.count !== lastCount) { lastCount = phase.count; nextShape([String(phase.count), [255, 226, 160], [255, 255, 255]], true); }
+        nextAt = t + 1e9; boost = 0.4;
+      } else if (phase?.finale) {
+        if (!finale) {
+          finale = true;
+          nextShape(["HAPPY\nNEW YEAR", [255, 214, 150], [255, 246, 228]], true);
+          for (let k = 0; k < 14; k++) launch();
+        }
+        nextAt = t + 1e9; boost = 9;
+      } else if (lastCount || finale) {
+        lastCount = 0; finale = false; boost = 1; nextAt = t;
+      }
       if (t >= nextAt) { nextShape(); nextAt = t + (SCRIPT[(step - 1) % SCRIPT.length][0] === "@logo" ? 720 : 470); }
       ledA = ledA.map((v, k) => v + (toA[k] - v) * 0.025);
       ledB = ledB.map((v, k) => v + (toB[k] - v) * 0.025);
-      const b = box();
+      const b0 = box();
+      // The logo finale flies a little bigger and lower than the words.
+      logoK += ((curLogo ? 1 : 0) - logoK) * 0.03;
+      const grow = 1 + logoK * (mobile() ? 0.25 : 0.42);
+      const b = { x: b0.x + (b0.w - b0.w * grow) / 2, y: b0.y + logoK * (mobile() ? 12 : 24), w: b0.w * grow, h: b0.h * grow };
       // Celebrate each finished formation with a pair of bursts on either side.
       if (t - moveStart >= 230 && !celebrated && !reduce) {
         celebrated = true;
@@ -184,7 +221,9 @@ export default function NewYearSky() {
       const sway = Math.sin(t * 0.004) * 4;
       const swell = 1 + Math.sin(t * 0.003) * 0.012;
       const holding = t - moveStart > 300;
-      if (holding && Math.random() < 0.25) drones[Math.floor(Math.random() * N)].flash = 1;
+      if (holding) for (let q = 0; q < 2; q++) if (Math.random() < 0.5) drones[Math.floor(Math.random() * N)].flash = 1;
+      // A bright shimmer band sweeps across each finished formation.
+      const sweep = holding ? ((t - moveStart - 300) * 0.006) % 1.8 - 0.4 : -9;
       ctx.globalCompositeOperation = "lighter";
       for (const d of drones) {
         const k = Math.min(1, Math.max(0, (t - moveStart - d.delay) / (d.dur || 190)));
@@ -203,16 +242,17 @@ export default function NewYearSky() {
         const y = b.y + d.y * b.h + jy;
         const moving = k > 0 && k < 1;
         d.flash *= 0.9;
-        const wave = 0.85 + 0.15 * Math.sin(t * 0.03 - d.x * 9);
-        const a = Math.min(1, (moving ? 0.4 : wave) * d.tint + d.flash * 0.6);
-        const mix = Math.min(1, Math.max(0, d.x + Math.sin(t * 0.006) * 0.25));
+        const band = Math.exp(-((d.x - sweep) ** 2) / 0.003);
+        const wave = 0.8 + 0.2 * Math.sin(t * 0.03 - d.x * 9);
+        const a = Math.min(1, (moving ? 0.4 : wave) * d.tint + d.flash * 0.6 + band * 0.4);
+        const mix = 0.5 + 0.5 * Math.sin(d.x * 5 + d.y * 2.5 - t * 0.018);
         let r = ledA[0] + (ledB[0] - ledA[0]) * mix + d.warm;
         let g = ledA[1] + (ledB[1] - ledA[1]) * mix;
         let bl = ledA[2] + (ledB[2] - ledA[2]) * mix - d.warm;
         if (moving) { r = r * 0.6 + 95; g = g * 0.6 + 85; bl = bl * 0.6 + 70; }
-        if (d.flash > 0.05) { r += (255 - r) * d.flash; g += (255 - g) * d.flash; bl += (255 - bl) * d.flash; }
+        if (d.flash > 0.05 || band > 0.05) { const f = Math.min(1, d.flash + band * 0.7); r += (255 - r) * f; g += (255 - g) * f; bl += (255 - bl) * f; }
         r = Math.round(Math.min(255, Math.max(0, r))); g = Math.round(Math.min(255, g)); bl = Math.round(Math.min(255, Math.max(0, bl)));
-        const s = (mobile() ? 0.7 : 1) * d.z;
+        const s = (mobile() ? 0.7 : 1) * d.z * (1 + band * 0.5 + d.flash * 0.3);
         if (!d.hist) d.hist = [];
         d.hist.push(x, y);
         if (d.hist.length > 16) d.hist.splice(0, 2);
@@ -238,7 +278,7 @@ export default function NewYearSky() {
     resize();
     window.addEventListener("resize", resize);
     if (reduce) {
-      step = 3;
+      step = 2;
       nextShape();
       const b = box();
       ctx.fillStyle = "rgba(255,217,138,.95)";

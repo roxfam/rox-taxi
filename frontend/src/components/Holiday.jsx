@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Gift, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import NewYearSky from "./NewYearSky";
+import NewYearSky, { nassauMidnightMs } from "./NewYearSky";
 import { NY_THEMES, XmasCardArt } from "./XmasGiftArt";
 
 export function isHolidayActive(cfg) {
@@ -14,7 +14,12 @@ export function isHolidayActive(cfg) {
   return m === 11 || (m === 10 && d.getDate() >= 25) || (m === 0 && d.getDate() <= 6);
 }
 
-export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.", duration: 52000 };
+export const HOLIDAY_SLIDE = {
+  id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.",
+  // Stay on stage from 15 min before Nassau midnight until 2 min after.
+  hold: () => { const r = nassauMidnightMs() - Date.now(); return r < 15 * 60000 && r > -2 * 60000; },
+  get duration() { return this.hold() ? 20 * 60000 : 44000; },
+};
 
 const newYear = () => { const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() : d.getFullYear() + 1; };
 
@@ -45,7 +50,7 @@ function NewYearCountdown() {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
-  const target = new Date(newYear(), 0, 1);
+  const target = new Date(nassauMidnightMs());
   const ms = target - now;
   if (ms <= 0) {
     return <span className="text-sm text-[#F5E1A4] font-semibold" data-testid="holiday-ny-countdown">Cheers to {newYear()}!</span>;
