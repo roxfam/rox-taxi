@@ -374,7 +374,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   // — the override IS the discounted price.
   const roundTripDiscount = rtLegs ? rawBase * ROUND_TRIP_DISCOUNT_PCT : (isRoundTrip && !hasChildPricing && !hasRtOverride && !hasRtPerPaxOverride) ? rawBase * ROUND_TRIP_DISCOUNT_PCT : 0;
   const base = rawBase - roundTripDiscount - groupDiscount;
-  const luggageFee = serviceType === "taxi" && !hasChildPricing ? Number(form.extra_luggage || 0) * LUGGAGE_FEE : 0;
+  const returnBags = isRoundTrip ? Number(form.return_luggage ?? form.extra_luggage ?? 0) : 0;
+  const luggageFee = serviceType === "taxi" && !hasChildPricing ? (Number(form.extra_luggage || 0) + returnBags) * LUGGAGE_FEE : 0;
   // Extra-passenger surcharge (+$5/pax over 2) only applies to flat-fare
   // taxi routes. Per-person routes skip it because each rider already
   // pays their own share.
@@ -613,6 +614,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
         taxi_addon_variant: abEnabled ? addonVariant : null,
         days: Number(form.days) || 1,
         extra_luggage: Number(form.extra_luggage) || 0,
+        return_luggage: isRoundTrip ? returnBags : null,
         car_seats: carSeatCount,
         drinks_stop: airportArrival && !!form.drinks_stop,
         additional_drivers: Number(form.additional_drivers) || 0,
@@ -1209,10 +1211,10 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                       >+</button>
                     </div>
                   </div>
-                  {Number(form.extra_luggage) > 0 && (
-                    <div className="mt-3 text-xs text-[#64748B] flex justify-between border-t border-[#E2E8F0] pt-2">
-                      <span>{form.extra_luggage} extra bag(s) × ${LUGGAGE_FEE}</span>
-                      <span className="mono font-semibold text-[#E86A3C]">+${(Number(form.extra_luggage) * LUGGAGE_FEE).toFixed(2)}</span>
+                  {Number(form.extra_luggage) + returnBags > 0 && (
+                    <div className="mt-3 text-xs text-[#64748B] flex justify-between border-t border-[#E2E8F0] pt-2" data-testid="luggage-fee-line">
+                      <span>{isRoundTrip ? `${Number(form.extra_luggage) || 0} there + ${returnBags} back` : form.extra_luggage} extra bag(s) × ${LUGGAGE_FEE}</span>
+                      <span className="mono font-semibold text-[#E86A3C]">+${((Number(form.extra_luggage) + returnBags) * LUGGAGE_FEE).toFixed(2)}</span>
                     </div>
                   )}
                   <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3" data-testid="taxi-car-seats">

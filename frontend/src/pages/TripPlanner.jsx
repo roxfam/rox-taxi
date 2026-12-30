@@ -85,6 +85,20 @@ export default function TripPlanner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  const printItinerary = async (planId) => {
+    try {
+      if (!planId) { await api.put("/trip-plans/mine", { rides }); }
+      const { data } = await api.get("/trip-plans/itinerary.pdf", { params: planId ? { plan_id: planId } : {}, responseType: "blob" });
+      const url = URL.createObjectURL(new Blob([data], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "rox-trip-itinerary.pdf";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) {
+      toast.error("Couldn't create your itinerary. Add at least one ride and try again.");
+    }
+  };
   const save = async () => {
     try {
       await api.put("/trip-plans/mine", { rides });
@@ -126,6 +140,7 @@ export default function TripPlanner() {
       {paid && (
         <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800 text-sm" data-testid="trip-planner-paid">
           All {paid.booking_ids.length} rides are booked and paid ({money(paid.total)}). See them in <Link to="/my-bookings" className="underline font-semibold">My bookings</Link>.
+          <button type="button" onClick={() => printItinerary(paid.plan_id)} className="ml-2 underline font-semibold" data-testid="trip-planner-paid-itinerary">Download your itinerary</button>
         </div>
       )}
       <div className="mt-10 space-y-4">
@@ -147,7 +162,8 @@ export default function TripPlanner() {
           <div className="serif text-3xl mt-1" data-testid="trip-planner-total">{quote ? money(quote.total) : "—"}</div>
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Mobile number for your driver" className="mt-3 w-64 max-w-full rounded-xl bg-white/10 border border-white/20 px-3 py-2 text-sm placeholder:text-white/50" data-testid="trip-planner-phone" />
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={() => printItinerary()} className="rounded-full border border-white/40 px-5 py-3 text-sm font-semibold hover:bg-white/10" data-testid="trip-planner-itinerary">Print itinerary</button>
           <button type="button" onClick={save} className="rounded-full border border-white/40 px-5 py-3 text-sm font-semibold hover:bg-white/10" data-testid="trip-planner-save">Save plan</button>
           <button type="button" onClick={checkout} disabled={busy} className="rounded-full bg-[#E86A3C] px-6 py-3 text-sm font-semibold hover:bg-[#d55a30] disabled:opacity-60" data-testid="trip-planner-checkout">
             {busy ? "Opening checkout…" : "Book & pay for all rides"}

@@ -590,3 +590,51 @@ def build_gift_receipt_pdf(gc: dict) -> bytes:
                     onLaterPages=_page("Gift card receipt", code, "", True))
     return buf.getvalue()
 
+
+
+def build_itinerary_pdf(plan: dict, guest: dict, bookings: dict) -> bytes:
+    """Day-by-day trip plan: one table per day, rides sorted by pickup time."""
+    buf = BytesIO()
+    rides = sorted(plan.get("rides") or [], key=lambda r: (str(r.get("date") or "9999"), str(r.get("time") or "")))
+    paid = plan.get("status") == "paid"
+    ids = plan.get("booking_ids") or plan.get("pending_booking_ids") or []
+    by_ride = {i: ids[i] for i in range(len(ids))} if paid else {}
+    order = {id(r): n for n, r in enumerate(plan.get("rides") or [])}
+    who = _card("PREPARED FOR", [guest.get("name"), guest.get("email"), guest.get("phone")])
+    days = sorted({str(r.get("date") or "") for r in rides})
+    summary = _card("YOUR STAY", [f"{len(rides)} ride{'s' if len(rides) != 1 else ''} over {len(days)} day{'s' if len(days) != 1 else ''}",
+                                  "Booked and paid" if paid else "Planned — not booked yet"])
+    story = [_pill("TRIP ITINERARY  ·  " + ("BOOKED" if paid else "PLAN"), GREEN if paid else GOLD), Spacer(1, 10),
+             _cards(who, summary), Spacer(1, 14)]
+    hdr = [Paragraph(h, _S["th"]) for h in ("PICKUP", "ROUTE", "GUESTS", "BAGS", "BOOKING")]
+    for day in days:
+        try:
+            label = datetime.strptime(day, "%Y-%m-%d").strftime("%A, %B %d, %Y").replace(" 0", " ")
+        except ValueError:
+            label = "Date to be confirmed"
+        data = [hdr]
+        for r in [x for x in rides if str(x.get("date") or "") == day]:
+            route = " → ".join(escape(p) for p in [r.get("pickup") or "—", *[s for s in (r.get("stops") or []) if s], r.get("dropoff") or "—"])
+            bid = by_ride.get(order.get(id(r)), "")
+            bk = bookings.get(bid) or {}
+            data.append([Paragraph(f"<b>{escape(_hm(r.get('time')) or '—')}</b>", _S["item"]), Paragraph(route, _S["item"]),
+                         _p(str(r.get("passengers") or 1), "item"), _p(str(r.get("extra_luggage") or 0), "item"),
+                         _p(bid or "—", "mut") if not bk.get("driver_name") else Paragraph(f"{escape(bid)}<br/>Driver: {escape(bk['driver_name'])}", _S["mut"])])
+            if r.get("notes"):
+                data.append(["", Paragraph(f"<i>{escape(r['notes'])}</i>", _S["mut"]), "", "", ""])
+        t = Table(data, colWidths=[0.85 * inch, W - 2 * M - 3.15 * inch, 0.6 * inch, 0.5 * inch, 1.2 * inch], hAlign="LEFT", repeatRows=1)
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), SAND), ("LINEBELOW", (0, 0), (-1, 0), 1, NAVY),
+                               ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                               ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]))
+        story.append(KeepTogether([Paragraph(label.upper(), _S["lbl"]), Spacer(1, 4), t, Spacer(1, 14)]))
+    story += [_note_box("On the day",
+              "Please be ready at your pickup point at the time shown. Your driver will text when on the way. "
+              "Need a change? Call or WhatsApp <b>+1 (242) 432-2587</b>." + ("" if paid else
+              " <b>This is a plan, not a booking</b> — book and pay in your trip planner to reserve every ride."), NAVY)]
+    story += _signoff("1 checked bag + 1 carry-on per ride included. Extra bags are charged at booking.")
+    num = plan.get("id") or "TRIP PLAN"
+    _doc(buf).build(story, onFirstPage=_page("Trip itinerary", num, f"Printed {datetime.now(timezone.utc).strftime('%Y-%m-%d')}"),
+                    onLaterPages=_page("Trip itinerary", num, ""))
+    return buf.getvalue()
+

@@ -192,6 +192,7 @@ class BookingCreate(BaseModel):
     passengers: int = Field(..., ge=1, le=20)  # mandatory
     days: Optional[int] = 1
     extra_luggage: Optional[int] = 0
+    return_luggage: Optional[int] = Field(None, ge=0, le=20)
     car_seats: Optional[int] = Field(0, ge=0, le=4)
     additional_drivers: Optional[int] = Field(0, ge=0, le=4)
     baby_seats: Optional[int] = Field(0, ge=0, le=3)
@@ -3190,9 +3191,12 @@ async def create_booking(req: BookingCreate, request: Request):
             booking["notes"] = f"{_prev} · {_route_note}" if _prev else _route_note
             _per_person_taxi = True  # legs already include passenger pricing
         extra = max(0, min(int(req.extra_luggage or 0), LUGGAGE_MAX))
-        luggage_fee = extra * LUGGAGE_FEE_USD
+        _ret_bags = max(0, min(int(extra if req.return_luggage is None else req.return_luggage), LUGGAGE_MAX)) if req.round_trip else 0
+        luggage_fee = (extra + _ret_bags) * LUGGAGE_FEE_USD
         booking["luggage_fee"] = luggage_fee
         booking["extra_luggage"] = extra
+        if req.round_trip:
+            booking["return_luggage"] = _ret_bags
         _seats = max(0, min(int(req.car_seats or 0), 4))
         if _seats:
             car_seat_fee = _seats * CAR_SEAT_FEE_USD

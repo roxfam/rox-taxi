@@ -175,9 +175,25 @@ async def plan_status(session_id: str, request: Request, user=Depends(_user)):
         st = await _stripe(str(request.base_url)).get_checkout_status(session_id)
         if st.payment_status == "paid" and await mark_plan_paid(session_id):
             co["status"] = "paid"
-    return {"status": co["status"], "booking_ids": co.get("booking_ids", []), "total": co.get("total")}
+    return {"status": co["status"], "booking_ids": co.get("booking_ids", []), "total": co.get("total"), "plan_id": co.get("plan_id")}
 
 
 @router.get("/trip-plans/history")
 async def plan_history(user=Depends(_user)):
     return await _db.trip_plans.find({"user_id": user["user_id"], "status": {"$ne": "draft"}}, {"_id": 0}).sort("updated_at", -1).to_list(20)
+
+
+@router.get("/trip-plans/itinerary.pdf")
+async def plan_itinerary(plan_id: Optional[str] = None, user=Depends(_user)):
+    """Printable day-by-day itinerary of the guest's draft plan (or a given paid plan)."""
+    from fastapi.responses import Response  # noqa: PLC0415
+    from pdf_docs import build_itinerary_pdf  # noqa: PLC0415
+    q = {"user_id": user["user_id"], **({"id": plan_id} if plan_id else {"status": "draft"})}
+    plan = await _db.trip_plans.find_one(q, {"_id": 0})
+    if not plan or not plan.get("rides"):
+        raise HTTPException(404, "Add a ride to your trip plan first.")
+    ids = plan.get("booking_ids") or []
+    bks = {b["id"]: b async for b in _db.bookings.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "driver_name": 1})}
+    pdf = build_itinerary_pdf(plan, {"name": user.get("name"), "email": user.get("email"), "phone": user.get("phone")}, bks)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="rox-itinerary-{plan.get("id", "plan")}.pdf"'})
