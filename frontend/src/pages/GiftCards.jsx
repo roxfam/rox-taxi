@@ -6,13 +6,14 @@ import { api, money } from "../lib/api";
 import { PayPalPayButtons } from "../components/PayPalPayButtons";
 import { Gift, Send, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
-import { XMAS_THEMES, XmasCardArt } from "../components/XmasGiftArt";
+import { NY_THEMES, XMAS_THEMES, XmasCardArt } from "../components/XmasGiftArt";
 import { GiftBalanceCheck } from "../components/GiftBalanceCheck";
 import { PhoneCountryInput } from "../components/PhoneCountryInput";
 
 const AMOUNT_OPTIONS = [50, 100, 150, 250, 500];
 
 const THEMES = [
+  ...NY_THEMES,
   ...XMAS_THEMES,
   { id: "classic", label: "Beach day", grad: "from-[#0B3B5C] via-[#123f66] to-[#128C7E]", line: "You've been gifted a Rox beach day" },
   { id: "birthday", label: "Birthday", grad: "from-[#E86A3C] via-[#e98a4a] to-[#D4A94A]", line: "Happy birthday! Your island treat" },

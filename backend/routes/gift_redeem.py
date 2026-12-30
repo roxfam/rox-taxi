@@ -141,6 +141,15 @@ GIFT_THEMES = {
     "just_because": {"kicker": "A little something for you", "headline": "<em>Just because</em> you deserve it.",
                      "subject": "🌺 A surprise Rox gift card, just because", "grad": "#0E7490,#5EEAD4", "accent": "#CCFBF1",
                      "cta": "Treat yourself →", "cta_path": "/tours", "pdf_title": "<i>Just because</i><br/>you deserve it."},
+    "ny_fireworks": {"kicker": "Happy New Year from The Bahamas", "headline": "Cheers to a brand <em>new year</em> in Nassau.",
+                     "subject": "🎆 Happy New Year! A Rox gift card for you", "grad": "#0B192C,#312E81", "accent": "#FFD98A",
+                     "cta": "Start the year in paradise →", "cta_path": "/tours", "pdf_title": "Cheers to a brand<br/><i>new year</i> in Nassau."},
+    "ny_champagne": {"kicker": "A midnight toast", "headline": "Pop the <em>bubbly</em> in paradise.",
+                     "subject": "🥂 A New Year's toast: a Rox gift card for you", "grad": "#1C1917,#B48A3C", "accent": "#F5E1A4",
+                     "cta": "Plan your celebration →", "cta_path": "/tours", "pdf_title": "Pop the <i>bubbly</i><br/>in paradise."},
+    "ny_junkanoo": {"kicker": "New Year's Day Junkanoo", "headline": "Dance into the new year, <em>Junkanoo</em> style.",
+                    "subject": "🎉 Happy New Year! A Rox Junkanoo gift card", "grad": "#0E7490,#C2410C", "accent": "#FDE68A",
+                    "cta": "Ride to the parade →", "cta_path": "/taxi", "pdf_title": "Dance into the new year,<br/><i>Junkanoo</i> style."},
 }
 
 

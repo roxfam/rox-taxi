@@ -462,7 +462,7 @@ class GiftCardPurchaseRequest(BaseModel):
     message: Optional[str] = Field(None, max_length=400)
     origin_url: str
     scheduled_send_at: Optional[str] = Field(None, max_length=40)  # ISO datetime — defer delivery (birthday / anniversary)
-    theme: str = Field("classic", pattern="^(classic|birthday|honeymoon|thank_you|anniversary|wedding|graduation|holiday|xmas_santa|xmas_tree|xmas_snow|mothers_day|just_because)$")
+    theme: str = Field("classic", pattern="^(classic|birthday|honeymoon|thank_you|anniversary|wedding|graduation|holiday|xmas_santa|xmas_tree|xmas_snow|ny_fireworks|ny_champagne|ny_junkanoo|mothers_day|just_because)$")
     recipient_phone: Optional[Phone] = Field(None, max_length=40)
     pay_with: str = Field("stripe", pattern="^(stripe|paypal)$")
 

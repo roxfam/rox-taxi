@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Gift, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import NewYearSky from "./NewYearSky";
+import { NY_THEMES, XmasCardArt } from "./XmasGiftArt";
 
 export function isHolidayActive(cfg) {
   const mode = cfg?.holiday_mode || "auto";
@@ -24,26 +26,14 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .rox-ny-anim, .rox-ny-title { animation: none !important } }
 `;
 
-function Embers() {
-  const bits = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
-    key: i, left: 55 + Math.random() * 35, top: 8 + Math.random() * 25, s: 1.5 + Math.random() * 2, dur: 3 + Math.random() * 3,
-    delay: -Math.random() * 6, dx: `${(Math.random() - 0.5) * 50}px`,
-  })), []);
-  return bits.map((b) => (
-    <span key={b.key} aria-hidden className="rox-ny-anim absolute rounded-full pointer-events-none"
-      style={{ left: `${b.left}%`, top: `${b.top}%`, width: b.s, height: b.s, background: "#FFE7A8", "--dx": b.dx,
-        boxShadow: "0 0 6px 1px rgba(255,214,130,.85)", animation: `rox-ny-ember ${b.dur}s ease-in ${b.delay}s infinite` }} />
-  ));
-}
-
 export function HolidayDecor() {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none" data-testid="holiday-decor">
       <style>{CSS}</style>
       <div className="rox-ny-anim absolute inset-0 mix-blend-screen" aria-hidden data-testid="holiday-firework-glow"
         style={{ background: "radial-gradient(ellipse 45% 40% at 72% 22%, rgba(255,210,140,.55), transparent 70%)", animation: "rox-ny-flash 5.5s ease-in-out infinite" }} />
-      <Embers />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/80 via-[#0B192C]/35 to-transparent" />
+      <NewYearSky />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/75 via-[#0B192C]/25 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0B192C]/60 to-transparent" />
     </div>
   );
@@ -109,6 +99,27 @@ export function HolidayHeroContent({ code, pct }) {
           className="rounded-full glass text-[#0B192C] px-7 py-4 text-sm font-semibold hover:bg-white active:scale-95">
           Island tours
         </Link>
+      </div>
+      <NewYearGiftLineup />
+    </div>
+  );
+}
+
+function NewYearGiftLineup() {
+  return (
+    <div className="mt-8 max-w-xl" data-testid="holiday-ny-giftcards">
+      <div className="text-[10px] tracking-[0.25em] uppercase text-[#F5E1A4] font-bold">New · New Year gift cards</div>
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        {NY_THEMES.map((t, i) => (
+          <Link key={t.id} to={`/gift-cards?theme=${t.id}`} data-testid={`holiday-ny-giftcard-${t.id}`}
+            className="group block transition-transform duration-300 hover:-translate-y-1" style={{ transitionDelay: `${i * 40}ms` }}>
+            <div className={`relative overflow-hidden aspect-[16/10] rounded-xl bg-gradient-to-br ${t.grad} border border-white/30 shadow-[0_12px_30px_rgba(0,0,0,0.35)]`}>
+              <XmasCardArt motif={t.motif} />
+              <span className="absolute left-2 bottom-1.5 text-[9px] font-black tracking-widest text-white/90">ROX GIFT</span>
+            </div>
+            <div className="mt-1.5 text-[11px] text-white/85 group-hover:text-white leading-tight">{t.label}</div>
+          </Link>
+        ))}
       </div>
     </div>
   );

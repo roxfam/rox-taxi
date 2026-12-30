@@ -71,7 +71,7 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
 
   return (
     <section
-      className={`relative min-h-[92vh] overflow-hidden ${className}`}
+      className={`relative min-h-[100svh] overflow-hidden ${className}`}
       data-testid="hero-section"
       onMouseEnter={pause}
       onMouseLeave={resume}
@@ -119,7 +119,7 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
             onClick={prev}
             aria-label="Previous slide"
             data-testid="hero-prev-btn"
-            className="absolute left-4 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/35 backdrop-blur-md text-white flex items-center justify-center transition-colors"
+            className="absolute left-4 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/35 backdrop-blur-md text-white hidden sm:flex items-center justify-center transition-colors"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -128,7 +128,7 @@ export default function HomeHeroCarousel({ children, className = "", intervalMs 
             onClick={next}
             aria-label="Next slide"
             data-testid="hero-next-btn"
-            className="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/35 backdrop-blur-md text-white flex items-center justify-center transition-colors"
+            className="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/35 backdrop-blur-md text-white hidden sm:flex items-center justify-center transition-colors"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
