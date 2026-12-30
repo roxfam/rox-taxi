@@ -5,10 +5,11 @@ const year = () => String(new Date().getMonth() === 0 ? new Date().getFullYear()
 // Drone show script: [text (\n = two lines), LED colour A, LED colour B]
 const SCRIPT = [
   ["THANK YOU", [255, 205, 110], [255, 150, 175]],
-  ["FOR TRAVELLING\nWITH US", [130, 215, 255], [255, 236, 190]],
+  ["FOR TRAVELING\nWITH US", [130, 215, 255], [255, 236, 190]],
   [null, [196, 160, 255], [255, 210, 120]],
   ["HAPPY\nNEW YEAR", [255, 140, 170], [255, 214, 120]],
   ["@logo", [212, 169, 74], [255, 226, 160]],
+  ["@away", [200, 215, 235], [255, 236, 200]],
 ];
 const N = 820;
 const CW = 600, CH = 160;
@@ -82,13 +83,20 @@ function burst(parts, x, y, scale) {
   if (parts.length > 7000) return;
   const col = COLORS[Math.floor(Math.random() * COLORS.length)];
   const col2 = Math.random() < 0.4 ? COLORS[Math.floor(Math.random() * COLORS.length)] : col;
-  const n = 80 + Math.floor(Math.random() * 50);
+  const n = 110 + Math.floor(Math.random() * 60);
   const sp = (1.3 + Math.random() * 0.9) * scale;
+  // 3D shell: particles fly out on a sphere, tilted, and are projected with perspective.
+  const depth = 0.6 + Math.random() * 0.8;
+  const tilt = (Math.random() - 0.5) * 1.2, spin = Math.random() * 6.28;
+  const golden = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.06;
-    const v = sp * (0.6 + Math.random() * 0.4);
-    parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.0045 + Math.random() * 0.004,
-      col: i % 2 ? col : col2, glitter: Math.random() < 0.35 });
+    const yy = 1 - (i / (n - 1)) * 2, rad = Math.sqrt(1 - yy * yy), th = golden * i + spin;
+    let dx = Math.cos(th) * rad, dy = yy, dz = Math.sin(th) * rad;
+    const ry = dy * Math.cos(tilt) - dz * Math.sin(tilt);
+    dz = dy * Math.sin(tilt) + dz * Math.cos(tilt); dy = ry;
+    const v = sp * depth * (0.85 + Math.random() * 0.15);
+    parts.push({ cx: x, cy: y, X: 0, Y: 0, Z: 0, vx: dx * v, vy: dy * v, vz: dz * v, x, y, px: x, py: y, depth,
+      life: 1, decay: 0.0045 + Math.random() * 0.004, col: i % 2 ? col : col2, glitter: Math.random() < 0.35 });
   }
 }
 
@@ -109,7 +117,7 @@ export default function NewYearSky() {
       return { x: gx, y: gy, tx: gx, ty: gy, sx: gx, sy: gy, ph: Math.random() * 6.28, delay: 0, tint: 0.85 + Math.random() * 0.15,
         z: 0.8 + Math.random() * 0.4, jx: Math.random() * 6.28, jy: Math.random() * 6.28, warm: (Math.random() - 0.5) * 18, flash: 0 };
     });
-    let moveStart = 0, celebrated = true, lastCount = 0, finale = false, boost = 1, curLogo = false, logoK = 0;
+    let moveStart = 0, celebrated = true, lastCount = 0, finale = false, boost = 1, curLogo = false, curAway = false, logoK = 0;
     const logoImg = new Image();
     logoImg.src = "/drone-logo.png";
 
@@ -126,17 +134,21 @@ export default function NewYearSky() {
     };
     const nextShape = (override, fast) => {
       const [txt, a, bb] = override || SCRIPT[step % SCRIPT.length];
-      const pts = shapePoints(txt === "@logo" && !logoImg.complete ? "ROX" : txt || `WELCOME\n${year()}`, logoImg);
+      const away = txt === "@away";
+      // Show over: the fleet flies back down to its landing pad below the skyline, lights fading.
+      const pts = away
+        ? drones.map((_, i) => [(i % 60) / 60 + (Math.random() - 0.5) * 0.01, 1.35 + Math.floor(i / 60) * 0.035])
+        : shapePoints(txt === "@logo" && !logoImg.complete ? "ROX" : txt || `WELCOME\n${year()}`, logoImg);
       // Each drone flies its own curved route at its own altitude, like a real fleet avoiding collisions.
       drones.forEach((d, i) => {
         d.sx = d.x; d.sy = d.y; d.tx = pts[i][0]; d.ty = pts[i][1];
         const dx = d.tx - d.sx, dy = d.ty - d.sy, dist = Math.hypot(dx, dy);
         const side = (Math.random() - 0.5) * (fast ? 0.15 : 0.5) * dist;
         d.cx = (d.sx + d.tx) / 2 - dy * side; d.cy = (d.sy + d.ty) / 2 + dx * side - (fast ? 0.04 : 0.15 + Math.random() * 0.25) * d.z;
-        d.delay = fast ? pts[i][0] * 6 + Math.random() * 4 : pts[i][0] * 55 + Math.random() * 18;
-        d.dur = fast ? 26 + Math.random() * 6 : 110 + Math.min(dist, 2) * 90 + Math.random() * 35;
+        d.delay = fast ? pts[i][0] * 6 + Math.random() * 4 : away ? Math.random() * 90 : pts[i][0] * 55 + Math.random() * 18;
+        d.dur = fast ? 26 + Math.random() * 6 : away ? 150 + Math.random() * 60 : 110 + Math.min(dist, 2) * 90 + Math.random() * 35;
       });
-      toA = a; toB = bb; moveStart = t; celebrated = Boolean(fast); curLogo = txt === "@logo";
+      toA = a; toB = bb; moveStart = t; celebrated = Boolean(fast) || away; curLogo = txt === "@logo"; curAway = away;
       if (!override) step += 1;
     };
 
@@ -165,10 +177,15 @@ export default function NewYearSky() {
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
         p.px = p.x; p.py = p.y;
-        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.012; p.x += p.vx; p.y += p.vy;
+        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.012 * p.depth; p.vz *= 0.985;
+        p.X += p.vx; p.Y += p.vy; p.Z += p.vz;
+        const persp = 260 / (260 + p.Z * 2.2);
+        p.x = p.cx + p.X * persp; p.y = p.cy + p.Y * persp;
         p.life -= p.decay;
         if (p.life <= 0) { parts.splice(i, 1); continue; }
-        fctx.strokeStyle = p.col; fctx.globalAlpha = p.glitter ? p.life * (0.4 + Math.random() * 0.6) : p.life; fctx.lineWidth = 1.5;
+        const near = Math.min(1.6, Math.max(0.35, persp * p.depth));
+        fctx.strokeStyle = p.col; fctx.globalAlpha = (p.glitter ? p.life * (0.4 + Math.random() * 0.6) : p.life) * Math.min(1, 0.45 + near * 0.5);
+        fctx.lineWidth = 0.6 + near * 1.3;
         fctx.beginPath(); fctx.moveTo(p.px, p.py); fctx.lineTo(p.x, p.y); fctx.stroke();
         fctx.globalAlpha = 1;
       }
@@ -197,14 +214,14 @@ export default function NewYearSky() {
       } else if (lastCount || finale) {
         lastCount = 0; finale = false; boost = 1; nextAt = t;
       }
-      if (t >= nextAt) { nextShape(); nextAt = t + (SCRIPT[(step - 1) % SCRIPT.length][0] === "@logo" ? 720 : 470); }
+      if (t >= nextAt) { nextShape(); const cur = SCRIPT[(step - 1) % SCRIPT.length][0]; nextAt = t + (cur === "@logo" ? 720 : cur === "@away" ? 330 : 470); }
       ledA = ledA.map((v, k) => v + (toA[k] - v) * 0.025);
       ledB = ledB.map((v, k) => v + (toB[k] - v) * 0.025);
       const b0 = box();
       // The logo finale flies a little bigger and lower than the words.
       logoK += ((curLogo ? 1 : 0) - logoK) * 0.03;
-      const grow = 1 + logoK * (mobile() ? 0.25 : 0.42);
-      const b = { x: b0.x + (b0.w - b0.w * grow) / 2, y: b0.y + logoK * (mobile() ? 12 : 24), w: b0.w * grow, h: b0.h * grow };
+      const grow = 1 + logoK * (mobile() ? 0.18 : 0.62);
+      const b = { x: b0.x + (b0.w - b0.w * grow) / 2, y: b0.y + logoK * (mobile() ? 2 : 24), w: b0.w * grow, h: b0.h * grow };
       // Celebrate each finished formation with a pair of bursts on either side.
       if (t - moveStart >= 230 && !celebrated && !reduce) {
         celebrated = true;
@@ -220,7 +237,7 @@ export default function NewYearSky() {
       ctx.fillRect(b.x - b.w * 0.2, b.y - b.h * 0.6, b.w * 1.4, b.h * 2.2);
       const sway = Math.sin(t * 0.004) * 4;
       const swell = 1 + Math.sin(t * 0.003) * 0.012;
-      const holding = t - moveStart > 300;
+      const holding = t - moveStart > 300 && !curAway;
       if (holding) for (let q = 0; q < 2; q++) if (Math.random() < 0.5) drones[Math.floor(Math.random() * N)].flash = 1;
       // A bright shimmer band sweeps across each finished formation.
       const sweep = holding ? ((t - moveStart - 300) * 0.006) % 1.8 - 0.4 : -9;
@@ -244,7 +261,7 @@ export default function NewYearSky() {
         d.flash *= 0.9;
         const band = Math.exp(-((d.x - sweep) ** 2) / 0.003);
         const wave = 0.8 + 0.2 * Math.sin(t * 0.03 - d.x * 9);
-        const a = Math.min(1, (moving ? 0.4 : wave) * d.tint + d.flash * 0.6 + band * 0.4);
+        const a = Math.min(1, (moving ? 0.4 : wave) * d.tint + d.flash * 0.6 + band * 0.4) * (curAway ? 1 - e * 0.92 : 1);
         const mix = 0.5 + 0.5 * Math.sin(d.x * 5 + d.y * 2.5 - t * 0.018);
         let r = ledA[0] + (ledB[0] - ledA[0]) * mix + d.warm;
         let g = ledA[1] + (ledB[1] - ledA[1]) * mix;

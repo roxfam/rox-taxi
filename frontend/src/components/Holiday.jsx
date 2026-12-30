@@ -18,7 +18,7 @@ export const HOLIDAY_SLIDE = {
   id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.",
   // Stay on stage from 15 min before Nassau midnight until 2 min after.
   hold: () => { const r = nassauMidnightMs() - Date.now(); return r < 15 * 60000 && r > -2 * 60000; },
-  get duration() { return this.hold() ? 20 * 60000 : 44000; },
+  get duration() { return this.hold() ? 20 * 60000 : 50000; },
 };
 
 const newYear = () => { const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() : d.getFullYear() + 1; };
