@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, useParams, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { lazy, Suspense, useEffect } from "react";
 
@@ -198,11 +198,27 @@ function AppRouter() {
       <Route path="/admin/manage" element={<AdminManage />} />
       <Route path="/admin/groups" element={<AdminGroups />} />
       <Route path="/admin/quotes" element={<AdminQuotes />} />
+      <Route path="/admin/bookings" element={<Navigate to="/admin" replace />} />
+      <Route path="/admin/bookings/:id" element={<AdminBookingLink />} />
+      <Route path="/my/bookings" element={<Navigate to="/my-bookings" replace />} />
+      <Route path="/attendant/pass/:id" element={<AttendantPassLink />} />
+      <Route path="/groups/checkout" element={<Navigate to="/groups/book" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
     </AppErrorBoundary>
     </>
   );
+}
+
+function AdminBookingLink() {
+  const { id } = useParams();
+  return <Navigate to={`/admin?focus=${encodeURIComponent(id || "")}&open=1`} replace />;
+}
+
+function AttendantPassLink() {
+  const { id } = useParams();
+  return <Navigate to={`/booking/${encodeURIComponent(id || "")}/pass`} replace />;
 }
 
 function App() {

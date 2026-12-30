@@ -10,7 +10,7 @@ import HolidayFlyerPanel from "./admin/HolidayFlyerPanel";
 export default function AdminQuotes() {
   const nav = useNavigate();
   useEffect(() => {
-    if (!isAdminAuthed()) nav("/admin/login");
+    if (!isAdminAuthed()) nav(`/admin/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [nav]);
   return (
     <div className="min-h-screen bg-[#F1F5F9]" data-testid="admin-quotes-page">

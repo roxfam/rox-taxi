@@ -9,6 +9,7 @@ import hmac
 import hashlib
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Optional
 
@@ -163,6 +164,16 @@ def _sender_for_category(category: Optional[str]) -> Optional[str]:
     return val or None
 
 
+def _display_name(category: Optional[str]) -> str:
+    """Inbox sender name: quotes show as a quote, everything else as a booking."""
+    return "Rox Taxi Service Quote" if (category or "").strip().lower() == "quotes" else "Rox Taxi Booking"
+
+
+def _addr_only(a: str) -> str:
+    from email.utils import parseaddr  # noqa: PLC0415
+    return parseaddr(a)[1] or a
+
+
 def send_email(to_email: str, subject: str, html: str, text: Optional[str] = None,
                category: Optional[str] = None,
                attachments: Optional[list] = None) -> dict:
@@ -188,7 +199,7 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
             from sendgrid import SendGridAPIClient
             from sendgrid.helpers.mail import Mail, Attachment, FileContent, FileName, FileType, Disposition
             import base64 as _b64
-            message = Mail(from_email=sender_sg, to_emails=to_email, subject=subject, html_content=html, plain_text_content=text or "")
+            message = Mail(from_email=(_addr_only(sender_sg), _display_name(category)), to_emails=to_email, subject=subject, html_content=html, plain_text_content=text or "")
             for a in attachments:
                 try:
                     att = Attachment(
@@ -232,14 +243,15 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
     def _domain(a: str) -> str:
         return a.rsplit("@", 1)[-1].lower().strip(">").strip() if "@" in a else ""
 
+    from email.utils import formataddr  # noqa: PLC0415
     reply_to = None
     envelope_from = user  # what MAIL FROM sends at the SMTP protocol level
-    header_from = desired_from
+    header_from = formataddr((_display_name(category), _addr_only(desired_from)))
     if _domain(desired_from) != _domain(user):
         # branded sender lives on a different domain than the mailbox →
         # keep it as Reply-To, use the mailbox as the From header instead.
         reply_to = desired_from
-        header_from = f"Rox Taxi Service & Tours <{user}>"
+        header_from = formataddr((_display_name(category), user))
         envelope_from = user
         logger.info(
             "SMTP sender domain mismatch — sending FROM %s (mailbox), Reply-To %s",
@@ -297,6 +309,14 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
         return {"sent": False, "provider": "smtp", "error": str(e)}
 
 
+_BARE_LINK = re.compile(r"(?<![\w/.:@])((?:www\.)?roxtaxi\.com|wa\.me)(?=[/?#\s]|$)")
+
+
+def _linkify(body: str) -> str:
+    """Give bare roxtaxi.com / wa.me links an https:// prefix so every phone makes them tappable."""
+    return _BARE_LINK.sub(r"https://\1", str(body or ""))
+
+
 def send_sms(to_number: str, body: str, whatsapp: bool = True) -> dict:
     """SMS; numbers outside the Bahamas also get it on WhatsApp (US carriers block unregistered SMS)."""
     r = _send_sms_only(to_number, body)
@@ -321,7 +341,7 @@ def _send_sms_only(to_number: str, body: str) -> dict:
         from phone_utils import normalize_phone  # noqa: PLC0415
         to_number = normalize_phone(to_number)
         client = Client(sid, token)
-        m = client.messages.create(from_=from_num, to=to_number, body=body)
+        m = client.messages.create(from_=from_num, to=to_number, body=_linkify(body))
         return {"sent": True, "provider": "twilio", "error": None, "sid": m.sid}
     except Exception as e:  # noqa: BLE001
         logger.warning("Twilio error: %s", e)
@@ -372,6 +392,7 @@ def send_whatsapp(to_number: str, body: str, guest: bool = False) -> dict:
         wa_from = f"whatsapp:{normalize_phone(wa_from.replace('whatsapp:', ''))}"
         to = f"whatsapp:{normalize_phone(to_number)}"
         kw = {"from_": wa_from, "to": to}
+        body = _linkify(body)
         if tpl:
             flat = " · ".join(x.strip() for x in str(body).splitlines() if x.strip()).replace("\t", " ").rstrip(". ")
             while "    " in flat:

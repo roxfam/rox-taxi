@@ -117,7 +117,7 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (!authed) { nav("/admin/login"); return; }
+    if (!authed) { nav(`/admin/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
@@ -134,6 +134,12 @@ export default function AdminDashboard() {
     const focusId = (params.get("focus") || "").toUpperCase();
     if (!focusId) return;
     setFocusedId(focusId);
+    if (params.get("open") === "1") {
+      const hit = bookings.find((b) => String(b.id).toUpperCase() === focusId);
+      if (hit) { setDetailBooking(hit); }
+      params.delete("open");
+      window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    }
     const el = document.querySelector(`[data-testid="admin-row-${focusId}"]`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });

@@ -54,7 +54,7 @@ export default function AdminManage() {
   const nav = useNavigate();
 
   useEffect(() => {
-    if (!isAdminAuthed()) nav("/admin/login");
+    if (!isAdminAuthed()) nav(`/admin/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [nav]);
 
   useEffect(() => {

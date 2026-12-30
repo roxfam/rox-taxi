@@ -72,7 +72,7 @@ def _notify(q: dict) -> None:
                   f"text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:bold'>Book this quote</a></p>"
                   f"<p style='color:#64748B;font-size:12px'>Nothing has been booked or charged yet.</p></div>"),
             text=f"Your Rox quote {q['id']}: ${q['total']:.2f}, valid until {q['expires_label']}. Book: {link}",
-            category="info",
+            category="quotes",
             attachments=[{"filename": f"rox-quote-{q['id']}.pdf", "content": build_quote_pdf(q), "mime_type": "application/pdf"}],
         )
     except Exception as e:  # noqa: BLE001
@@ -209,7 +209,7 @@ async def admin_send_quote_link(qid: str, body: Optional[SendLinkBody] = None, a
         html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{email_letterhead()}<p>Hi {first},</p><p>Your {'updated ' if note else ''}quote <b>{q['id']}</b> for {q['item_name']} is <b>${q['total']:.2f}</b>.</p>{changed}"
                 f"<p><a href='{link}' style='display:inline-block;padding:12px 20px;background:#E86A3C;color:#fff;border-radius:999px;text-decoration:none'>View quote &amp; pay</a></p>"
                 f"<p style='font-size:13px'><a href='{pdf}'>Download quote PDF</a> · valid until {q.get('expires_label', '')}</p></div>")
-        out["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"{'Updated' if note else 'Your'} Rox quote {q['id']} — pay online", html)
+        out["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"{'Updated' if note else 'Your'} Rox quote {q['id']} — pay online", html, None, "quotes")
     await _db.quotes.update_one({"id": q["id"]}, {"$set": {"link_sent_at": _now_iso(), **({"change_note": note, "change_note_at": _now_iso()} if note else {})}})
     return out
 
@@ -389,7 +389,7 @@ async def send_quote_expiry_reminders() -> int:
         rep = {"email": None, "text": None}
         try:
             if q.get("customer_email"):
-                rep["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"Last chance: your Rox quote {q['id']} expires soon", html)
+                rep["email"] = await asyncio.to_thread(send_email, q["customer_email"], f"Last chance: your Rox quote {q['id']} expires soon", html, None, "quotes")
             if q.get("customer_phone"):
                 rep["text"] = await asyncio.to_thread(send_sms, q["customer_phone"],
                                                       f"Rox: Hi {first}, your quote {q['id']} (${float(q.get('total') or 0):.2f}) expires {q.get('expires_label', 'soon')} and will be removed. Book it now: {link}")

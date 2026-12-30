@@ -24,7 +24,8 @@ export default function AdminLogin() {
       localStorage.removeItem("admin_token");
       localStorage.removeItem("admin_email");
       toast.success("Welcome back");
-      nav("/admin");
+      const next = new URLSearchParams(window.location.search).get("next") || "";
+      nav(next.startsWith("/admin") ? next : "/admin");
     } catch (err) {
       toast.error(err?.response?.data?.detail || "Invalid credentials");
     } finally {
