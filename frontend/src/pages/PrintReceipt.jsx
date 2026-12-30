@@ -101,7 +101,7 @@ export default function PrintReceipt() {
             <tr className="border-b border-[#F1F5F9]"><td className="py-2.5">{booking.item_name}{booking.days > 1 && ` × ${booking.days} days`}</td><td className="py-2.5 text-right mono">{money(booking.price * (booking.service_type === "rental" ? (booking.days || 1) : 1))}</td></tr>
             )}
             {booking.round_trip && <tr className="border-b border-[#F1F5F9]"><td className="py-2.5">Return leg — same-day round trip</td><td className="py-2.5 text-right mono">{money(booking.price)}</td></tr>}
-            {booking.round_trip_discount > 0 && <tr className="border-b border-[#F1F5F9] text-emerald-700"><td className="py-2.5">Round-trip discount (10%)</td><td className="py-2.5 text-right mono">−{money(booking.round_trip_discount)}</td></tr>}
+            {booking.round_trip_discount > 0 && <tr className="border-b border-[#F1F5F9] text-emerald-700"><td className="py-2.5">Round-trip discount</td><td className="py-2.5 text-right mono">−{money(booking.round_trip_discount)}</td></tr>}
             {booking.rental_discount > 0 && <tr className="border-b border-[#F1F5F9] text-emerald-700"><td className="py-2.5">Multi-day discount ({Math.round((booking.rental_discount_pct || 0) * 100)}%)</td><td className="py-2.5 text-right mono">−{money(booking.rental_discount)}</td></tr>}
             {booking.luggage_fee > 0 && <tr className="border-b border-[#F1F5F9]"><td className="py-2.5">Extra luggage ({booking.extra_luggage})</td><td className="py-2.5 text-right mono">{money(booking.luggage_fee)}</td></tr>}
             {booking.passenger_fee > 0 && <tr className="border-b border-[#F1F5F9]"><td className="py-2.5">Extra passenger fee</td><td className="py-2.5 text-right mono">{money(booking.passenger_fee)}</td></tr>}

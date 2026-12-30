@@ -14,7 +14,7 @@ import { SeoFaq } from "../components/SeoFaq";
 const TAXI_FAQS = [
   ["How much is a taxi from Nassau airport (LPIA)?", "Fixed routes start from $35 to Cable Beach and the West Bay hotels. Any other pickup or drop-off in Nassau is priced by distance: a $18 base plus $2 per km, with the $2 Paradise Island bridge toll added only when you cross the bridge."],
   ["Do you pick up from Airbnbs and neighbourhoods, not just hotels?", "Yes — choose from popular Airbnb and vacation-rental areas such as Sears Hill, Sea Breeze, Emerald Wave and West Wind Club on West Bay Street, Mackey Street Airbnb rentals, Love Beach, Old Fort Bay, Lyford Cay and Paradise Island, or type your own address and see the fare instantly."],
-  ["Is there a round-trip taxi price in Nassau?", "Tick Round trip and the return fare is added automatically — online bookings also save 10% on the return leg."],
+  ["Is there a round-trip taxi price in Nassau?", "Tick Round trip and the return leg is added at the same fare — online bookings save 5% on the round trip."],
   ["What do I get on an airport-to-hotel ride?", "Complimentary snacks and bottled water, plus an optional free 15-minute stop to pick up drinks on the way; extra stop time is $1 per minute."],
   ["Can you take us to the Blue Lagoon Island ferry?", "Yes — we drop guests at the Paradise Island Ferry Terminal (One Marina Drive) for Dolphin Encounters and Blue Lagoon beach days, priced by distance."],
   ["Do you track my flight?", "Yes. Add your flight number and your licensed driver watches it live, so delays and early arrivals are covered at no extra cost."],
@@ -388,7 +388,7 @@ export default function Taxi() {
                     data-testid="taxi-round-trip-suggestion">
                     <span className="w-8 h-8 rounded-full bg-[#059669] text-white flex items-center justify-center text-sm font-black shrink-0">%</span>
                     <span className="flex-1 text-xs text-[#065F46]">
-                      <b className="block text-sm">Coming back too? Make it a round trip and save 10%</b>
+                      <b className="block text-sm">Coming back too? Make it a round trip and save 5%</b>
                       Add the return ride{save > 0 ? ` and save about $${save.toFixed(2)}` : ""}. The discount is applied automatically.
                     </span>
                     <span className="rounded-full bg-[#059669] text-white px-3 py-1.5 text-[11px] font-bold shrink-0">Add return</span>
@@ -416,11 +416,11 @@ export default function Taxi() {
                 <span className="flex-1">
                   <span className="block text-sm font-semibold text-[#0B3B5C]">Round trip (add your return ride)</span>
                   <span className="block text-xs text-[#64748B] mt-0.5">
-                    Book pickup + return together and save 10% on both legs. Perfect for cruise days, dinner runs, or airport with wait.
+                    Book pickup + return together and save 5% on the round trip. Perfect for cruise days, dinner runs, or airport with wait.
                   </span>
                 </span>
                 <span className="rounded-full bg-[#D4A94A] text-white px-2.5 py-1 text-[10px] font-black uppercase tracking-widest shrink-0" data-testid="taxi-round-trip-badge">
-                  Save 10%
+                  Save 5%
                 </span>
               </label>
               )}

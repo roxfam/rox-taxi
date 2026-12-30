@@ -197,7 +197,7 @@ class BookingCreate(BaseModel):
     baby_seats: Optional[int] = Field(0, ge=0, le=3)
     notes: Optional[str] = None
     payment_method: str
-    round_trip: Optional[bool] = False  # taxi: same-day return, 10% off both legs
+    round_trip: Optional[bool] = False  # taxi: return leg at the same fare, 5% online round-trip saving
     # When round_trip=True the guest can pick a return date + time so the
     # driver knows exactly when to swing back for pickup. `return_time`
     # keeps the HH:MM (24h) format for backward compat; `return_date`
@@ -258,7 +258,7 @@ BABY_SEAT_MAX = 3
 BABY_SEAT_FREE_AFTER_DAYS = 14  # 14+ day rentals include baby seats free
 PARADISE_BRIDGE_TOLL_USD = 2.0  # $2 bridge toll auto-added to any taxi fare crossing to Paradise Island / Atlantis
 DOCK_TAXI_DEST = "Paradise Island Ferry Terminal (Blue Lagoon / Dolphin Encounters)"
-ROUND_TRIP_DISCOUNT_PCT = 0.10  # 10% off when a taxi is booked as a same-day round trip
+ROUND_TRIP_DISCOUNT_PCT = 0.05  # 5% off when a taxi is booked online as a round trip
 # Multi-day rental discount tiers — applied to price*days base (not deposit / add-ons).
 RENTAL_DISCOUNT_TIERS = [(14, 0.12), (7, 0.07), (5, 0.03)]
 
@@ -2490,11 +2490,31 @@ def _db_gs():
 
 
 # ── Web Push helper (defined before endpoints that call it) ────────────
+async def _vapid_keys() -> tuple:
+    """(public_key_b64url, private_key) from env, else generated once and kept in Mongo (VPS-safe)."""
+    pub, priv = os.environ.get("VAPID_PUBLIC_KEY", ""), os.environ.get("VAPID_PRIVATE_KEY", "")
+    if pub and priv:
+        return pub, priv
+    doc = await db.site_config.find_one({"_id": "vapid"})
+    if not doc:
+        import base64  # noqa: PLC0415
+        from py_vapid import Vapid  # noqa: PLC0415
+        from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
+        v = Vapid()
+        v.generate_keys()
+        raw = v.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        doc = {"_id": "vapid", "public_key": base64.urlsafe_b64encode(raw).decode().rstrip("="),
+               "private_pem": v.private_pem().decode()}
+        await db.site_config.update_one({"_id": "vapid"}, {"$setOnInsert": doc}, upsert=True)
+        doc = await db.site_config.find_one({"_id": "vapid"})
+    return doc["public_key"], doc["private_pem"]
+
+
 async def _send_admin_push(*, title: str, body: str, url: str = "/admin", tag: Optional[str] = None) -> int:
     """Broadcasts a Web Push to every stored admin subscription. Returns delivered count.
     Dead subscriptions (410 Gone) are cleaned up automatically."""
-    priv = os.environ.get("VAPID_PRIVATE_KEY", "")
-    subj = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com")
+    _pub, priv = await _vapid_keys()
+    subj = os.environ.get("VAPID_SUBJECT", "mailto:hello@roxtaxi.com")
     if not priv:
         return 0
     try:
@@ -2510,7 +2530,8 @@ async def _send_admin_push(*, title: str, body: str, url: str = "/admin", tag: O
     delivered = 0
     for s in subs:
         try:
-            webpush(
+            await asyncio.to_thread(
+                webpush,
                 subscription_info={"endpoint": s["endpoint"], "keys": s["keys"]},
                 data=payload,
                 vapid_private_key=priv,
@@ -2649,9 +2670,7 @@ async def admin_scan_images(_admin: str = Depends(require_admin)):
 # photo, or a new contact message arrives. Free forever — no Twilio spend.
 @api_router.get("/admin/push/vapid-public-key")
 async def push_vapid_public_key(_admin: str = Depends(require_admin)):
-    key = os.environ.get("VAPID_PUBLIC_KEY", "")
-    if not key:
-        raise HTTPException(503, "Push not configured — set VAPID_PUBLIC_KEY in backend/.env")
+    key, _priv = await _vapid_keys()
     return {"public_key": key}
 
 
@@ -3169,7 +3188,7 @@ async def create_booking(req: BookingCreate, request: Request):
             _existing = str(booking.get("notes") or req.notes or "").strip()
             _toll_note = f"⚠ Includes ${PARADISE_BRIDGE_TOLL_USD:.0f} Paradise Island bridge toll pass (round-trip). Toll billed to driver at the crossing and reimbursed on this booking."
             booking["notes"] = (_existing + " · " + _toll_note).strip(" ·") if _existing else _toll_note
-        # Round-trip: charge the fare twice, then apply 10% off both legs.
+        # Round-trip: the return leg costs the same as the first leg, then 5% off online.
         # UNLESS the service has a `round_trip_price_override` (e.g. Queen's
         # Staircase where the driver-wait cost is priced into a flat $30 RT),
         # in which case we use that override as the base — no auto-discount.
@@ -3199,11 +3218,16 @@ async def create_booking(req: BookingCreate, request: Request):
                 booking["round_trip_price_override"] = _rt_override
             else:
                 round_trip_fare_addition = base
-                # 10% round-trip saving is online-only; admin quotes charge full price both legs.
+                # 5% round-trip saving is online-only; admin quotes charge full price both legs.
                 round_trip_discount = 0.0 if _fees_px.ADMIN_MADE.get() else round((base * 2) * ROUND_TRIP_DISCOUNT_PCT, 2)
                 booking["round_trip"] = True
                 if round_trip_discount:
                     booking["round_trip_discount"] = round_trip_discount
+            # Extra guests ride both legs, so their surcharge is charged on each leg.
+            if passenger_fee:
+                passenger_fee = round(passenger_fee * 2, 2)
+                booking["passenger_fee"] = passenger_fee
+                booking["passenger_fee_legs"] = 2
             # Optional return date + time — helps the driver plan the
             # double-run and lets the guest see it on their confirmation.
             # `return_date` (YYYY-MM-DD) is optional; when omitted the

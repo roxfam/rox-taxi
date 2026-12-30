@@ -49,7 +49,7 @@ export const LoveBeachPick = () => {
               </Link>
             ))}
           </div>
-          <p className="text-[11px] text-[#94a3b8] mt-3">No VAT on taxi fares · round-trip option saves 10% at checkout.</p>
+          <p className="text-[11px] text-[#94a3b8] mt-3">No VAT on taxi fares · round-trip option saves 5% at checkout.</p>
         </div>
       </div>
     </section>

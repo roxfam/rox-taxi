@@ -331,7 +331,7 @@ TAXI_SERVICES: List[Dict] = [
      "image_url": _TAXI_IMG, "addons": _ADDON_BEACH + _ADDON_CRUISE},
     {"id": "downtown-marathon-mall", "name": "Downtown Nassau ↔ Marathon Mall", "price": 35.0,
      "route": "Downtown Nassau ↔ Marathon Mall", "featured": True,
-     "description": f"{_TARIFF_NOTE} Shopping run from Downtown Nassau to Marathon Mall. $35 for the first 2 passengers · +$5 each additional passenger. Round trip saves 10%.",
+     "description": f"{_TARIFF_NOTE} Shopping run from Downtown Nassau to Marathon Mall. $35 for the first 2 passengers · +$5 each additional passenger. Round trip saves 5% online.",
      "image_url": _TAXI_IMG, "addons": []},
     # ── Queen's Staircase flat fare with custom round-trip override ────
     # Flat $15 covers the first 2 passengers ($5 each additional). Round

@@ -224,7 +224,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
 
   const setF = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const ROUND_TRIP_DISCOUNT_PCT = 0.10;
+  const ROUND_TRIP_DISCOUNT_PCT = 0.05;
   const stopsList = serviceType === "taxi" ? (form.stops || []) : [];
   const hasStops = stopsList.length > 0;
   const [multiQuote, setMultiQuote] = useState(null);
@@ -351,7 +351,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   // taxi routes. Per-person routes skip it because each rider already
   // pays their own share.
   const passengerFee = serviceType === "taxi" && !hasStops && !hasChildPricing && !isPerPersonTaxi && Number(form.passengers || 0) > PASSENGER_INCLUDED
-    ? (Number(form.passengers) - PASSENGER_INCLUDED) * PASSENGER_FEE
+    ? (Number(form.passengers) - PASSENGER_INCLUDED) * PASSENGER_FEE * (isRoundTrip ? 2 : 1)
     : 0;
   const rentalDeposit = serviceType === "rental" ? RENTAL_DEPOSIT : 0;
   const additionalDriverFee = serviceType === "rental" ? Number(form.additional_drivers || 0) * ADDITIONAL_DRIVER_FEE : 0;
@@ -824,7 +824,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                       <input type="number" min={1} max={20} required value={form.passengers} onChange={(e) => setForm({ ...form, passengers: Math.max(1, Math.min(20, parseInt(e.target.value || "1"))) })} className="w-20 text-center rounded-xl border border-[#E2E8F0] py-2.5 text-sm mono" data-testid="booking-passengers" />
                       <button type="button" onClick={() => setForm({ ...form, passengers: Math.min(20, Number(form.passengers) + 1) })} className="w-10 h-10 rounded-full border border-[#E2E8F0] text-lg hover:border-[#0B3B5C] active:scale-95" data-testid="pax-plus">+</button>
                       {serviceType === "taxi" && !isPerPersonTaxi && Number(form.passengers) > PASSENGER_INCLUDED && (
-                        <span className="text-xs text-[#E86A3C] font-semibold" data-testid="pax-fee-note">+ ${(Number(form.passengers) - PASSENGER_INCLUDED) * PASSENGER_FEE} · {Number(form.passengers) - PASSENGER_INCLUDED} extra passenger(s) × ${PASSENGER_FEE}</span>
+                        <span className="text-xs text-[#E86A3C] font-semibold" data-testid="pax-fee-note">+ ${passengerFee} · {Number(form.passengers) - PASSENGER_INCLUDED} extra passenger(s) × ${PASSENGER_FEE}{isRoundTrip ? " × 2 legs" : ""}</span>
                       )}
                       {isPerPersonTaxi && (
                         <span
@@ -1218,13 +1218,13 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                   )}
                   {passengerFee > 0 && (
                     <div className="mt-2 text-xs text-[#64748B] flex justify-between">
-                      <span>Group fee ({form.passengers} passengers)</span>
+                      <span>Group fee ({form.passengers} passengers{isRoundTrip ? " · both legs" : ""})</span>
                       <span className="mono font-semibold text-[#E86A3C]">+${passengerFee.toFixed(2)}</span>
                     </div>
                   )}
                   {isRoundTrip && (
                     <div className="mt-2 text-xs flex justify-between border-t border-[#E2E8F0] pt-2" data-testid="round-trip-summary-line">
-                      <span className="text-[#64748B]">Round trip — 2 legs (10% off)</span>
+                      <span className="text-[#64748B]">Round trip — 2 legs (5% off)</span>
                       <span className="mono font-semibold text-[#D4A94A]">−${roundTripDiscount.toFixed(2)}</span>
                     </div>
                   )}

@@ -1051,13 +1051,14 @@ function PushToggle() {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") { setStatus(perm === "denied" ? "denied" : "off"); toast.error("Notifications not granted"); return; }
       const { data } = await api.get("/admin/push/vapid-public-key");
-      const sub = await reg.pushManager.subscribe({
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(data.public_key),
       });
       await api.post("/admin/push/subscribe", { ...sub.toJSON(), user_agent: navigator.userAgent });
       setStatus("on");
-      toast.success("Push notifications enabled");
+      const { data: t } = await api.post("/admin/push/test");
+      toast.success(t?.sent ? "Push on — a test notification is on its way" : "Push enabled");
     } catch (e) {
       toast.error(e?.response?.data?.detail || e.message || "Enable failed");
     } finally { setBusy(false); }
@@ -1086,17 +1087,27 @@ function PushToggle() {
     } catch { toast.error("Test send failed"); }
   };
 
-  if (status === "unsupported") return null;
+  if (status === "unsupported") {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!ios) return null;
+    return (
+      <button type="button" onClick={() => toast("On iPhone: tap Share → Add to Home Screen, open Rox from the new icon, then tap Enable push.", { duration: 9000 })}
+        className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-[#0B3B5C]/10 text-[#0B3B5C] font-semibold" data-testid="push-toggle-ios-hint">
+        <Bell className="w-3 h-3" /> Push: add to Home Screen
+      </button>
+    );
+  }
   if (status === "denied") {
     return (
-      <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-[#DC2626]/10 text-[#DC2626] font-semibold" title="Enable notifications in your browser site settings" data-testid="push-toggle-denied">
-        <BellOff className="w-3 h-3" /> Push blocked
-      </span>
+      <button type="button" onClick={() => toast("Notifications are blocked for this site. Click the lock/settings icon next to the web address → Notifications → Allow, then reload the page.", { duration: 10000 })}
+        className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-[#DC2626]/10 text-[#DC2626] font-semibold" title="Enable notifications in your browser site settings" data-testid="push-toggle-denied">
+        <BellOff className="w-3 h-3" /> Push blocked · fix
+      </button>
     );
   }
   if (status === "on") {
     return (
-      <div className="hidden md:inline-flex items-center gap-1" data-testid="push-toggle-on">
+      <div className="inline-flex items-center gap-1" data-testid="push-toggle-on">
         <button onClick={sendTest} className="text-[11px] rounded-full bg-[#059669]/10 text-[#059669] font-semibold px-2.5 py-1 hover:bg-[#059669]/20 inline-flex items-center gap-1.5" title="Send a test push" data-testid="push-test-btn">
           <Bell className="w-3 h-3" /> Push on
         </button>
@@ -1108,7 +1119,7 @@ function PushToggle() {
     <button
       onClick={enable}
       disabled={busy || status === "checking"}
-      className="hidden md:inline-flex items-center gap-1.5 text-[11px] rounded-full bg-[#0B3B5C]/10 text-[#0B3B5C] font-semibold px-3 py-1 hover:bg-[#0B3B5C] hover:text-white transition-colors disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 text-[11px] rounded-full bg-[#0B3B5C]/10 text-[#0B3B5C] font-semibold px-3 py-1 hover:bg-[#0B3B5C] hover:text-white transition-colors disabled:opacity-60"
       data-testid="push-enable-btn"
       title="Enable push notifications on this device"
     >
