@@ -130,6 +130,11 @@ def _perks_html(b: dict) -> str:
             f'<div style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#8a6b1f;font-weight:800;">Your trip details</div>{items}</div>')
 
 
+def _logo_url() -> str:
+    from routes.payment_digest import _site_url  # noqa: PLC0415
+    return f"{_site_url()}/logo-email.png"
+
+
 def _booking_summary_text(b: dict) -> str:
     return (
         f"Booking {b['id']}\n"
@@ -1729,6 +1734,7 @@ def notify_paid_in_full(booking: dict, *, deposit_paid: float, balance_paid: flo
         <body class="rox-canvas" style="margin:0;padding:0;background:#F3F4F6;">
         <div class="rox-outer" style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:560px;margin:0 auto;background:#FAF9F6;">
           <div style="background:linear-gradient(135deg,#0B3B5C,#132a4a);padding:36px 32px 44px;color:#fff;">
+            <img src="{_logo_url()}" alt="Rox Taxi Service &amp; Tours" width="64" style="display:block;width:64px;height:auto;border:0;margin-bottom:10px" />
             <div style="font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:#D4A94A;font-weight:800;">Rox Taxi Service &amp; Tours</div>
             <h1 style="font-family:Georgia,serif;color:#fff;margin:12px 0 6px;font-size:28px;line-height:1.1;">You're all set, {first}.</h1>
             <p style="color:rgba(255,255,255,.75);font-size:14px;margin:0;">Payment complete — your Bahamas trip is locked in.</p>
@@ -2095,6 +2101,7 @@ def notify_booking_confirmed(booking: dict, prefs: Optional[dict] = None) -> dic
       <div class="rox-outer" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;background:#FAF9F6;">
         <!-- Navy hero: eyebrow + headline + confirmation code -->
         <div style="background:linear-gradient(135deg,#0B3B5C 0%,#132a4a 100%);padding:36px 32px 44px;color:#fff;">
+          <img src="{_logo_url()}" alt="Rox Taxi Service &amp; Tours" width="64" style="display:block;width:64px;height:auto;border:0;margin-bottom:10px" />
           <div style="font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:#D4A94A;font-weight:800;">
             Rox Taxi Service &amp; Tours
           </div>

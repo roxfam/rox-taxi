@@ -13,6 +13,7 @@ from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate
 from pdf_utils import CORAL, GOLD, GREY, INK, NAVY, SAND, _route_map_drawing
 
 LINE = colors.HexColor("#E2E8F0")
+_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 MUTED = colors.HexColor("#94A3B8")
 GREEN = colors.HexColor("#059669")
 W, H = letter
@@ -38,7 +39,7 @@ def _white_logo():
     try:
         if not os.path.exists(cache):
             from PIL import Image as PILImage  # noqa: PLC0415
-            for p in ("/app/frontend/public/logo-white.webp", "/app/frontend/build/logo-white.webp"):
+            for p in (os.path.join(_ASSETS, "logo-white.webp"), "/app/frontend/public/logo-white.webp"):
                 if os.path.exists(p):
                     PILImage.open(p).convert("RGBA").save(cache, "PNG")
                     break
@@ -126,7 +127,7 @@ def _watermark_logo():
     try:
         if not os.path.exists(cache):
             from PIL import Image as PILImage  # noqa: PLC0415
-            for p in ("/app/frontend/public/logo-gold.webp", "/app/frontend/build/logo-gold.webp", "/app/frontend/public/logo-mark.png"):
+            for p in (os.path.join(_ASSETS, "logo-gold.webp"), os.path.join(_ASSETS, "logo-mark.png")):
                 if os.path.exists(p):
                     im = PILImage.open(p).convert("RGBA")
                     im.putalpha(im.getchannel("A").point(lambda a: int(a * 0.08)))

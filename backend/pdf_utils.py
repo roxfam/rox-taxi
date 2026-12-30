@@ -27,9 +27,9 @@ INK = colors.HexColor("#0B192C")
 # poorly on some builds), and reused on every PDF.
 _LOGO_CACHE = "/tmp/rox_logo.png"
 _LOCAL_LOGO_CANDIDATES = [
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo-gold.webp"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo-mark.png"),
     "/app/frontend/public/logo-gold.webp",
-    "/app/frontend/build/logo-gold.webp",
-    "/app/frontend/public/logo-mark.png",
 ]
 # Optional remote fallback (overridable via env for future CDN moves)
 _LOGO_URL = os.environ.get(

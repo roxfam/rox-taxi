@@ -127,7 +127,7 @@ _ADDON_HOURLY = [
 
 
 TAXI_SERVICES: List[Dict] = [
-    {"id": "airport-nassau", "name": "LPIA Airport → Downtown Nassau", "price": 40.0,
+    {"id": "airport-nassau", "name": "LPIA Airport → Downtown Nassau", "price": 45.0,
      "route": "LPIA → Downtown Nassau", "featured": True,
      "description": f"{_TARIFF_NOTE} Meet & greet at arrivals, luggage help, air-conditioned.",
      "image_url": _TAXI_IMG, "addons": _ADDON_AIRPORT},
