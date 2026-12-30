@@ -4,11 +4,11 @@ const COLORS = ["#FFD98A", "#FFFFFF", "#FFB4A2", "#9BE7FF", "#F5E1A4", "#C4B5FD"
 const year = () => String(new Date().getMonth() === 0 ? new Date().getFullYear() : new Date().getFullYear() + 1);
 // Drone show script: [text (\n = two lines), LED colour A, LED colour B]
 const SCRIPT = [
-  ["THANK YOU", [255, 255, 255], [190, 225, 255]],
-  ["FOR TRAVELLING\nWITH US", [255, 222, 160], [255, 255, 255]],
-  ["ROX TAXI\n& TOURS", [212, 169, 74], [255, 236, 190]],
-  [null, [255, 255, 255], [155, 231, 255]],
-  ["HAPPY\nNEW YEAR", [255, 214, 140], [255, 160, 170]],
+  ["THANK YOU", [255, 246, 228], [255, 222, 170]],
+  ["FOR TRAVELLING\nWITH US", [255, 226, 175], [255, 246, 228]],
+  ["ROX TAXI\n& TOURS", [222, 178, 90], [255, 232, 185]],
+  [null, [255, 246, 228], [255, 205, 150]],
+  ["HAPPY\nNEW YEAR", [255, 214, 150], [255, 190, 170]],
 ];
 const N = 820;
 const CW = 600, CH = 160;
@@ -83,9 +83,10 @@ export default function NewYearSky() {
     const mobile = () => W < 768;
     const drones = Array.from({ length: N }, (_, i) => {
       const gx = (i % 60) / 60, gy = 1.25 + Math.floor(i / 60) * 0.03;
-      return { x: gx, y: gy, tx: gx, ty: gy, sx: gx, sy: gy, ph: Math.random() * 6.28, delay: 0, tint: 0.9 + Math.random() * 0.1 };
+      return { x: gx, y: gy, tx: gx, ty: gy, sx: gx, sy: gy, ph: Math.random() * 6.28, delay: 0, tint: 0.85 + Math.random() * 0.15,
+        z: 0.8 + Math.random() * 0.4, jx: Math.random() * 6.28, jy: Math.random() * 6.28, warm: (Math.random() - 0.5) * 18, flash: 0 };
     });
-    let moveStart = 0;
+    let moveStart = 0, celebrated = true;
 
     const resize = () => {
       W = cv.clientWidth; H = cv.clientHeight;
@@ -95,15 +96,22 @@ export default function NewYearSky() {
     };
     const box = () => {
       if (mobile()) return { x: W * 0.03, y: 6, w: W * 0.94, h: (W * 0.94) * (CH / CW) };
-      const w = Math.min(W * 0.52, 700);
+      const w = Math.min(W * 0.45, 600);
       return { x: W * 0.975 - w, y: 0, w, h: w * (CH / CW) };
     };
     const nextShape = () => {
       const [txt, a, bb] = SCRIPT[step % SCRIPT.length];
       const pts = shapePoints(txt || `WELCOME\n${year()}`);
-      // Wave from left to right, with a touch of randomness, like a choreographed fleet.
-      drones.forEach((d, i) => { d.sx = d.x; d.sy = d.y; d.tx = pts[i][0]; d.ty = pts[i][1]; d.delay = pts[i][0] * 45 + Math.random() * 12; });
-      toA = a; toB = bb; moveStart = t; step += 1;
+      // Each drone flies its own curved route at its own altitude, like a real fleet avoiding collisions.
+      drones.forEach((d, i) => {
+        d.sx = d.x; d.sy = d.y; d.tx = pts[i][0]; d.ty = pts[i][1];
+        const dx = d.tx - d.sx, dy = d.ty - d.sy, dist = Math.hypot(dx, dy);
+        const side = (Math.random() - 0.5) * 0.5 * dist;
+        d.cx = (d.sx + d.tx) / 2 - dy * side; d.cy = (d.sy + d.ty) / 2 + dx * side - (0.15 + Math.random() * 0.25) * d.z;
+        d.delay = pts[i][0] * 55 + Math.random() * 18;
+        d.dur = 110 + Math.min(dist, 2) * 90 + Math.random() * 35;
+      });
+      toA = a; toB = bb; moveStart = t; step += 1; celebrated = false;
     };
 
     const launch = () => {
@@ -148,29 +156,72 @@ export default function NewYearSky() {
 
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(fx, 0, 0, W, H);
-      if (t >= nextAt) { nextShape(); nextAt = t + 360; }
-      ledA = ledA.map((v, k) => v + (toA[k] - v) * 0.03);
-      ledB = ledB.map((v, k) => v + (toB[k] - v) * 0.03);
+      if (t >= nextAt) { nextShape(); nextAt = t + 470; }
+      ledA = ledA.map((v, k) => v + (toA[k] - v) * 0.025);
+      ledB = ledB.map((v, k) => v + (toB[k] - v) * 0.025);
       const b = box();
+      // Celebrate each finished formation with a pair of bursts on either side.
+      if (t - moveStart >= 230 && !celebrated && !reduce) {
+        celebrated = true;
+        for (const side of [-1, 1]) {
+          rockets.push({ x: b.x + b.w / 2 + side * (b.w / 2 + 30 + Math.random() * 40), y: H, vy: -(H / 140), top: b.y + b.h * (0.2 + Math.random() * 0.4) });
+        }
+      }
+      // Soft warm haze behind the fleet, so the lights sit in the same smoky sky as the fireworks.
+      const haze = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h / 2, 10, b.x + b.w / 2, b.y + b.h / 2, b.w * 0.6);
+      haze.addColorStop(0, "rgba(255,214,150,0.07)");
+      haze.addColorStop(1, "rgba(255,214,150,0)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(b.x - b.w * 0.2, b.y - b.h * 0.6, b.w * 1.4, b.h * 2.2);
+      const sway = Math.sin(t * 0.004) * 4;
+      const swell = 1 + Math.sin(t * 0.003) * 0.012;
+      const holding = t - moveStart > 300;
+      if (holding && Math.random() < 0.25) drones[Math.floor(Math.random() * N)].flash = 1;
       ctx.globalCompositeOperation = "lighter";
       for (const d of drones) {
-        const k = Math.min(1, Math.max(0, (t - moveStart - d.delay) / 120));
+        const k = Math.min(1, Math.max(0, (t - moveStart - d.delay) / (d.dur || 190)));
         const e = ease(k);
-        // Arc slightly upward mid-flight, as drones climb over each other.
-        const lift = Math.sin(e * Math.PI) * 0.12;
-        d.x = d.sx + (d.tx - d.sx) * e; d.y = d.sy + (d.ty - d.sy) * e - lift;
-        const hover = Math.sin(t * 0.025 + d.ph) * 0.5;
-        const x = b.x + d.x * b.w, y = b.y + d.y * b.h + hover;
-        const moving = k > 0 && k < 1 ? 0.45 : 1;
-        const a = (0.9 + Math.sin(t * 0.04 + d.ph) * 0.1) * moving * d.tint;
-        const mix = Math.min(1, Math.max(0, d.x + Math.sin(t * 0.01) * 0.25));
-        const r = Math.round(ledA[0] + (ledB[0] - ledA[0]) * mix);
-        const g = Math.round(ledA[1] + (ledB[1] - ledA[1]) * mix);
-        const bl = Math.round(ledA[2] + (ledB[2] - ledA[2]) * mix);
+        const u = 1 - e;
+        const cx = d.cx ?? (d.sx + d.tx) / 2, cy = d.cy ?? (d.sy + d.ty) / 2;
+        // Quadratic flight path + a small settle wobble on arrival.
+        const since = t - moveStart - d.delay - (d.dur || 190);
+        const settle = since > 0 && since < 90 ? Math.exp(-since / 22) * Math.sin(since * 0.35) * 0.012 : 0;
+        d.x = u * u * d.sx + 2 * u * e * cx + e * e * d.tx;
+        d.y = u * u * d.sy + 2 * u * e * cy + e * e * d.ty + settle;
+        // GPS hover drift + gentle wind sway of the whole formation.
+        const jx = Math.sin(t * 0.021 + d.jx) * 0.6 + Math.sin(t * 0.0067 + d.jy) * 0.4;
+        const jy = Math.cos(t * 0.017 + d.jy) * 0.6;
+        const x = b.x + b.w / 2 + (d.x - 0.5) * b.w * swell + sway * d.z + jx;
+        const y = b.y + d.y * b.h + jy;
+        const moving = k > 0 && k < 1;
+        d.flash *= 0.9;
+        const wave = 0.85 + 0.15 * Math.sin(t * 0.03 - d.x * 9);
+        const a = Math.min(1, (moving ? 0.4 : wave) * d.tint + d.flash * 0.6);
+        const mix = Math.min(1, Math.max(0, d.x + Math.sin(t * 0.006) * 0.25));
+        let r = ledA[0] + (ledB[0] - ledA[0]) * mix + d.warm;
+        let g = ledA[1] + (ledB[1] - ledA[1]) * mix;
+        let bl = ledA[2] + (ledB[2] - ledA[2]) * mix - d.warm;
+        if (moving) { r = r * 0.6 + 95; g = g * 0.6 + 85; bl = bl * 0.6 + 70; }
+        if (d.flash > 0.05) { r += (255 - r) * d.flash; g += (255 - g) * d.flash; bl += (255 - bl) * d.flash; }
+        r = Math.round(Math.min(255, Math.max(0, r))); g = Math.round(Math.min(255, g)); bl = Math.round(Math.min(255, Math.max(0, bl)));
+        const s = (mobile() ? 0.7 : 1) * d.z;
+        if (!d.hist) d.hist = [];
+        d.hist.push(x, y);
+        if (d.hist.length > 16) d.hist.splice(0, 2);
+        if (moving && d.hist.length >= 4) {
+          // Faint light streak behind a drone in flight.
+          ctx.strokeStyle = `rgba(${r},${g},${bl},${0.22 * d.tint})`;
+          ctx.lineWidth = 1.1 * s;
+          ctx.beginPath(); ctx.moveTo(d.hist[0], d.hist[1]);
+          for (let h = 2; h < d.hist.length; h += 2) ctx.lineTo(d.hist[h], d.hist[h + 1]);
+          ctx.stroke();
+        }
+        ctx.fillStyle = `rgba(${r},${g},${bl},${a * 0.045})`;
+        ctx.beginPath(); ctx.arc(x, y, 6 * s, 0, 6.283); ctx.fill();
         ctx.fillStyle = `rgba(${r},${g},${bl},${a * 0.16})`;
-        ctx.beginPath(); ctx.arc(x, y, mobile() ? 2.4 : 3.6, 0, 6.283); ctx.fill();
-        ctx.fillStyle = `rgba(${Math.min(255, r + 30)},${Math.min(255, g + 30)},${Math.min(255, bl + 30)},${a})`;
-        ctx.beginPath(); ctx.arc(x, y, mobile() ? 0.85 : 1.35, 0, 6.283); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 2.4 * s, 0, 6.283); ctx.fill();
+        ctx.fillStyle = `rgba(${Math.min(255, r + 30)},${Math.min(255, g + 30)},${Math.min(255, bl + 30)},${a * 0.9})`;
+        ctx.beginPath(); ctx.arc(x, y, 1.1 * s, 0, 6.283); ctx.fill();
       }
       ctx.globalCompositeOperation = "source-over";
       raf = requestAnimationFrame(frame);

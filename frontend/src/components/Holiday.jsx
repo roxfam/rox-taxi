@@ -14,7 +14,7 @@ export function isHolidayActive(cfg) {
   return m === 11 || (m === 10 && d.getDate() >= 25) || (m === 0 && d.getDate() <= 6);
 }
 
-export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.", duration: 40000 };
+export const HOLIDAY_SLIDE = { id: "hero-holiday", holiday: true, image_url: "/newyear-hero.webp?v=2", title: "Happy New Year.", duration: 44000 };
 
 const newYear = () => { const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() : d.getFullYear() + 1; };
 
@@ -53,7 +53,7 @@ function NewYearCountdown() {
   if (ms > 7 * 86400000) return null;
   const parts = [[Math.floor(ms / 86400000), "days"], [Math.floor(ms / 3600000) % 24, "hrs"], [Math.floor(ms / 60000) % 60, "min"], [Math.floor(ms / 1000) % 60, "sec"]];
   return (
-    <div className="mt-6 sm:mt-8 flex items-end gap-2 sm:gap-3" data-testid="holiday-ny-countdown">
+    <div className="mt-6 sm:mt-6 flex items-end gap-2 sm:gap-3" data-testid="holiday-ny-countdown">
       {parts.map(([v, l]) => (
         <div key={l} className="text-center rounded-xl border border-[#D4A94A]/40 bg-white/10 backdrop-blur-md px-2 sm:px-3 py-1.5 sm:py-2 min-w-[52px] sm:min-w-[62px]">
           <div className="mono text-xl sm:text-2xl font-black text-white tabular-nums">{String(v).padStart(2, "0")}</div>
@@ -74,23 +74,23 @@ export function HolidayHeroContent({ code, pct }) {
       <span className="inline-flex items-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5E1A4] mb-4 sm:mb-6" data-testid="holiday-hero-eyebrow">
         <Sparkles className="w-3.5 h-3.5" /> Cheers from Nassau
       </span>
-      <h1 className="serif text-5xl sm:text-7xl lg:text-8xl leading-[0.9] tracking-tight" data-testid="holiday-hero-title">
+      <h1 className="serif text-5xl sm:text-7xl leading-[0.9] tracking-tight" data-testid="holiday-hero-title">
         Happy New Year<br /><em className="rox-ny-title italic text-[#F5E1A4]">{newYear()}.</em>
       </h1>
-      <p className="mt-5 sm:mt-8 max-w-xl text-base sm:text-lg text-white/85 leading-relaxed" data-testid="holiday-hero-subtitle">
+      <p className="mt-5 sm:mt-6 max-w-xl text-base sm:text-lg text-white/85 leading-relaxed" data-testid="holiday-hero-subtitle">
         Thank you for riding with Rox Taxi Service &amp; Tours this year.<span className="hidden sm:inline"> Ring in {newYear()} under the palms, with safe rides to the fireworks, Junkanoo on New Year&apos;s morning and island tours across Nassau &amp; Paradise Island.</span>
       </p>
       <NewYearCountdown />
       {code && Number(pct) > 0 && (
         <button type="button" onClick={copy} data-testid="holiday-hero-code"
-          className="mt-6 sm:mt-8 group inline-flex flex-wrap items-center gap-2 sm:gap-3 rounded-2xl border border-[#D4A94A]/50 bg-white/10 backdrop-blur-md px-4 sm:px-5 py-3 hover:bg-white/15 transition-colors">
+          className="mt-6 sm:mt-6 group inline-flex flex-wrap items-center gap-2 sm:gap-3 rounded-2xl border border-[#D4A94A]/50 bg-white/10 backdrop-blur-md px-4 sm:px-5 py-3 hover:bg-white/15 transition-colors">
           <Gift className="w-5 h-5 text-[#F5E1A4]" />
           <span className="text-sm text-white/90"><b className="text-[#F5E1A4]">{Number(pct)}% for members</b> · {Math.min(5, Number(pct))}% for guests with code</span>
           <span className="mono font-black tracking-widest rounded-lg bg-[#D4A94A] text-[#0B192C] px-3 py-1 text-sm">{code}</span>
           <span className="text-[11px] text-white/60 group-hover:text-white/90">Tap to copy</span>
         </button>
       )}
-      <div className="mt-6 sm:mt-8 flex gap-3 sm:gap-4">
+      <div className="mt-6 sm:mt-6 flex gap-3 sm:gap-4">
         <Link to="/taxi" data-testid="holiday-hero-taxi-btn"
           className="btn-shine rounded-full bg-[#E86A3C] text-white px-5 sm:px-7 py-3.5 sm:py-4 text-sm font-semibold hover:bg-[#d55a30] active:scale-95 flex items-center gap-2 whitespace-nowrap">
           Book your ride <ArrowRight className="w-4 h-4" />
@@ -107,7 +107,7 @@ export function HolidayHeroContent({ code, pct }) {
 
 function NewYearGiftLineup() {
   return (
-    <div className="mt-6 sm:mt-8 max-w-xl" data-testid="holiday-ny-giftcards">
+    <div className="mt-6 sm:mt-6 max-w-md" data-testid="holiday-ny-giftcards">
       <div className="text-[10px] tracking-[0.25em] uppercase text-[#F5E1A4] font-bold">New · New Year gift cards</div>
       <div className="mt-3 grid grid-cols-3 gap-3">
         {NY_THEMES.map((t, i) => (
