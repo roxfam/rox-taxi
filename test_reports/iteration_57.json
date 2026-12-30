@@ -1,0 +1,41 @@
+{
+  "summary": "Tested round-trip leg-by-leg pricing (separate return guest count, return stops, outbound stops on round trips) on backend + Taxi booking modal, and the guest Trip Planner (/account/trip-planner) API + UI incl. Stripe checkout creation (not paid). Backend 12/12 pytest pass. Expected example verified: LPIA->Downtown 4 guests $55 + Downtown->LPIA 6 guests $60 = 115, round_trip_discount 5.75, trip_legs/return_passengers/return_stops stored, passenger_fee 0. UI: return extras block, return pax counter defaults to outbound (4), +/- works, legs list shows Leg/Return lines with guest counts, booking-total updates ($124.23 -> $128.64 -> $168.91 with a return stop), pax-fee-note shows 'x 2 legs' for same-count RT and is hidden in legs mode; round-trip toggle visible when one-way stops exist. Trip planner: login gate when signed out, per-ride fares ($55, $96 with stop), total $151, add ride pre-fills pickup with previous drop-off, save persists across reload, phone validation toast, checkout creates one booking per ride + redirects to checkout.stripe.com, My bookings link navigates to planner. Several smaller bugs found (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/bookings (taxi round_trip with return_stops)", "issue": "Paradise Island bridge toll not applied when Paradise Island is only a RETURN stop (or return pickup/drop-off). server.py ~3208 crosses_paradise() only gets pickup/dropoff/_stops, not _rstops / return_pickup_location / return_dropoff_location. Verified: return_stops=['Paradise Island'] -> bridge_toll_fee missing. Frontend tollKey (BookingFlow.jsx ~232) has the same omission."},
+      {"endpoint": "POST /api/trip-plans/mine/checkout", "issue": "Checkout flips the draft to status 'checkout'; if the guest cancels on Stripe (cancel_url = planner page), GET /trip-plans/mine returns an empty draft, so the whole plan is lost and the planner shows a blank ride. Re-planning + checkout again leaves the earlier pending_payment bookings orphaned (seen: F604CB34 left behind from first checkout). Suggest keeping the draft until paid (or restoring it on cancel) and cancelling/reusing previous pending bookings for the same plan."},
+      {"endpoint": "POST /api/trip-plans/mine/checkout", "issue": "If create_booking fails for ride N (e.g. validation), bookings for rides 1..N-1 are already inserted and owner alerts sent; no rollback."},
+      {"endpoint": "POST /api/trip-plans/mine/checkout", "issue": "Bookings created from a trip plan have no user_id (user_id None) even though the guest is signed in; only linked by email."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BookingFlow price summary (round trip legs mode)", "issue": "When return guests differ but pickup/dropoff are not selected yet (or a leg can't be priced), booking-total shows $0.00 and the legs box is empty with no error - rtQuote.error is never rendered (only multiQuote.error via multi-stop-error).", "selector": "[data-testid='multi-stop-legs'], [data-testid='booking-total']", "priority": "MEDIUM"},
+      {"component": "TripPlanner Save plan", "issue": "save() has no try/catch: saving with an incomplete ride (blank date/pickup, e.g. the default blank ride) returns 422 and the user gets no feedback at all (no toast, unhandled rejection).", "selector": "[data-testid='trip-planner-save']", "priority": "MEDIUM"},
+      {"component": "multi-stop-legs labels", "issue": "Return legs numbered continuing the outbound index ('Leg 1', 'Return 2', 'Return 3') - should be 'Return 1/2'. Discount line still reads 'Round trip — 2 legs (5% off)' when there are 3-4 legs.", "selector": "[data-testid^='multi-stop-leg-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_rt_legs_trip_planner.py", "/app/backend/tests/tp_session_setup.py", "/app/test_reports/pytest/pytest_rt_legs.xml"],
+  "action_items": [
+    "Show rtQuote.error in the multi-stop-legs box (and avoid showing $0.00 total) when leg pricing isn't available",
+    "Wrap TripPlanner save() in try/catch and toast the error (or validate rides before PUT)",
+    "Include return stops / return pickup / return dropoff in bridge-toll detection (backend crosses_paradise call and frontend tollKey)",
+    "Don't lose the trip plan when Stripe checkout is cancelled; avoid orphan pending bookings on repeat checkout",
+    "Number return legs from 1 and use the real leg count in the round-trip discount label",
+    "Optionally set user_id on trip-plan bookings"
+  ],
+  "critical_code_review_comments": [
+    "trip_plans.checkout_plan creates bookings sequentially with no rollback; partial failure leaves pending bookings",
+    "ReturnLegExtras uses setForm({...form}) from closure - fine for clicks but stale-state prone if combined with async updates",
+    "server.py is 7765 lines - should be split"
+  ],
+  "updated_files": ["/app/backend/tests/test_rt_legs_trip_planner.py", "/app/backend/tests/tp_session_setup.py"],
+  "success_rate": {"backend": "100% (12/12) core; 4 minor issues", "frontend": "~90% - core flows work, 3 UI bugs"},
+  "seed_data_creation": "Temporary TEST_tp_user + TEST_tp_token session (profile_completed=true to skip the profile modal), 5 TEST bookings (80ED8C88, 47D47B9A, F604CB34, 82129866, 5421D98D) and 2 trip plans - all deleted by id after testing. Note: each booking creation triggered the normal owner new-booking alert (unavoidable via public endpoint). No Stripe payment made.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `python tests/tp_session_setup.py up` then `pytest tests/test_rt_legs_trip_planner.py -n0 -s`, then `python tests/tp_session_setup.py down <ALL_CREATED ids printed>`. In the browser, set cookie session_token=TEST_tp_token; set users.profile_completed=true or CompleteProfileModal overlays the page. LocationSelect selects use testid '<testid>-select' with labels like 'LPIA — Nassau Airport', 'Downtown Nassau / Bay Street', 'Cable Beach'. Return stop select: taxi-return-stop-select-0-select."
+}
