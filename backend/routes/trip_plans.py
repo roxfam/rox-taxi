@@ -33,6 +33,20 @@ class PlanIn(BaseModel):
     rides: List[PlanRide] = Field(default_factory=list, max_length=20)
 
 
+class DraftRide(BaseModel):
+    date: str = Field("", max_length=16)
+    time: str = Field("", max_length=8)
+    pickup: str = Field("", max_length=300)
+    dropoff: str = Field("", max_length=300)
+    stops: List[str] = Field(default_factory=list, max_length=10)
+    passengers: int = Field(2, ge=1, le=20)
+    notes: Optional[str] = Field(None, max_length=300)
+
+
+class DraftIn(BaseModel):
+    rides: List[DraftRide] = Field(default_factory=list, max_length=20)
+
+
 class PlanCheckoutIn(BaseModel):
     origin_url: str = Field(..., max_length=300)
     phone: str = Field(..., min_length=5, max_length=40)
@@ -60,7 +74,7 @@ async def my_plan(user=Depends(_user)):
 
 
 @router.put("/trip-plans/mine")
-async def save_plan(body: PlanIn, user=Depends(_user)):
+async def save_plan(body: DraftIn, user=Depends(_user)):
     rides = [r.model_dump() for r in body.rides]
     await _db.trip_plans.update_one(
         {"user_id": user["user_id"], "status": "draft"},
@@ -79,54 +93,85 @@ async def checkout_plan(body: PlanCheckoutIn, request: Request, user=Depends(_us
     plan = await _db.trip_plans.find_one({"user_id": user["user_id"], "status": "draft"})
     if not plan or not plan.get("rides"):
         raise HTTPException(400, "Add at least one ride to your trip plan first.")
-    rides = [PlanRide(**r) for r in plan["rides"]]
+    rides = []
+    for i, r in enumerate(plan["rides"]):
+        try:
+            rides.append(PlanRide(**r))
+        except Exception:  # noqa: BLE001
+            raise HTTPException(400, f"Ride {i + 1}: fill in the date, time, pickup and drop-off.")
     priced = await _price(rides)
     if not priced["ok"]:
         bad = next(i for i, x in enumerate(priced["rides"]) if not x["ok"])
         raise HTTPException(400, f"Ride {bad + 1}: {priced['rides'][bad]['error']}")
+    await _release_pending(plan)
     svc = await _db.taxi_services.find_one({"id": "custom-ride"}) or {}
     ids, total = [], 0.0
-    for r in rides:
-        req = server.BookingCreate(
-            service_type="taxi", item_id="custom-ride", item_name=svc.get("name") or "Custom ride", price=float(svc.get("price") or 0),
-            booking_date=r.date, booking_time=r.time, passengers=r.passengers, pickup_location=r.pickup, dropoff_location=r.dropoff,
-            stops=[s for s in r.stops if s.strip()] or None, notes=r.notes, customer_name=user.get("name") or user.get("email"),
-            customer_email=user["email"], customer_phone=body.phone, payment_method="stripe", trip_plan_id=plan["id"])
-        res = await server.create_booking(req, request)
-        b = res if isinstance(res, dict) else res.model_dump()
-        ids.append(b["id"])
-        total += float(b.get("total") or 0)
-    page = f"{body.origin_url.rstrip('/')}/account/trip-planner"
-    s = await _stripe(str(request.base_url)).create_checkout_session(CheckoutSessionRequest(
-        amount=round(total, 2), currency="usd", success_url=f"{page}?plan_session={{CHECKOUT_SESSION_ID}}", cancel_url=page,
-        metadata={"type": "trip_plan", "plan_id": plan["id"], "email": user["email"]}))
+    try:
+        for r in rides:
+            req = server.BookingCreate(
+                service_type="taxi", item_id="custom-ride", item_name=svc.get("name") or "Custom ride", price=float(svc.get("price") or 0),
+                booking_date=r.date, booking_time=r.time, passengers=r.passengers, pickup_location=r.pickup, dropoff_location=r.dropoff,
+                stops=[s for s in r.stops if s.strip()] or None, notes=r.notes, customer_name=user.get("name") or user.get("email"),
+                customer_email=user["email"], customer_phone=body.phone, payment_method="stripe", trip_plan_id=plan["id"])
+            res = await server.create_booking(req, request)
+            b = res if isinstance(res, dict) else res.model_dump()
+            ids.append(b["id"])
+            total += float(b.get("total") or 0)
+        await _db.bookings.update_many({"id": {"$in": ids}}, {"$set": {"user_id": user["user_id"]}})
+        page = f"{body.origin_url.rstrip('/')}/account/trip-planner"
+        s = await _stripe(str(request.base_url)).create_checkout_session(CheckoutSessionRequest(
+            amount=round(total, 2), currency="usd", success_url=f"{page}?plan_session={{CHECKOUT_SESSION_ID}}", cancel_url=f"{page}?cancelled=1",
+            metadata={"type": "trip_plan", "plan_id": plan["id"], "email": user["email"]}))
+    except Exception as e:  # noqa: BLE001
+        await _cancel_bookings(ids)
+        detail = e.detail if isinstance(e, HTTPException) else "Couldn't start checkout. Nothing was booked — please try again."
+        raise HTTPException(400, detail)
+    # Plan stays a draft until paid, so backing out of Stripe keeps every ride.
+    await _db.trip_plan_checkouts.insert_one({"session_id": s.session_id, "plan_id": plan["id"], "user_id": user["user_id"],
+                                              "booking_ids": ids, "total": round(total, 2), "status": "checkout", "created_at": _now()})
     await _db.trip_plans.update_one({"_id": plan["_id"]}, {"$set": {
-        "status": "checkout", "booking_ids": ids, "total": round(total, 2), "session_id": s.session_id, "updated_at": _now()}})
+        "pending_booking_ids": ids, "total": round(total, 2), "session_id": s.session_id, "updated_at": _now()}})
     return {"checkout_url": s.url, "booking_ids": ids, "total": round(total, 2)}
 
 
+async def _cancel_bookings(ids: list) -> None:
+    if ids:
+        await _db.bookings.update_many({"id": {"$in": ids}, "payment_status": {"$ne": "paid"}},
+                                       {"$set": {"status": "cancelled", "cancel_reason": "Trip plan checkout not completed", "updated_at": _now()}})
+
+
+async def _release_pending(plan: dict) -> None:
+    """A new checkout replaces the unpaid bookings of the previous attempt."""
+    old = await _db.trip_plan_checkouts.find_one_and_update({"plan_id": plan["id"], "status": "checkout"},
+                                                            {"$set": {"status": "superseded"}})
+    if old:
+        await _cancel_bookings(old.get("booking_ids") or [])
+
+
 async def mark_plan_paid(session_id: str) -> bool:
-    plan = await _db.trip_plans.find_one_and_update({"session_id": session_id, "status": "checkout"},
-                                                    {"$set": {"status": "paid", "paid_at": _now()}})
-    if not plan:
+    co = await _db.trip_plan_checkouts.find_one_and_update({"session_id": session_id, "status": {"$in": ["checkout", "superseded"]}},
+                                                           {"$set": {"status": "paid", "paid_at": _now()}})
+    if not co:
         return False
+    await _db.trip_plans.update_one({"id": co["plan_id"], "status": "draft"}, {"$set": {
+        "status": "paid", "paid_at": _now(), "booking_ids": co["booking_ids"], "total": co["total"], "session_id": session_id}})
     from routes.payments import _mark_paid  # noqa: PLC0415
-    for bid in plan.get("booking_ids") or []:
+    for bid in co.get("booking_ids") or []:
         await _mark_paid(session_id, bid)
     return True
 
 
 @router.get("/trip-plans/checkout/{session_id}")
 async def plan_status(session_id: str, request: Request, user=Depends(_user)):
-    plan = await _db.trip_plans.find_one({"session_id": session_id, "user_id": user["user_id"]}, {"_id": 0})
-    if not plan:
+    co = await _db.trip_plan_checkouts.find_one({"session_id": session_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not co:
         raise HTTPException(404, "Trip plan not found")
-    if plan["status"] == "checkout":
+    if co["status"] != "paid":
         from routes.tip_topup import _stripe  # noqa: PLC0415
         st = await _stripe(str(request.base_url)).get_checkout_status(session_id)
         if st.payment_status == "paid" and await mark_plan_paid(session_id):
-            plan["status"] = "paid"
-    return {"status": plan["status"], "booking_ids": plan.get("booking_ids", []), "total": plan.get("total")}
+            co["status"] = "paid"
+    return {"status": co["status"], "booking_ids": co.get("booking_ids", []), "total": co.get("total")}
 
 
 @router.get("/trip-plans/history")

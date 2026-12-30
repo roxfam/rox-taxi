@@ -229,7 +229,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
   const hasStops = stopsList.length > 0;
   const [multiQuote, setMultiQuote] = useState(null);
   const [bridgeToll, setBridgeToll] = useState(0);
-  const tollKey = serviceType === "taxi" ? JSON.stringify([item?.name, form.pickup_location, form.dropoff_location, ...(form.stops || [])]) : "";
+  const tollKey = serviceType === "taxi" ? JSON.stringify([item?.name, form.pickup_location, form.dropoff_location, ...(form.stops || []),
+    ...(form.round_trip ? [form.return_pickup_location, form.return_dropoff_location, ...(form.return_stops || [])] : [])]) : "";
   useEffect(() => {
     if (!tollKey) { setBridgeToll(0); return undefined; }
     const t = setTimeout(() => {
@@ -272,6 +273,10 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rtKey]);
+  const legQ = rtLegs ? rtQuote : hasStops ? multiQuote : null;
+  const legsPending = (rtLegs || hasStops) && !legQ;
+  const legsError = legQ && !legQ.ok ? (legQ.error || "We couldn't price one of these legs. Please pick a different place.") : "";
+  const legsBlocked = legsPending || !!legsError;
   const singleFare = Number(item?.price || 0);
   // Per-person taxi routes (beach runs) — fare × pax instead of flat.
   const pinRe = /-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
@@ -1230,13 +1235,15 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                   )}
                   {(hasStops || rtLegs) && (
                     <div className="mt-2 text-xs border-t border-[#E2E8F0] pt-2 space-y-1" data-testid="multi-stop-legs">
-                      {(rtLegs ? [...(rtQuote?.out?.legs || []), ...(rtQuote?.ret?.legs || []).map((l) => ({ ...l, back: true }))] : (multiQuote?.legs || [])).map((lg, n) => (
+                      {(rtLegs ? [...(rtQuote?.out?.legs || []).map((l, k) => ({ ...l, num: k + 1 })), ...(rtQuote?.ret?.legs || []).map((l, k) => ({ ...l, back: true, num: k + 1 }))] : (multiQuote?.legs || []).map((l, k) => ({ ...l, num: k + 1 }))).map((lg, n) => (
                         <div key={`${lg.from}-${n}`} className="flex justify-between gap-3" data-testid={`multi-stop-leg-${n}`}>
-                          <span className="text-[#64748B]">{lg.back ? "Return" : "Leg"} {n + 1}: {lg.from} → {lg.to} ({lg.back ? returnPax : form.passengers} guests)</span>
+                          <span className="text-[#64748B]">{lg.back ? "Return" : "Leg"} {lg.num}: {lg.from} → {lg.to} ({lg.back ? returnPax : form.passengers} guests)</span>
                           <span className="mono font-semibold text-[#0B3B5C]">${Number(lg.fare).toFixed(2)}</span>
                         </div>
                       ))}
-                      {multiQuote && !multiQuote.ok && <div className="text-[#DC2626] font-semibold" data-testid="multi-stop-error">{multiQuote.error}</div>}
+                      {legsPending
+                        ? <div className="text-[#64748B]" data-testid="multi-stop-pending">Calculating your legs…</div>
+                        : legsError && <div className="text-[#DC2626] font-semibold" data-testid="multi-stop-error">{legsError}</div>}
                     </div>
                   )}
                   {bridgeToll > 0 && (
@@ -1253,7 +1260,7 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                   )}
                   {isRoundTrip && (
                     <div className="mt-2 text-xs flex justify-between border-t border-[#E2E8F0] pt-2" data-testid="round-trip-summary-line">
-                      <span className="text-[#64748B]">Round trip — 2 legs (5% off)</span>
+                      <span className="text-[#64748B]">Round trip — {rtLegs ? (rtQuote?.out?.legs?.length || 0) + (rtQuote?.ret?.legs?.length || 0) || 2 : 2} legs (5% off)</span>
                       <span className="mono font-semibold text-[#D4A94A]">−${roundTripDiscount.toFixed(2)}</span>
                     </div>
                   )}
@@ -1432,7 +1439,8 @@ export default function BookingModal({ item, serviceType, extraFields, defaultDa
                 <div>
                   <div className="text-xs text-[#64748B]">{savings > 0 ? "You pay" : "Total"}</div>
                   {savings > 0 && <div className="mono text-xs text-[#94a3b8] line-through" data-testid="booking-total-original">{money(total)}</div>}
-                  <div className="serif text-2xl text-[#0B3B5C]" data-testid="booking-total">{money(payTotal)}</div>
+                  <div className="serif text-2xl text-[#0B3B5C]" data-testid="booking-total">{legsBlocked ? "—" : money(payTotal)}</div>
+                  {legsBlocked && <div className="text-[11px] text-[#DC2626]" data-testid="booking-total-hint">{legsError || "Calculating…"}</div>}
                   {onlineAmt > 0 && (
                     <div className="text-[11px] text-[#059669] font-semibold mt-0.5" data-testid="booking-online-discount">Booked online: −{money(onlineAmt)}</div>
                   )}

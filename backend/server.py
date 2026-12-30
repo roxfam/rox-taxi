@@ -3205,8 +3205,9 @@ async def create_booking(req: BookingCreate, request: Request):
         # bridge to Paradise Island / Atlantis. Detected by keyword match on
         # the service name OR dropoff location so it works for both packaged
         # and free-form routes.
-        _combined = f"{req.item_name} {req.dropoff_location or ''} {req.pickup_location or ''} {' '.join(_stops)}".lower()
-        if geo.crosses_paradise(req.item_name, req.dropoff_location, req.pickup_location, *_stops) or any(k in _combined for k in ("→ paradise", "-> paradise")):
+        _ret_pts = [req.return_pickup_location or "", req.return_dropoff_location or "", *_rstops] if req.round_trip else []
+        _combined = f"{req.item_name} {req.dropoff_location or ''} {req.pickup_location or ''} {' '.join(_stops)} {' '.join(_ret_pts)}".lower()
+        if geo.crosses_paradise(req.item_name, req.dropoff_location, req.pickup_location, *_stops, *[p for p in _ret_pts if p]) or any(k in _combined for k in ("→ paradise", "-> paradise")):
             bridge_toll_fee = PARADISE_BRIDGE_TOLL_USD
             booking["bridge_toll_fee"] = bridge_toll_fee
             _existing = str(booking.get("notes") or req.notes or "").strip()

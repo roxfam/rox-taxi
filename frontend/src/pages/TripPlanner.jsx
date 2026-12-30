@@ -63,6 +63,7 @@ export default function TripPlanner() {
   }, []);
 
   useEffect(() => {
+    if (params.get("cancelled") === "1") { toast.info("Checkout cancelled — your trip plan is still saved here"); }
     const sid = params.get("plan_session");
     if (!sid) return;
     api.get(`/trip-plans/checkout/${encodeURIComponent(sid)}`).then((r) => {
@@ -82,8 +83,12 @@ export default function TripPlanner() {
   }, [key]);
 
   const save = async () => {
-    await api.put("/trip-plans/mine", { rides });
-    toast.success("Trip plan saved to your account");
+    try {
+      await api.put("/trip-plans/mine", { rides });
+      toast.success("Trip plan saved to your account");
+    } catch (e) {
+      toast.error(e?.response?.status === 401 ? "Please sign in again to save your plan" : "Couldn't save your plan. Please try again.");
+    }
   };
   const checkout = async () => {
     if (rides.some((r) => !r.date || !r.time || !r.pickup || !r.dropoff)) { toast.error("Fill in date, time, pickup and drop-off for every ride"); return; }
