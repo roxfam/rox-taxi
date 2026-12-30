@@ -292,7 +292,19 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
         return {"sent": False, "provider": "smtp", "error": str(e)}
 
 
-def send_sms(to_number: str, body: str) -> dict:
+def send_sms(to_number: str, body: str, whatsapp: bool = True) -> dict:
+    """SMS; numbers outside the Bahamas also get it on WhatsApp (US carriers block unregistered SMS)."""
+    r = _send_sms_only(to_number, body)
+    from phone_utils import normalize_phone  # noqa: PLC0415
+    if whatsapp and not normalize_phone(to_number).startswith("+1242"):
+        wa = send_whatsapp(to_number, body, guest=True)
+        r["whatsapp"] = wa
+        if wa.get("sent"):
+            r["sent"] = True
+    return r
+
+
+def _send_sms_only(to_number: str, body: str) -> dict:
     sid = get_secret("TWILIO_ACCOUNT_SID", "").strip()
     token = get_secret("TWILIO_AUTH_TOKEN", "").strip()
     from_num = get_secret("TWILIO_FROM_NUMBER", "").strip()
@@ -310,15 +322,17 @@ def send_sms(to_number: str, body: str) -> dict:
         logger.warning("Twilio error: %s", e)
         return {"sent": False, "provider": "twilio", "error": str(e)}
 
-_WA_TPL_CACHE = {"sid": "", "at": 0.0}
+_WA_TPL_CACHE = {}
 WA_TEMPLATE_NAME = "rox_dispatch_update"
+WA_GUEST_TEMPLATE_NAME = "rox_guest_update"
 
 
-def _approved_wa_template(sid: str, token: str) -> str:
-    """SID of the approved 'rox_dispatch_update' template in this Twilio account (cached 20 min)."""
+def _approved_wa_template(sid: str, token: str, name: str = WA_TEMPLATE_NAME) -> str:
+    """SID of an approved WhatsApp template in this Twilio account (cached 20 min)."""
     import time  # noqa: PLC0415
-    if time.time() - _WA_TPL_CACHE["at"] < 1200:
-        return _WA_TPL_CACHE["sid"]
+    hit = _WA_TPL_CACHE.get(name)
+    if hit and time.time() - hit[1] < 1200:
+        return hit[0]
     found = ""
     try:
         import requests  # noqa: PLC0415
@@ -326,16 +340,16 @@ def _approved_wa_template(sid: str, token: str) -> str:
                          auth=(sid, token), timeout=15)
         for c in r.json().get("contents", []):
             ap = c.get("approval_requests") or {}
-            if c.get("friendly_name") == WA_TEMPLATE_NAME and str(ap.get("status", "")).lower() == "approved":
+            if c.get("friendly_name") == name and str(ap.get("status", "")).lower() == "approved":
                 found = c["sid"]
                 break
     except Exception as e:  # noqa: BLE001
         logger.warning("WhatsApp template lookup failed: %s", e)
-    _WA_TPL_CACHE.update(sid=found, at=time.time())
+    _WA_TPL_CACHE[name] = (found, time.time())
     return found
 
 
-def send_whatsapp(to_number: str, body: str) -> dict:
+def send_whatsapp(to_number: str, body: str, guest: bool = False) -> dict:
     """WhatsApp via the same Twilio account. Uses the approved one-variable Utility template
     (TWILIO_WHATSAPP_TEMPLATE_SID, or the approved 'rox_dispatch_update' template found automatically) so it works any time;
     otherwise free-form text (only delivered inside WhatsApp's 24 h window)."""
@@ -345,7 +359,8 @@ def send_whatsapp(to_number: str, body: str) -> dict:
     wa_from = get_secret("TWILIO_WHATSAPP_FROM", "").strip()
     if not (sid and token and wa_from):
         return {"sent": False, "provider": "whatsapp", "error": "WhatsApp not configured"}
-    tpl = get_secret("TWILIO_WHATSAPP_TEMPLATE_SID", "").strip() or _approved_wa_template(sid, token)
+    tpl = ((guest and _approved_wa_template(sid, token, WA_GUEST_TEMPLATE_NAME))
+           or get_secret("TWILIO_WHATSAPP_TEMPLATE_SID", "").strip() or _approved_wa_template(sid, token))
     try:
         from twilio.rest import Client  # noqa: PLC0415
         from phone_utils import normalize_phone  # noqa: PLC0415
@@ -353,7 +368,7 @@ def send_whatsapp(to_number: str, body: str) -> dict:
         to = f"whatsapp:{normalize_phone(to_number)}"
         kw = {"from_": wa_from, "to": to}
         if tpl:
-            flat = " · ".join(x.strip() for x in str(body).splitlines() if x.strip()).replace("\t", " ")
+            flat = " · ".join(x.strip() for x in str(body).splitlines() if x.strip()).replace("\t", " ").rstrip(". ")
             while "    " in flat:
                 flat = flat.replace("    ", "   ")
             kw.update(content_sid=tpl, content_variables=json.dumps({"1": flat[:900]}))
@@ -368,7 +383,7 @@ def send_whatsapp(to_number: str, body: str) -> dict:
 
 def send_driver_message(to_number: str, body: str) -> dict:
     """Driver messages go out as SMS and, when configured, WhatsApp too."""
-    r = send_sms(to_number, body)
+    r = send_sms(to_number, body, whatsapp=False)
     wa = send_whatsapp(to_number, body)
     r["whatsapp"] = wa
     if wa.get("sent"):
