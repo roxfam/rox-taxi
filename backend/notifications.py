@@ -286,6 +286,9 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
         msg["Subject"] = subject
         msg["From"] = header_from
         msg["To"] = to_email
+        from email.utils import formatdate, make_msgid  # noqa: PLC0415
+        msg["Date"] = formatdate(localtime=False)
+        msg["Message-ID"] = make_msgid(domain=_domain(user) or "roxtaxi.com")
         if reply_to:
             msg["Reply-To"] = reply_to
 

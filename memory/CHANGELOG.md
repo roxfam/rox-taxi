@@ -14,6 +14,7 @@
 - Investigated: QR scan (booking pass + driver check-in) and payment-request email work in preview; live issue needs user details (which QR / what shows; delivery status of failed guest).
 - Trip-plan evening reminders: run_plan_eve_reminders (routes/trip_plans.py) from dayof_loop — after 6 PM Nassau, one text per guest phone listing all paid trip-plan rides tomorrow with pickup times; guarded by plan_eve_reminder_sent_at.
 - QR scan: /driver/scan now auto-confirms pickup on open (no admin step), shows full trip details (date/time, route + stops, return leg, guests, bags, notes); scan-preview returns those fields; QR tokens made with the legacy fallback key also accepted.
+- Messaging diagnosis: Twilio account (from preview keys) returns 20003 "account not active" → no texts can send. Added GET /api/admin/messaging-health + red admin banner (messaging-health-banner). SMTP emails now include Date + Message-ID headers (missing before → spam risk). roxtaxi242.com has SPF but no DKIM/DMARC.
 - Text links: every SMS/WhatsApp body now gets https:// added to bare roxtaxi.com / wa.me links (`notifications._linkify`), so phones make them tappable.
 - Broken link paths fixed (App.js): /admin/bookings/:id → /admin?focus=ID&open=1 (opens booking detail), /my/bookings → /my-bookings, /attendant/pass/:id → /booking/:id/pass, /groups/checkout → /groups/book, unknown paths → home (no more blank page).
 - Admin login keeps the original link (`?next=`) and returns there after sign-in (Dashboard, Manage, Quotes).

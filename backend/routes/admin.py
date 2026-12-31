@@ -2260,6 +2260,50 @@ async def admin_notifications_report(
     )
 
 
+@router.get("/admin/messaging-health")
+async def admin_messaging_health(_: str = Depends(_admin_dep)):
+    """Checks the text (Twilio) account and the email (SMTP) login right now."""
+    import asyncio  # noqa: PLC0415
+    from secrets_store import get_secret  # noqa: PLC0415
+
+    def _twilio():
+        sid, tok = get_secret("TWILIO_ACCOUNT_SID", "").strip(), get_secret("TWILIO_AUTH_TOKEN", "").strip()
+        if not (sid and tok):
+            return {"ok": False, "error": "Text messaging isn't set up (no Twilio account keys)."}
+        try:
+            from twilio.rest import Client  # noqa: PLC0415
+            acct = Client(sid, tok).api.accounts(sid).fetch()
+            ok = acct.status == "active"
+            return {"ok": ok, "status": acct.status, "error": None if ok else f"Twilio account is {acct.status}."}
+        except Exception as e:  # noqa: BLE001
+            msg = str(e)
+            if "20003" in msg or "not active" in msg:
+                return {"ok": False, "error": "Twilio account is not active (suspended or closed) — no texts can be sent. Log in to Twilio to reactivate it or add funds."}
+            return {"ok": False, "error": msg[:200]}
+
+    def _smtp():
+        import smtplib, ssl  # noqa: E401, PLC0415
+        host, user, pw = get_secret("SMTP_HOST", ""), get_secret("SMTP_USER", ""), get_secret("SMTP_PASSWORD", "")
+        if not (host and user and pw):
+            return {"ok": False, "error": "Email isn't set up (no SMTP login)."}
+        port = int(get_secret("SMTP_PORT", "587") or 587)
+        try:
+            if port == 465:
+                with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=12) as s:
+                    s.login(user, pw)
+            else:
+                with smtplib.SMTP(host, port, timeout=12) as s:
+                    s.starttls(context=ssl.create_default_context())
+                    s.login(user, pw)
+            return {"ok": True, "sender": user}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": f"Email login failed: {str(e)[:160]}"}
+
+    sms, email = await asyncio.gather(asyncio.to_thread(_twilio), asyncio.to_thread(_smtp))
+    return {"sms": sms, "email": email}
+
+
+
 @router.get("/admin/notifications/summary")
 async def admin_notifications_summary(days: int = 30, _: str = Depends(_admin_dep)):
     """Rolling stats — used by the admin dashboard 'Deliverability' widget."""

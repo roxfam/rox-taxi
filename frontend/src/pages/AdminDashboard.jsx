@@ -288,6 +288,7 @@ export default function AdminDashboard() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 lg:px-10 py-10">
+        <MessagingHealthBanner />
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="admin-stats">
           <Stat icon={<ClipboardList />} label="Total bookings" value={stats.total} tint="#0B3B5C" />
           <Stat icon={<DollarSign />} label="Paid revenue" value={money(stats.revenue)} tint="#D4A94A" />
@@ -1135,6 +1136,22 @@ function PushToggle() {
 }
 
 
+
+function MessagingHealthBanner() {
+  const [h, setH] = useState(null);
+  useEffect(() => {
+    api.get("/admin/messaging-health").then((r) => setH(r.data)).catch(() => setH(null));
+  }, []);
+  if (!h || (h.sms?.ok && h.email?.ok)) return null;
+  return (
+    <div className="mb-6 rounded-2xl border border-[#DC2626]/30 bg-[#FEF2F2] p-4 text-sm text-[#7F1D1D] space-y-1" data-testid="messaging-health-banner">
+      <div className="font-bold">Guests may not be receiving your messages</div>
+      {!h.sms?.ok && <div data-testid="messaging-health-sms">Texts: {h.sms?.error}</div>}
+      {!h.email?.ok && <div data-testid="messaging-health-email">Email: {h.email?.error}</div>}
+      <div className="text-xs text-[#991B1B]/80">Until this is fixed, use “Send by WhatsApp from my phone” or “Copy link” after creating a payment request.</div>
+    </div>
+  );
+}
 
 function DeliverabilityBadge() {
   const [stats, setStats] = useState(null);
