@@ -43,6 +43,7 @@ import AdminArrivalsCard from "./admin/AdminArrivalsCard";
 import TeamSmsCard from "./admin/TeamSmsCard";
 import ManualRefundButton from "./admin/ManualRefundButton";
 import WhatsAppRemindersPanel from "./admin/WhatsAppRemindersPanel";
+import DriverWhatsAppPanel from "./admin/DriverWhatsAppPanel";
 
 const STATUSES = ["pending_payment", "confirmed", "driver_assigned", "en_route", "arrived", "completed", "cancelled"];
 
@@ -298,6 +299,7 @@ export default function AdminDashboard() {
         </div>
 
         <WhatsAppRemindersPanel />
+        <DriverWhatsAppPanel />
 
         {/* Deposits panel */}
         <div className="mt-6 rounded-2xl border border-[#D4A94A]/25 bg-gradient-to-r from-[#D4A94A]/8 to-transparent p-5 flex flex-wrap items-center justify-between gap-4" data-testid="admin-deposits-panel">

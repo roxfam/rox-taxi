@@ -9,12 +9,14 @@ export default function SendToDriverDialog({ booking, onClose, onDone }) {
   const [name, setName] = useState(booking.driver_name || "");
   const [phone, setPhone] = useState(booking.driver_phone || "");
   const [busy, setBusy] = useState(false);
+  const [waUrl, setWaUrl] = useState("");
   useEffect(() => { api.get("/admin/drivers").then((r) => setDrivers(r.data || [])).catch(() => {}); }, []);
 
   const send = async () => {
     setBusy(true);
     try {
       const { data } = await api.post(`/admin/bookings/${booking.id}/send-to-driver`, { driver_name: name || null, driver_phone: phone || null });
+      if (data.mode === "whatsapp") { setWaUrl(data.wa_url); window.open(data.wa_url, "_blank"); return; }
       if (data.to === "driver" && !data.sent) toast.error(`Text not sent: ${data.error || "check SMS settings"}`);
       else toast.success(data.to === "driver" ? `Trip texted to ${name || "driver"}` : "No driver picked, so the trip was sent to your admin number");
       onDone();
@@ -60,8 +62,13 @@ export default function SendToDriverDialog({ booking, onClose, onDone }) {
           <input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => setPhone(normalizePhone(phone))} placeholder="Driver phone (+1242…)" className="px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm" data-testid="send-driver-phone" />
         </div>
         <button type="button" onClick={send} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#0369A1] text-white py-3 text-sm font-bold disabled:opacity-60" data-testid="send-driver-submit">
-          <Car className="w-4 h-4" /> {busy ? "Sending…" : phone ? "Text trip to driver" : "Send to admin number"}
+          <Car className="w-4 h-4" /> {busy ? "Preparing…" : phone ? "WhatsApp trip to driver" : "Send to admin email"}
         </button>
+        {waUrl && (
+          <a href={waUrl} target="_blank" rel="noreferrer" onClick={() => onDone()} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] text-white py-3 text-sm font-bold" data-testid="send-driver-whatsapp-link">
+            Open WhatsApp to {name || "driver"} — tap send
+          </a>
+        )}
         {phone && (
           <button type="button" onClick={copyJobs} className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#0369A1] text-[#0369A1] py-2.5 text-xs font-bold hover:bg-[#F0F9FF]" data-testid="send-driver-copy-jobs-link">
             <Link2 className="w-4 h-4" /> Copy this driver's trip-list link (today & tomorrow)

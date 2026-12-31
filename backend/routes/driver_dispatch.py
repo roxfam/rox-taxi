@@ -172,6 +172,60 @@ async def admin_drivers(_admin=Depends(_admin_dep)):
             for d in (cfg.get("backup_drivers") or []) if d.get("phone")]
 
 
+@router.get("/admin/whatsapp-driver-jobs")
+async def admin_whatsapp_driver_jobs(day: str = "today", _admin=Depends(_admin_dep)):
+    """Assigned trips for today/tomorrow grouped by driver, each with a ready WhatsApp trip sheet (no prices)."""
+    from driver_link import jobs_link_url, phone_digits  # noqa: PLC0415
+    from notifications import wa_link  # noqa: PLC0415
+    from server import _return_pickup_dt  # noqa: PLC0415
+    target = datetime.now(timezone.utc).astimezone(NASSAU).date() + timedelta(days=1 if day == "tomorrow" else 0)
+    drivers: dict = {}
+    q = {"status": {"$in": ACTIVE + ["arrived"]}, "driver_phone": {"$nin": [None, ""]}}
+    async for b in _db.bookings.find(q, {"_id": 0}):
+        legs = []
+        t = _when(b)
+        if t and t.astimezone(NASSAU).date() == target:
+            legs.append(("outbound", t, b.get("pickup_location"), b.get("dropoff_location")))
+        rt = _return_pickup_dt(b) if b.get("round_trip") else None
+        if rt and rt.astimezone(NASSAU).date() == target:
+            legs.append(("return", rt, b.get("return_pickup_location") or b.get("dropoff_location"),
+                         b.get("return_dropoff_location") or b.get("pickup_location")))
+        key = phone_digits(b["driver_phone"])[-10:]
+        for leg, at, frm, to in legs:
+            d = drivers.setdefault(key, {"driver_name": b.get("driver_name") or "Driver", "phone": b["driver_phone"], "trips": []})
+            head = "ROX TRIP · RETURN PICKUP" if leg == "return" else "ROX TRIP"
+            d["trips"].append({"id": b["id"], "leg": leg, "at": at.isoformat(), "time": at.astimezone(NASSAU).strftime("%-I:%M %p"),
+                              "from": frm, "to": to, "customer_name": b.get("customer_name"),
+                              "accepted": bool(b.get("driver_accepted_at")),
+                              "sent_at": (b.get("driver_wa_sent") or {}).get(f"{target.isoformat()}:{leg}"),
+                              "wa_url": wa_link(b["driver_phone"], no_money(trip_sheet(b, head))[:1500])})
+    out = []
+    for d in drivers.values():
+        d["trips"].sort(key=lambda x: x["at"])
+        lines = [f"ROX · Your trips {('tomorrow' if day == 'tomorrow' else 'today')} ({target.strftime('%a %b %-d')}):"]
+        lines += [f"• {x['time']} #{x['id']}{' RETURN' if x['leg'] == 'return' else ''}: {x['from'] or ''} -> {x['to'] or ''} ({x['customer_name'] or 'guest'})" for x in d["trips"]]
+        lines.append(f"Full details & accept each trip: {jobs_link_url(d['phone'])}")
+        d["all_wa_url"] = wa_link(d["phone"], no_money("\n".join(lines))[:1500])
+        out.append(d)
+    out.sort(key=lambda d: d["trips"][0]["at"])
+    return {"day": target.isoformat(), "label": "tomorrow" if day == "tomorrow" else "today", "drivers": out}
+
+
+class DriverWaSent(BaseModel):
+    leg: str = Field("outbound", pattern="^(outbound|return)$")
+    day: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@router.post("/admin/whatsapp-driver-jobs/{booking_id}/sent")
+async def admin_whatsapp_driver_sent(booking_id: str, body: DriverWaSent, _admin=Depends(_admin_dep)):
+    at = _now_iso()
+    res = await _db.bookings.update_one({"id": booking_id.strip().upper()},
+                                        {"$set": {f"driver_wa_sent.{body.day}:{body.leg}": at, "driver_sent_at": at}})
+    if not res.matched_count:
+        raise HTTPException(404, "Booking not found")
+    return {"ok": True, "sent_at": at}
+
+
 @router.get("/admin/driver-jobs-link")
 async def admin_driver_jobs_link(phone: str, _admin=Depends(_admin_dep)):
     from driver_link import jobs_link_url, phone_digits  # noqa: PLC0415
@@ -260,7 +314,13 @@ async def send_to_driver(booking_id: str, req: SendToDriver, admin=Depends(_admi
         if b.get("status") == "confirmed":
             upd["status"] = "driver_assigned"
     b.update(upd)
-    res = await _deliver(b, trip_sheet(b, "ROX TRIP" if b.get("driver_phone") else "ROX TRIP (no driver picked)"))
+    sheet = trip_sheet(b, "ROX TRIP" if b.get("driver_phone") else "ROX TRIP (no driver picked)")
+    from notifications import texts_enabled, wa_link  # noqa: PLC0415
+    if b.get("driver_phone") and not texts_enabled():
+        res = {"to": "driver", "sent": False, "mode": "whatsapp", "wa_url": wa_link(b["driver_phone"], no_money(sheet)[:1500])}
+        await _db.bookings.update_one({"id": b["id"]}, {"$set": upd, "$push": {"driver_dispatch_log": {"at": _now_iso(), "by": admin, "to": "driver", "via": "whatsapp_phone"}}})
+        return res
+    res = await _deliver(b, sheet)
     await _db.bookings.update_one({"id": b["id"]}, {"$set": upd, "$push": {"driver_dispatch_log": {"at": _now_iso(), "by": admin, **res}}})
     return res
 
