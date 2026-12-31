@@ -183,6 +183,11 @@ async def dayof_loop() -> None:
             await run_unconfirmed_alert()
         except Exception as e:  # noqa: BLE001
             log.warning("unconfirmed alert tick err: %s", e)
+        try:
+            from routes.trip_plans import run_plan_eve_reminders  # noqa: PLC0415
+            await run_plan_eve_reminders()
+        except Exception as e:  # noqa: BLE001
+            log.warning("trip-plan eve reminder tick err: %s", e)
         await asyncio.sleep(120)
 
 

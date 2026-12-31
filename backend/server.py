@@ -6309,8 +6309,13 @@ def _booking_qr_token(booking_id: str) -> str:
 
 
 def _verify_qr_token(booking_id: str, token: str) -> bool:
-    import hmac
-    return hmac.compare_digest(_booking_qr_token(booking_id), (token or "").strip())
+    import hmac, hashlib
+    t = (token or "").strip()
+    if hmac.compare_digest(_booking_qr_token(booking_id), t):
+        return True
+    # QR codes printed before JWT_SECRET was set on the server used the fallback key.
+    legacy = hmac.new(b"rox-fallback-secret", f"driver-scan:{booking_id}".encode(), hashlib.sha256).hexdigest()[:24]
+    return hmac.compare_digest(legacy, t)
 
 
 @api_router.get("/bookings/{booking_id}/scan-preview")
@@ -6335,6 +6340,17 @@ async def booking_scan_preview(booking_id: str, t: str = ""):
         "booking_time": b.get("booking_time", ""),
         "pickup_location": b.get("pickup_location", ""),
         "dropoff_location": b.get("dropoff_location", ""),
+        "stops": b.get("stops") or [],
+        "return_date": b.get("return_date"),
+        "return_pickup_location": b.get("return_pickup_location"),
+        "return_dropoff_location": b.get("return_dropoff_location"),
+        "return_stops": b.get("return_stops") or [],
+        "return_passengers": b.get("return_passengers"),
+        "extra_luggage": b.get("extra_luggage") or 0,
+        "return_luggage": b.get("return_luggage"),
+        "notes": b.get("notes") or "",
+        "flight_number": b.get("flight_number") or "",
+        "driver_checked_in_at": b.get("driver_checked_in_at"),
         "passengers": b.get("passengers", 1),
         "billed_passengers": b.get("billed_passengers"),
         "return_time": b.get("return_time"),

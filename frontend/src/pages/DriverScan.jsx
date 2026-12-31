@@ -47,15 +47,20 @@ export default function DriverScan() {
         setBooking(data);
         setPickupTime(data.booking_time || data.pickup_time || "");
         setPickupLocation(data.pickup_location || "");
+        if (data.status === "picked_up") { setDone(true); }
+        else if (!["cancelled", "completed", "no_show"].includes(data.status)) {
+          confirm(data.booking_time || data.pickup_time || "", data.pickup_location || "");
+        }
       } catch (e) {
         setLoadErr(e?.response?.data?.detail || "Booking not found or token invalid.");
       } finally {
         setLoading(false);
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookingId, token]);
 
-  const confirm = async () => {
+  const confirm = async (time = pickupTime, place = pickupLocation) => {
     setSubmitting(true);
     // Best-effort GPS ping — asks the driver's browser for a one-shot
     // location. If denied, timed-out, or unsupported we still POST the
@@ -76,8 +81,8 @@ export default function DriverScan() {
     try {
       const { data } = await api.post(`/bookings/${bookingId}/driver-checkin`, {
         token,
-        confirmed_pickup_time: pickupTime,
-        confirmed_pickup_location: pickupLocation,
+        confirmed_pickup_time: time,
+        confirmed_pickup_location: place,
         driver_pickup_lat: gps?.lat ?? null,
         driver_pickup_lng: gps?.lng ?? null,
         driver_pickup_accuracy_m: gps?.accuracy ?? null,
@@ -120,11 +125,11 @@ export default function DriverScan() {
       <div className="max-w-lg mx-auto">
         <div className="text-[10px] tracking-[0.32em] uppercase text-[#D4A94A] font-black mb-2">Driver check-in</div>
         <h1 className="serif text-4xl leading-tight" data-testid="driver-scan-title">
-          {done ? "Guest confirmed" : "Confirm this pickup"}
+          {done ? "Pickup confirmed" : submitting ? "Confirming pickup…" : "Confirm this pickup"}
         </h1>
         <p className="text-white/60 text-sm mt-2">
           {done
-            ? "The guest's status has been updated on Track. Safe drive."
+            ? "Scanning confirmed this pickup automatically — no admin step needed. Safe drive."
             : "Verify the pickup details below and tap Confirm when you meet the guest."}
         </p>
 
@@ -157,8 +162,9 @@ export default function DriverScan() {
               <div className="text-white/85">{booking.item_name}</div>
             </Row>
             <Row icon={<User className="w-4 h-4" />} label="Passengers">
-              <div className="text-white/85">{booking.billed_passengers || booking.passengers || 1}</div>
+              <div className="text-white/85" data-testid="driver-scan-pax">{booking.billed_passengers || booking.passengers || 1}{Number(booking.extra_luggage) > 0 ? ` · ${booking.extra_luggage} extra bag(s)` : ""}</div>
             </Row>
+            <TripDetails b={booking} />
           </div>
 
           <div className="mt-6 pt-5 border-t border-white/10 space-y-4">
@@ -191,7 +197,7 @@ export default function DriverScan() {
           {!done && (
             <button
               type="button"
-              onClick={confirm}
+              onClick={() => confirm()}
               disabled={submitting}
               data-testid="driver-scan-confirm-btn"
               className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#D4A94A] text-[#0B192C] px-6 py-3.5 text-sm font-black uppercase tracking-widest hover:bg-[#e0b856] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -218,6 +224,31 @@ export default function DriverScan() {
         </div>
       </div>
     </div>
+  );
+}
+
+function TripDetails({ b }) {
+  const when = [String(b.booking_date || "").slice(0, 10), b.booking_time].filter(Boolean).join(" · ");
+  const route = [b.pickup_location, ...(b.stops || []), b.dropoff_location].filter(Boolean).join(" → ");
+  const back = b.round_trip && [b.return_pickup_location || b.dropoff_location, ...(b.return_stops || []), b.return_dropoff_location || b.pickup_location].filter(Boolean).join(" → ");
+  return (
+    <>
+      {when && <Row icon={<Clock className="w-4 h-4" />} label="When"><div className="text-white/85" data-testid="driver-scan-when">{when}</div></Row>}
+      {route && <Row icon={<MapPin className="w-4 h-4" />} label="Route"><div className="text-white/85" data-testid="driver-scan-route">{route}</div></Row>}
+      {back && (
+        <Row icon={<MapPin className="w-4 h-4" />} label="Return">
+          <div className="text-white/85" data-testid="driver-scan-return">
+            {[String(b.return_date || "").slice(0, 10), b.return_time].filter(Boolean).join(" · ")} {back}
+            {b.return_passengers ? ` · ${b.return_passengers} guests` : ""}{b.return_luggage ? ` · ${b.return_luggage} extra bag(s)` : ""}
+          </div>
+        </Row>
+      )}
+      {(b.flight_number || b.notes) && (
+        <Row icon={<AlertTriangle className="w-4 h-4" />} label="Notes">
+          <div className="text-white/85" data-testid="driver-scan-notes">{[b.flight_number && `Flight ${b.flight_number}`, b.notes].filter(Boolean).join(" · ")}</div>
+        </Row>
+      )}
+    </>
   );
 }
 

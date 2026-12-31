@@ -277,3 +277,62 @@ async def plan_itinerary(plan_id: Optional[str] = None, user=Depends(_user)):
     pdf = build_itinerary_pdf(plan, {"name": user.get("name"), "email": user.get("email"), "phone": user.get("phone")}, bks)
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="rox-itinerary-{plan.get("id", "plan")}.pdf"'})
+
+
+EVE_REMINDER_HOUR = 18  # 6 PM Nassau, the evening before each planned ride
+
+
+def _ride_start(b: dict):
+    """Nassau-local pickup datetime from booking_date (+ booking_time when stored separately)."""
+    from routes.dayof_reminders import _local_dt  # noqa: PLC0415
+    raw = str(b.get("booking_date") or "")
+    if b.get("booking_time") and len(raw) == 10:
+        raw = f"{raw}T{b['booking_time']}"
+    return _local_dt(raw)
+
+
+def _eve_text(first: str, rides: list) -> str:
+    from routes.payment_digest import _site_url  # noqa: PLC0415
+    lines = []
+    for b in rides:
+        route = " → ".join([b.get("pickup_location") or "pickup", *(b.get("stops") or []), b.get("dropoff_location") or "drop-off"])
+        lines.append(f"• {b['_start'].strftime('%-I:%M %p')}: {route} (ref {b['id']})")
+    head = f"Rox: Hi {first}! Tomorrow you have {len(rides)} ride{'s' if len(rides) != 1 else ''} with us:"
+    return (f"{head}\n" + "\n".join(lines) +
+            f"\nPlease be ready at pickup a few minutes early. Track: {_site_url()}/track?id={rides[0]['id']}"
+            "\nNeed a change? Reply here or WhatsApp +1 (242) 432-2587.")
+
+
+async def run_plan_eve_reminders(force: bool = False) -> Optional[dict]:
+    """Text trip-plan guests once, the evening before, with every pickup time for tomorrow."""
+    import asyncio  # noqa: PLC0415
+    from datetime import timedelta  # noqa: PLC0415
+    from notifications import send_sms  # noqa: PLC0415
+    from routes.payment_digest import NASSAU  # noqa: PLC0415
+    now = datetime.now(NASSAU)
+    if not force and now.hour < EVE_REMINDER_HOUR:
+        return None
+    tomorrow = (now + timedelta(days=1)).date()
+    groups: dict = {}
+    async for b in _db.bookings.find({"trip_plan_id": {"$exists": True, "$ne": None}, "payment_status": "paid",
+                                      "status": {"$nin": ["cancelled", "completed", "no_show"]},
+                                      "plan_eve_reminder_sent_at": {"$exists": False}}, {"_id": 0}):
+        start = _ride_start(b)
+        if start and start.date() == tomorrow and b.get("customer_phone"):
+            b["_start"] = start
+            groups.setdefault(b["customer_phone"], []).append(b)
+    sent = 0
+    for phone, rides in groups.items():
+        ids = [b["id"] for b in rides]
+        claimed = await _db.bookings.update_many({"id": {"$in": ids}, "plan_eve_reminder_sent_at": {"$exists": False}},
+                                                 {"$set": {"plan_eve_reminder_sent_at": _now()}})
+        if not claimed.modified_count:
+            continue
+        rides.sort(key=lambda x: x["_start"])
+        first = (rides[0].get("customer_name") or "there").split(" ")[0] or "there"
+        r = await asyncio.to_thread(send_sms, phone, _eve_text(first, rides)[:1200])
+        await _db.bookings.update_many({"id": {"$in": ids}}, {"$set": {"plan_eve_reminder_result": {
+            "sent": bool(r.get("sent")), "error": r.get("error"), "sid": r.get("sid")}}})
+        sent += 1
+    return {"date": tomorrow.isoformat(), "guests_texted": sent}
+
