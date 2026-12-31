@@ -51,7 +51,7 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
     try {
       const { data } = await api.post("/admin/payment-requests", { ...f, extra_emails: extra.slice(0, 5), extra_phones: xph.slice(0, 5), amount: Number(f.amount), booking_id: f.booking_id.trim() || null });
       const how = [data.email?.sent && "emailed", data.text?.sent && "texted"].filter(Boolean).join(" + ");
-      const failed = [data.email && !data.email.sent && "email", data.text && !data.text.sent && "text"].filter(Boolean);
+      const failed = [data.email && !data.email.sent && "email", data.text && !data.text.sent && data.text.mode !== "whatsapp" && "text"].filter(Boolean);
       if (failed.length) toast.error(`Request ${data.id} created, but the ${failed.join(" and ")} didn't go out — see below`);
       else toast.success(`Payment request ${data.id} for ${money(data.amount)} ${how || "created"}`);
       setDone(data);
@@ -78,10 +78,15 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
           <div className="rounded-xl border border-[#059669]/30 bg-[#ECFDF5] p-4 text-sm text-[#065F46] space-y-2" data-testid="payment-request-done">
             <div className="font-bold">Request {done.id} created for {money(done.amount)}</div>
             <SendResult label="Email" r={done.email} testid="payment-request-email-result" />
-            <SendResult label="Text" r={done.text} testid="payment-request-text-result" />
+            {done.text?.mode === "whatsapp"
+              ? <div className="text-xs text-[#065F46]" data-testid="payment-request-text-result">WhatsApp: message ready — tap a green button to send it from your phone</div>
+              : <SendResult label="Text" r={done.text} testid="payment-request-text-result" />}
             <div className="text-xs break-all">Pay link: <a href={done.pay_url} target="_blank" rel="noreferrer" className="underline" data-testid="payment-request-link">{done.pay_url}</a></div>
             <div className="flex flex-wrap gap-2">
-              <a href={`https://wa.me/${(f.customer_phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${f.customer_name.split(" ")[0]}, it's Rox Taxi. Here is your secure pay link for ${money(done.amount)}: ${done.pay_url}`)}`} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] text-white px-4 py-2 text-xs font-bold" data-testid="payment-request-whatsapp">Send by WhatsApp from my phone</a>
+              {(done.text?.whatsapp || []).map((w, i) => (
+                <a key={w.to} href={w.url} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] text-white px-4 py-2 text-xs font-bold" data-testid={`payment-request-whatsapp-${i}`}>WhatsApp {w.to}</a>
+              ))}
+              {!done.text?.whatsapp?.length && <a href={`https://wa.me/${(f.customer_phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${f.customer_name.split(" ")[0]}, it's Rox Taxi. Here is your secure pay link for ${money(done.amount)}: ${done.pay_url}`)}`} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] text-white px-4 py-2 text-xs font-bold" data-testid="payment-request-whatsapp">Send by WhatsApp from my phone</a>}
               <button type="button" onClick={() => { navigator.clipboard?.writeText(done.pay_url); toast.success("Pay link copied"); }} className="rounded-full border border-[#0B3B5C] text-[#0B3B5C] px-4 py-2 text-xs font-bold" data-testid="payment-request-copy">Copy link</button>
             </div>
             <button type="button" onClick={onClose} className="rounded-full bg-[#0B3B5C] text-white px-4 py-2 text-xs font-bold" data-testid="payment-request-finish">Done</button>
@@ -105,7 +110,7 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
             <Field label="Also text the pay link to (optional)"><input value={f.extra_phones} onChange={set("extra_phones")} placeholder="e.g. +1 242 555 1234, +1 305 555 9876" className={inp} data-testid="payment-request-extra-phones" /></Field>
             <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#0B3B5C]">
               <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_email} onChange={set("send_email")} data-testid="payment-request-send-email" /> Email the pay link</label>
-              <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_text} onChange={set("send_text")} data-testid="payment-request-send-text" /> Text the pay link</label>
+              <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_text} onChange={set("send_text")} data-testid="payment-request-send-text" /> WhatsApp the pay link</label>
             </div>
             <button type="submit" disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#E86A3C] text-white py-2.5 text-sm font-bold disabled:opacity-60 hover:bg-[#d55a30] transition-colors" data-testid="payment-request-submit">
               <Send className="w-4 h-4" /> {busy ? "Sending…" : `Send request${f.amount ? ` for ${money(Number(f.amount))}` : ""}`}

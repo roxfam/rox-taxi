@@ -2267,6 +2267,9 @@ async def admin_messaging_health(_: str = Depends(_admin_dep)):
     from secrets_store import get_secret  # noqa: PLC0415
 
     def _twilio():
+        from notifications import texts_enabled  # noqa: PLC0415
+        if not texts_enabled():
+            return {"ok": True, "off": True, "note": "Automatic texts are off — pay links go by WhatsApp from your phone."}
         sid, tok = get_secret("TWILIO_ACCOUNT_SID", "").strip(), get_secret("TWILIO_AUTH_TOKEN", "").strip()
         if not (sid and tok):
             return {"ok": False, "error": "Text messaging isn't set up (no Twilio account keys)."}
@@ -2299,8 +2302,25 @@ async def admin_messaging_health(_: str = Depends(_admin_dep)):
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"Email login failed: {str(e)[:160]}"}
 
-    sms, email = await asyncio.gather(asyncio.to_thread(_twilio), asyncio.to_thread(_smtp))
-    return {"sms": sms, "email": email}
+    def _sendgrid():
+        key, sender = get_secret("SENDGRID_API_KEY", "").strip(), get_secret("SENDGRID_FROM_EMAIL", "").strip()
+        if not key:
+            return {"ok": False, "configured": False, "error": "Backup email (SendGrid) isn't set up."}
+        if not sender:
+            return {"ok": False, "configured": True, "error": "Backup email needs a verified SendGrid sender address."}
+        try:
+            import httpx  # noqa: PLC0415
+            r = httpx.get("https://api.sendgrid.com/v3/scopes", headers={"Authorization": f"Bearer {key}"}, timeout=12)
+            if r.status_code != 200:
+                return {"ok": False, "configured": True, "error": f"SendGrid key rejected (HTTP {r.status_code})."}
+            if "mail.send" not in (r.json().get("scopes") or []):
+                return {"ok": False, "configured": True, "error": "SendGrid key lacks the Mail Send permission."}
+            return {"ok": True, "configured": True, "sender": sender}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "configured": True, "error": str(e)[:160]}
+
+    sms, email, backup = await asyncio.gather(asyncio.to_thread(_twilio), asyncio.to_thread(_smtp), asyncio.to_thread(_sendgrid))
+    return {"sms": sms, "email": email, "email_backup": backup}
 
 
 

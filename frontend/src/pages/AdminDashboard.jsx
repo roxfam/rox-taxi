@@ -1142,12 +1142,16 @@ function MessagingHealthBanner() {
   useEffect(() => {
     api.get("/admin/messaging-health").then((r) => setH(r.data)).catch(() => setH(null));
   }, []);
-  if (!h || (h.sms?.ok && h.email?.ok)) return null;
+  const backup = h?.email_backup;
+  const backupBroken = backup?.configured && !backup.ok;
+  if (!h || (h.sms?.ok && h.email?.ok && !backupBroken)) return null;
+  const emailCovered = !h.email?.ok && backup?.ok;
   return (
     <div className="mb-6 rounded-2xl border border-[#DC2626]/30 bg-[#FEF2F2] p-4 text-sm text-[#7F1D1D] space-y-1" data-testid="messaging-health-banner">
-      <div className="font-bold">Guests may not be receiving your messages</div>
+      <div className="font-bold">{!h.sms?.ok || (!h.email?.ok && !emailCovered) ? "Guests may not be receiving your messages" : "Message delivery needs attention"}</div>
       {!h.sms?.ok && <div data-testid="messaging-health-sms">Texts: {h.sms?.error}</div>}
-      {!h.email?.ok && <div data-testid="messaging-health-email">Email: {h.email?.error}</div>}
+      {!h.email?.ok && <div data-testid="messaging-health-email">Email: {h.email?.error}{emailCovered ? " — the SendGrid backup is sending guest emails instead." : ""}</div>}
+      {backupBroken && <div data-testid="messaging-health-backup">Backup email: {backup.error}</div>}
       <div className="text-xs text-[#991B1B]/80">Until this is fixed, use “Send by WhatsApp from my phone” or “Copy link” after creating a payment request.</div>
     </div>
   );

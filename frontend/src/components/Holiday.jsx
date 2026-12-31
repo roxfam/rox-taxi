@@ -133,8 +133,8 @@ function NewYearGiftLineup() {
       <div className="mt-3 grid grid-cols-3 gap-3">
         {NY_THEMES.map((t, i) => (
           <Link key={t.id} to={`/gift-cards?theme=${t.id}`} data-testid={`holiday-ny-giftcard-${t.id}`}
-            className="group block transition-transform duration-300 hover:-translate-y-1" style={{ transitionDelay: `${i * 40}ms` }}>
-            <div className={`relative overflow-hidden aspect-[16/10] rounded-xl bg-gradient-to-br ${t.grad} border border-white/30 shadow-[0_12px_30px_rgba(0,0,0,0.35)]`}>
+            className="group block">
+            <div className={`gift-bounce relative overflow-hidden aspect-[16/10] rounded-xl bg-gradient-to-br ${t.grad} border border-white/30 shadow-[0_12px_30px_rgba(0,0,0,0.35)]`} style={{ animationDelay: `${i * 0.35}s` }}>
               <XmasCardArt motif={t.motif} />
               <span className="absolute left-2 bottom-1.5 text-[9px] font-black tracking-widest text-white/90">ROX GIFT</span>
             </div>

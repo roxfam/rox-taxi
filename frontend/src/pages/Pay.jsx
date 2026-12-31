@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, Link, useNavigate } from "react-router-dom";
-import { api, money } from "../lib/api";
+import { api, money, isAdminAuthed } from "../lib/api";
 import { CheckoutSteps, TrustBadges } from "../components/CheckoutSteps";
 import { PayMethods } from "../components/PayMethods";
 import { PaySummary } from "../components/PaySummary";
@@ -40,6 +40,7 @@ export default function Pay() {
         if (!alive) return;
         setBooking(b.data);
         setCfg(c.data || {});
+        if (!isAdminAuthed() && b.data?.payment_status !== "paid") { api.post(`/bookings/${bookingId}/pay-opened`).catch(() => {}); }
       } catch (e) {
         if (alive) setError("Booking not found. Double-check your code.");
       } finally {

@@ -177,51 +177,66 @@ def _addr_only(a: str) -> str:
 def send_email(to_email: str, subject: str, html: str, text: Optional[str] = None,
                category: Optional[str] = None,
                attachments: Optional[list] = None) -> dict:
-    """Send email via SendGrid if configured, otherwise fall back to plain SMTP.
+    """Send through the main mailbox (SMTP); if that fails or isn't set up, use SendGrid as backup.
 
-    Args:
-        category: optional routing hint — "confirmation", "quotes", "info".
-            When set, the From: address is resolved from EMAIL_FROM_<CATEGORY>
-            for both SendGrid and SMTP paths.
-        attachments: optional list of dicts `{filename, content, mime_type}`
-            where `content` is raw bytes. Attached to BOTH SendGrid and SMTP
-            paths so invoice PDFs land in the guest's inbox offline-usable.
-
-    Returns a status dict: {sent, provider, error}.
+    category: "confirmation", "quotes", "info"… picks the From/Reply-To via EMAIL_FROM_<CATEGORY>.
+    attachments: list of {filename, content(bytes), mime_type}. Returns {sent, provider, error}.
     """
-    api_key = get_secret("SENDGRID_API_KEY", "").strip()
-    sender_sg = _sender_for_category(category) or get_secret("SENDGRID_FROM_EMAIL", "").strip()
     attachments = attachments or []
+    primary = _send_smtp(to_email, subject, html, text, category, attachments)
+    if primary.get("sent"):
+        return primary
+    backup = _send_sendgrid(to_email, subject, html, text, category, attachments)
+    if backup is None:
+        return primary
+    if backup.get("sent"):
+        if primary.get("provider") != "none":
+            logger.warning("Main mailbox failed for %s (%s) — sent via SendGrid backup", to_email, primary.get("error"))
+        return {**backup, "backup_for": primary.get("error")}
+    if primary.get("provider") == "none":
+        return backup
+    return {"sent": False, "provider": "smtp+sendgrid",
+            "error": f"Mailbox: {primary.get('error')} · Backup: {backup.get('error')}"}
 
-    # 1) SendGrid path
-    if api_key and sender_sg:
-        try:
-            from sendgrid import SendGridAPIClient
-            from sendgrid.helpers.mail import Mail, Attachment, FileContent, FileName, FileType, Disposition
-            import base64 as _b64
-            message = Mail(from_email=(_addr_only(sender_sg), _display_name(category)), to_emails=to_email, subject=subject, html_content=html, plain_text_content=text or "")
-            for a in attachments:
-                try:
-                    att = Attachment(
-                        FileContent(_b64.b64encode(a["content"]).decode()),
-                        FileName(a.get("filename", "attachment")),
-                        FileType(a.get("mime_type", "application/octet-stream")),
-                        Disposition("attachment"),
-                    )
-                    message.add_attachment(att)
-                except Exception as ex:  # noqa: BLE001
-                    logger.warning("SendGrid attachment add failed: %s", ex)
-            resp = SendGridAPIClient(api_key).send(message)
-            if 200 <= resp.status_code < 300:
-                return {"sent": True, "provider": "sendgrid", "error": None}
-            return {"sent": False, "provider": "sendgrid", "error": f"SendGrid HTTP {resp.status_code}"}
-        except Exception as e:  # noqa: BLE001
-            logger.warning("SendGrid error: %s — falling back to SMTP", e)
-            sendgrid_err = str(e)
-    else:
-        sendgrid_err = None
 
-    # 2) Generic SMTP path (Namecheap Private Email, Zoho, Gmail, etc.)
+def _send_sendgrid(to_email: str, subject: str, html: str, text: Optional[str],
+                   category: Optional[str], attachments: list) -> Optional[dict]:
+    """SendGrid backup sender; None when no SendGrid key / verified sender is set."""
+    api_key = get_secret("SENDGRID_API_KEY", "").strip()
+    sender_sg = get_secret("SENDGRID_FROM_EMAIL", "").strip() or _sender_for_category(category)
+    if not (api_key and sender_sg):
+        return None
+    try:
+        from sendgrid import SendGridAPIClient
+        from sendgrid.helpers.mail import Mail, Attachment, FileContent, FileName, FileType, Disposition, ReplyTo
+        import base64 as _b64
+        message = Mail(from_email=(_addr_only(sender_sg), _display_name(category)), to_emails=to_email, subject=subject, html_content=html, plain_text_content=text or "")
+        reply = _sender_for_category(category)
+        if reply and _addr_only(reply).lower() != _addr_only(sender_sg).lower():
+            message.reply_to = ReplyTo(_addr_only(reply))
+        for a in attachments:
+            try:
+                att = Attachment(
+                    FileContent(_b64.b64encode(a["content"]).decode()),
+                    FileName(a.get("filename", "attachment")),
+                    FileType(a.get("mime_type", "application/octet-stream")),
+                    Disposition("attachment"),
+                )
+                message.add_attachment(att)
+            except Exception as ex:  # noqa: BLE001
+                logger.warning("SendGrid attachment add failed: %s", ex)
+        resp = SendGridAPIClient(api_key).send(message)
+        if 200 <= resp.status_code < 300:
+            return {"sent": True, "provider": "sendgrid", "error": None}
+        return {"sent": False, "provider": "sendgrid", "error": f"SendGrid HTTP {resp.status_code}"}
+    except Exception as e:  # noqa: BLE001
+        logger.warning("SendGrid error: %s", e)
+        return {"sent": False, "provider": "sendgrid", "error": str(e)[:300]}
+
+
+def _send_smtp(to_email: str, subject: str, html: str, text: Optional[str],
+               category: Optional[str], attachments: list) -> dict:
+    # Generic SMTP path (Namecheap Private Email, Zoho, Gmail, etc.)
     host = get_secret("SMTP_HOST", "").strip()
     port = int(get_secret("SMTP_PORT", "587") or 587)
     user = get_secret("SMTP_USER", "").strip()
@@ -229,8 +244,7 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
     desired_from = _sender_for_category(category) or get_secret("SMTP_FROM", "").strip() or user
     use_tls = (get_secret("SMTP_USE_TLS", "true") or "true").lower() == "true"
     if not (host and user and pw and desired_from):
-        logger.info("Neither SendGrid nor SMTP configured; skipping email to %s", to_email)
-        return {"sent": False, "provider": "none", "error": sendgrid_err or "Email not configured"}
+        return {"sent": False, "provider": "none", "error": "Email not configured"}
 
     # ── Domain-mismatch guard ────────────────────────────────────────
     # Namecheap Private Email + most self-hosted SMTP servers reject any From:
@@ -320,6 +334,22 @@ def _linkify(body: str) -> str:
     return _BARE_LINK.sub(r"https://\1", str(body or ""))
 
 
+TEXTS_OFF = {"sent": False, "provider": "off", "error": "Automatic texts are off — send by WhatsApp from your phone"}
+
+
+def texts_enabled() -> bool:
+    """Twilio texts/WhatsApp only go out when the owner switches them on (TEXTS_ENABLED=true)."""
+    return (get_secret("TEXTS_ENABLED", "false") or "false").strip().lower() == "true"
+
+
+def wa_link(phone: str, body: str) -> str:
+    """wa.me link that opens WhatsApp on the owner's phone with the message ready to send."""
+    from urllib.parse import quote  # noqa: PLC0415
+    from phone_utils import normalize_phone  # noqa: PLC0415
+    digits = re.sub(r"\D", "", normalize_phone(phone) or phone or "")
+    return f"https://wa.me/{digits}?text={quote(_linkify(body))}"
+
+
 def send_sms(to_number: str, body: str, whatsapp: bool = True) -> dict:
     """SMS; numbers outside the Bahamas also get it on WhatsApp (US carriers block unregistered SMS)."""
     r = _send_sms_only(to_number, body)
@@ -333,6 +363,8 @@ def send_sms(to_number: str, body: str, whatsapp: bool = True) -> dict:
 
 
 def _send_sms_only(to_number: str, body: str) -> dict:
+    if not texts_enabled():
+        return dict(TEXTS_OFF)
     sid = get_secret("TWILIO_ACCOUNT_SID", "").strip()
     token = get_secret("TWILIO_AUTH_TOKEN", "").strip()
     from_num = get_secret("TWILIO_FROM_NUMBER", "").strip()
@@ -382,6 +414,8 @@ def send_whatsapp(to_number: str, body: str, guest: bool = False) -> dict:
     (TWILIO_WHATSAPP_TEMPLATE_SID, or the approved 'rox_dispatch_update' template found automatically) so it works any time;
     otherwise free-form text (only delivered inside WhatsApp's 24 h window)."""
     import json  # noqa: PLC0415
+    if not texts_enabled():
+        return dict(TEXTS_OFF)
     sid = get_secret("TWILIO_ACCOUNT_SID", "").strip()
     token = get_secret("TWILIO_AUTH_TOKEN", "").strip()
     wa_from = get_secret("TWILIO_WHATSAPP_FROM", "").strip()
@@ -532,6 +566,8 @@ def send_owner_sms(body: str, kind: Optional[str] = None, force_priority: bool =
       4. `force_priority=True` short-circuits quiet-hours regardless of
          `kind` — used by high-value bookings (see `notify_owner_booking_created`).
     """
+    if not texts_enabled():
+        return {**TEXTS_OFF, "recipients": [], "queued": 0}
     recipients = _owner_sms_recipients_resolved()
     if not recipients:
         return {"sent": False, "provider": "none",

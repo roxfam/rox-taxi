@@ -188,6 +188,10 @@ async def dayof_loop() -> None:
             await run_plan_eve_reminders()
         except Exception as e:  # noqa: BLE001
             log.warning("trip-plan eve reminder tick err: %s", e)
+        try:
+            await run_unpaid_link_followup()
+        except Exception as e:  # noqa: BLE001
+            log.warning("unpaid link follow-up tick err: %s", e)
         await asyncio.sleep(120)
 
 
@@ -813,6 +817,73 @@ async def thank_pay_link_recipients(booking_id: str) -> Optional[dict]:
     return report
 
 
+@router.post("/bookings/{booking_id}/pay-opened")
+async def pay_link_opened(booking_id: str):
+    """Pay page beacon — stamps the first time a guest opens their pay link."""
+    now = _now_iso()
+    await _db.bookings.update_one({"id": booking_id.strip().upper()[:24], "pay_link_opened_at": {"$exists": False}},
+                                  {"$set": {"pay_link_opened_at": now}})
+    await _db.bookings.update_one({"id": booking_id.strip().upper()[:24]}, {"$inc": {"pay_link_open_count": 1}, "$set": {"pay_link_last_opened_at": now}})
+    return {"ok": True}
+
+
+PAY_FOLLOWUP_HOURS = 24
+
+
+def _pay_sent_at(b: dict) -> str:
+    return max(x for x in [b.get("pay_text_last_sent_at"), b.get("payment_email_last_sent_at"),
+                           b.get("created_at") if b.get("source") == "payment_request" else None, ""] if x is not None)
+
+
+async def run_unpaid_link_followup(force: bool = False) -> Optional[dict]:
+    """Owner digest: pay links sent 24h+ ago that are still unpaid, flagged opened / never opened."""
+    from notifications import send_email, send_owner_sms  # noqa: PLC0415
+    if not force and not (8 <= datetime.now(NASSAU).hour < 21):
+        return None
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=PAY_FOLLOWUP_HOURS)).isoformat()
+    oldest = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    q = {"payment_status": {"$nin": ["paid", "refunded"]}, "status": {"$nin": INACTIVE},
+         "pay_followup_sent_at": {"$exists": False},
+         "$or": [{"source": "payment_request"}, {"pay_text_last_sent_at": {"$nin": [None, ""]}},
+                 {"payment_email_last_sent_at": {"$nin": [None, ""]}}]}
+    due = [b async for b in _db.bookings.find(q, {"_id": 0}) if oldest < _pay_sent_at(b) <= cutoff]
+    if not due:
+        return None
+    res = await _db.bookings.update_many({"id": {"$in": [b["id"] for b in due]}, "pay_followup_sent_at": {"$exists": False}},
+                                         {"$set": {"pay_followup_sent_at": _now_iso()}})
+    if not res.modified_count and not force:
+        return None
+    due.sort(key=lambda b: (bool(b.get("pay_link_opened_at")), _pay_sent_at(b)))
+    lines = []
+    for b in due:
+        amt = float(b.get("balance_due") or b.get("total") or 0)
+        seen = f"opened {b.get('pay_link_open_count') or 1}x" if b.get("pay_link_opened_at") else "NEVER OPENED"
+        lines.append(f"{b.get('customer_name') or 'Guest'} · {b.get('customer_phone') or 'no phone'} · ${amt:,.2f} · {b['id']} · {seen}")
+    sms = f"Rox: {len(due)} pay link(s) still unpaid after {PAY_FOLLOWUP_HOURS}h — call these guests:\n" + "\n".join(lines)
+    e = _html.escape
+    rows = "".join(
+        f"<tr><td style='padding:8px;border-bottom:1px solid #E2E8F0'><b>{e(b.get('customer_name') or 'Guest')}</b><br>"
+        f"<a href='tel:{e(b.get('customer_phone') or '')}' style='color:#E86A3C'>{e(b.get('customer_phone') or 'no phone')}</a></td>"
+        f"<td style='padding:8px;border-bottom:1px solid #E2E8F0'>{e(b['id'])}<br><span style='color:#64748B;font-size:12px'>{e(b.get('item_name') or '')}</span></td>"
+        f"<td style='padding:8px;border-bottom:1px solid #E2E8F0;text-align:right'>${float(b.get('balance_due') or b.get('total') or 0):,.2f}</td>"
+        f"<td style='padding:8px;border-bottom:1px solid #E2E8F0;font-weight:bold;color:{'#059669' if b.get('pay_link_opened_at') else '#DC2626'}'>"
+        f"{'Opened' if b.get('pay_link_opened_at') else 'Never opened'}</td></tr>" for b in due)
+    html = (f"<div style='font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#0F172A'>"
+            f"<div style='background:#0B3B5C;color:#fff;padding:20px'><div style='font-size:10px;letter-spacing:.3em;color:#D4A94A;"
+            f"font-weight:800;text-transform:uppercase'>Unpaid pay links</div><h1 style='font-family:Georgia,serif;margin:6px 0 0;font-size:22px'>"
+            f"{len(due)} guest(s) haven't paid after {PAY_FOLLOWUP_HOURS} hours</h1></div>"
+            f"<p style='padding:0 8px'>\"Never opened\" usually means the email or text didn't reach them — give them a call.</p>"
+            f"<table style='width:100%;border-collapse:collapse;font-size:14px'>{rows}</table>"
+            f"<p style='padding:8px;font-size:12px;color:#64748B'>Resend from {_site_url()}/admin (Payment requests).</p></div>")
+    emails = [{"to": a, **(await asyncio.to_thread(send_email, a, f"Rox: {len(due)} unpaid pay link(s) — call these guests", html, sms, "admin"))}
+              for a in _admin_emails()]
+    sms_r = await asyncio.to_thread(send_owner_sms, sms[:1500], "payment", True)
+    result = {"count": len(due), "emails": [{"to": x["to"], "sent": bool(x.get("sent"))} for x in emails], "sms_sent": bool(sms_r.get("sent"))}
+    await _db.cron_runs.update_one({"kind": "unpaid_link_followup"}, {"$set": {"last_run_at": _now_iso(), "last_result": result}}, upsert=True)
+    return result
+
+
+
 @router.get("/admin/payment-requests/lookup/{booking_id}")
 async def admin_payment_request_lookup(booking_id: str, _: str = Depends(_admin_dep)):
     b = await _db.bookings.find_one({"id": booking_id.strip().upper()}, {"_id": 0, "id": 1, "customer_name": 1, "customer_email": 1,
@@ -830,7 +901,8 @@ async def admin_list_payment_requests(booking_id: Optional[str] = None, _: str =
     rows = await _db.bookings.find(q, {"_id": 0, "id": 1, "item_name": 1, "customer_name": 1, "total": 1, "payment_status": 1,
                                          "parent_booking_id": 1, "created_at": 1, "paid_at": 1, "notes": 1, "customer_email": 1,
                                          "customer_phone": 1, "request_resent_at": 1, "request_resend_count": 1, "payment_method": 1,
-                                         "payment_extra_emails": 1, "payment_extra_phones": 1}).sort("created_at", -1).to_list(500)
+                                         "payment_extra_emails": 1, "payment_extra_phones": 1, "pay_link_opened_at": 1, "pay_link_open_count": 1,
+                                         "pay_followup_sent_at": 1}).sort("created_at", -1).to_list(500)
     return {"requests": rows}
 
 
@@ -1056,7 +1128,15 @@ async def admin_text_pay_link(booking_id: str, body: Optional[TextPayIn] = None,
     url = f"{_site_url()}/pay?id={b['id']}"
     body = (f"Hi {first}, it's Rox Taxi. Your {b.get('item_name') or 'booking'}{when} is ready: ${total:,.2f}. "
             f"Tap to pay securely (add a driver tip if you like): {url}")
-    from notifications import send_sms  # noqa: PLC0415
+    from notifications import send_sms, texts_enabled, wa_link  # noqa: PLC0415
+    if not texts_enabled():
+        links = [{"to": p, "url": wa_link(p, body)} for p in recipients]
+        await _db.bookings.update_one({"id": b["id"]}, {
+            "$set": {"pay_text_last_sent_at": _now_iso(), "payment_extra_phones": extras},
+            "$push": {"status_history": {"status": b.get("status"), "at": _now_iso(), "by": admin,
+                                          "note": f"Pay link WhatsApp prepared for {', '.join(recipients)}"}}})
+        return {"sent": False, "mode": "whatsapp", "whatsapp": links, "to": ", ".join(recipients), "url": url,
+                "error": None, "failed": []}
     results = {p: await asyncio.to_thread(send_sms, p, body) for p in recipients}
     r = next((v for v in results.values() if v.get("sent")), next(iter(results.values())))
     await _db.bookings.update_one({"id": b["id"]}, {

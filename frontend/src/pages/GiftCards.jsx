@@ -119,10 +119,10 @@ export default function GiftCards() {
             <div>
               <div className="text-[10px] tracking-[0.28em] uppercase font-black text-[#64748B] mb-3">Card design</div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" data-testid="gift-theme-picker">
-                {THEMES.map((t) => (
+                {THEMES.map((t, i) => (
                   <button key={t.id} type="button" onClick={() => setTheme(t.id)} data-testid={`gift-theme-${t.id}`}
-                    className={`rounded-xl p-1 transition-transform hover:-translate-y-0.5 ${theme === t.id ? "ring-2 ring-[#D4A94A]" : "ring-1 ring-[#EFE7D5]"}`}>
-                    <div className={`relative overflow-hidden h-12 rounded-lg bg-gradient-to-br ${t.grad}`}>{t.motif && <XmasCardArt motif={t.motif} />}</div>
+                    className={`rounded-xl p-1 ${theme === t.id ? "ring-2 ring-[#D4A94A]" : "ring-1 ring-[#EFE7D5]"}`}>
+                    <div className={`gift-bounce relative overflow-hidden h-12 rounded-lg bg-gradient-to-br ${t.grad}`} style={{ animationDelay: `${(i % 5) * 0.25}s` }}>{t.motif && <XmasCardArt motif={t.motif} />}</div>
                     <div className="text-xs font-semibold text-[#0B3B5C] py-1.5">{t.label}{t.motif && <span className="ml-1 text-[9px] font-black uppercase tracking-wider text-[#B91C1C]">New</span>}</div>
                   </button>
                 ))}
@@ -162,7 +162,7 @@ export default function GiftCards() {
           </div>
 
           <aside className="rounded-3xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_25px_60px_rgba(11,25,44,0.14)] p-6 lg:sticky lg:top-24">
-            <div className={`relative overflow-hidden w-full aspect-[16/10] rounded-2xl bg-gradient-to-br ${activeTheme.grad} p-6 text-white flex flex-col justify-between shadow-[0_20px_50px_rgba(11,25,44,0.35)] transition-colors`} data-testid="gift-preview-card">
+            <div key={theme} className={`gift-pop relative overflow-hidden w-full aspect-[16/10] rounded-2xl bg-gradient-to-br ${activeTheme.grad} p-6 text-white flex flex-col justify-between shadow-[0_20px_50px_rgba(11,25,44,0.35)] transition-colors`} data-testid="gift-preview-card">
               {activeTheme.motif && <XmasCardArt motif={activeTheme.motif} />}
               <div className="relative">
                 <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] uppercase font-black opacity-80"><Gift className="w-3.5 h-3.5" /> Rox gift card</div>

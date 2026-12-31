@@ -379,7 +379,9 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
       const extra = [];
       if (data.report?.confirmation?.email?.sent) extra.push("confirmation sent");
       if (data.report?.pay_link?.sent) extra.push("pay link sent");
+      const wa = data.report?.pay_text?.whatsapp?.[0];
       if (data.report?.pay_text?.sent) extra.push("pay link texted");
+      else if (wa) toast("Pay link ready for WhatsApp", { duration: 30000, action: { label: "Open WhatsApp", onClick: () => window.open(wa.url, "_blank") } });
       else if (data.report?.pay_text?.error) toast.error(`Pay link text failed: ${data.report.pay_text.error}`);
       toast.success(`Booking ${data.booking.id} created${extra.length ? ` · ${extra.join(" · ")}` : ""}`);
       onCreated(data.booking);
@@ -501,7 +503,7 @@ export default function NewBookingDialog({ initial, onClose, onCreated }) {
             <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_pay_link} onChange={set("send_pay_link")} data-testid="new-booking-send-paylink" /> Email the guest a payment link (with option to add a driver tip)</label>
           )}
           {f.payment === "unpaid" && (
-            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={!!f.text_pay_link} onChange={set("text_pay_link")} data-testid="new-booking-text-paylink" /> Text the guest a tap-to-pay link {!f.customer_phone?.trim() && <span className="text-xs text-[#94a3b8]">(add a phone number)</span>}</label>
+            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={!!f.text_pay_link} onChange={set("text_pay_link")} data-testid="new-booking-text-paylink" /> WhatsApp the guest a tap-to-pay link {!f.customer_phone?.trim() && <span className="text-xs text-[#94a3b8]">(add a phone number)</span>}</label>
           )}
         </div>
         {(["taxi", "tour", "rental"].includes(f.service_type) || Number(f.trip_cost) > 0) && (
