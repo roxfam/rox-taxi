@@ -244,6 +244,67 @@ async def admin_dayof_send_now(_: str = Depends(_admin_dep)):
     return await run_dayof(force_owner=True)
 
 
+def _wa_reminder_text(b: dict, leg: str, when: datetime, day_word: str) -> str:
+    first = (b.get("customer_name") or "there").split(" ")[0] or "there"
+    if leg == "return":
+        frm = b.get("return_pickup_location") or b.get("dropoff_location") or ""
+        to = b.get("return_dropoff_location") or b.get("pickup_location") or ""
+        stops = b.get("return_stops") or []
+    else:
+        frm, to, stops = b.get("pickup_location") or "", b.get("dropoff_location") or "", b.get("stops") or []
+    route = " → ".join([x for x in [frm, *stops, to] if x])
+    unpaid = (b.get("payment_status") or "") not in ("paid", "refunded")
+    return (f"Hi {first}, it's Rox Taxi! Friendly reminder of your {'return ' if leg == 'return' else ''}pickup {day_word} "
+            f"at {when.strftime('%-I:%M %p')}{' — ' + route if route else ''}. Ref {b['id']}.\n"
+            f"{'Balance due — pay here: ' + _site_url() + '/pay/' + b['id'] + chr(10) if unpaid else ''}"
+            f"Track your driver: {_site_url()}/track?id={b['id']}\nPlease reply YES to confirm, or let us know if anything changes.")
+
+
+@router.get("/admin/whatsapp-reminders")
+async def admin_whatsapp_reminders(day: str = "tomorrow", _: str = Depends(_admin_dep)):
+    """Guests with a pickup today/tomorrow (incl. round-trip returns), each with a ready-to-send WhatsApp link."""
+    from notifications import wa_link  # noqa: PLC0415
+    from server import _return_pickup_dt  # noqa: PLC0415
+    target = (datetime.now(NASSAU) + timedelta(days=0 if day == "today" else 1)).date()
+    word = "today" if day == "today" else "tomorrow"
+    rows = []
+    async for b in _db.bookings.find({"status": {"$nin": INACTIVE}, "source": {"$ne": "payment_request"}}, {"_id": 0}):
+        legs = []
+        out = _local_dt(f"{b['booking_date']}T{b['booking_time']}" if len(str(b.get("booking_date") or "")) == 10 and b.get("booking_time")
+                        else b.get("booking_date"))
+        if out and out.date() == target:
+            legs.append(("outbound", out))
+        if b.get("round_trip"):
+            ret = _return_pickup_dt(b)
+            if ret and ret.astimezone(NASSAU).date() == target:
+                legs.append(("return", ret.astimezone(NASSAU)))
+        for leg, when in legs:
+            sent = (b.get("wa_reminders") or {}).get(f"{target.isoformat()}:{leg}")
+            phone = b.get("customer_phone") or ""
+            rows.append({"id": b["id"], "leg": leg, "time": when.strftime("%-I:%M %p"), "sort": when.isoformat(),
+                         "customer_name": b.get("customer_name"), "phone": phone, "item_name": b.get("item_name"),
+                         "pickup": (b.get("return_pickup_location") or b.get("dropoff_location")) if leg == "return" else b.get("pickup_location"),
+                         "sent_at": sent, "wa_url": wa_link(phone, _wa_reminder_text(b, leg, when, word)) if phone else None})
+    rows.sort(key=lambda r: r["sort"])
+    return {"day": target.isoformat(), "label": word, "reminders": rows}
+
+
+class WaSentIn(BaseModel):
+    leg: str = Field("outbound", pattern="^(outbound|return)$")
+    day: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@router.post("/admin/whatsapp-reminders/{booking_id}/sent")
+async def admin_whatsapp_reminder_sent(booking_id: str, body: WaSentIn, admin: str = Depends(_admin_dep)):
+    now = _now_iso()
+    res = await _db.bookings.update_one({"id": booking_id.strip().upper()}, {
+        "$set": {f"wa_reminders.{body.day}:{body.leg}": now, f"wa_reminders_by.{body.day}:{body.leg}": admin}})
+    if not res.matched_count:
+        raise HTTPException(404, "Booking not found")
+    return {"ok": True, "sent_at": now}
+
+
+
 # ─── Inbound guest SMS (Twilio Messaging webhook) ──────────────────────────
 YES_WORDS = {"yes", "y", "yes!", "yep", "yeah", "confirm", "confirmed", "ok", "okay"}
 

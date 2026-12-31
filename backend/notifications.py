@@ -548,7 +548,28 @@ def _owner_sms_numbers() -> list:
     return [r["phone"] for r in _owner_sms_recipients_resolved()]
 
 
-def send_owner_sms(body: str, kind: Optional[str] = None, force_priority: bool = False) -> dict:
+_ALERT_TITLES = {"booking": "New booking", "payment": "Payment received", "activity": "Activity", "security": "Security alert",
+                 "chat": "New chat message", "dispatch": "Dispatch", "flight_status": "Flight update", "booking_confirmed": "Booking confirmed"}
+
+
+def _email_owner_alert(body: str, kind: Optional[str]) -> dict:
+    """Texts are off → the owner alert goes to every admin email instead."""
+    import html as _h  # noqa: PLC0415
+    to = [e.strip() for e in (get_secret("ADMIN_EMAIL", "") or "").split(",") if e.strip()]
+    if not to:
+        return {"sent": False, "error": "ADMIN_EMAIL not set"}
+    text = str(body or "").strip()
+    title = _ALERT_TITLES.get(kind or "", "Alert")
+    first = re.sub(r"^Rox[^:]{0,20}:\s*", "", text.split("\n")[0])[:70]
+    html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>"
+            f"<div style='background:#0B3B5C;color:#fff;padding:16px 20px'><div style='font-size:10px;letter-spacing:.3em;color:#D4A94A;"
+            f"font-weight:800;text-transform:uppercase'>Rox owner alert</div><div style='font-family:Georgia,serif;font-size:20px;margin-top:4px'>{_h.escape(title)}</div></div>"
+            f"<div style='padding:18px 20px;font-size:15px;line-height:1.5;white-space:pre-wrap'>{_h.escape(_linkify(text))}</div></div>")
+    out = {e: send_email(e, f"Rox {title}: {first}", html, text, category="admin") for e in to}
+    return {"sent": any(r.get("sent") for r in out.values()), "to": list(out)}
+
+
+def send_owner_sms(body: str, kind: Optional[str] = None, force_priority: bool = False, emailed: bool = False) -> dict:
     """Fan out an owner SMS respecting per-recipient subscriptions and
     quiet-hours. Returns an aggregated report:
       • `.sent`       — True if AT LEAST ONE recipient got a live SMS
@@ -567,7 +588,7 @@ def send_owner_sms(body: str, kind: Optional[str] = None, force_priority: bool =
          `kind` — used by high-value bookings (see `notify_owner_booking_created`).
     """
     if not texts_enabled():
-        return {**TEXTS_OFF, "recipients": [], "queued": 0}
+        return {**TEXTS_OFF, "recipients": [], "queued": 0, "email": None if emailed else _email_owner_alert(body, kind)}
     recipients = _owner_sms_recipients_resolved()
     if not recipients:
         return {"sent": False, "provider": "none",
@@ -712,7 +733,7 @@ def notify_owner_activity(kind: str, sms_body: str, email_subject: Optional[str]
     report = {"kind": kind,
               "sms": {"sent": False, "provider": "none", "error": None},
               "email": {"sent": False, "provider": "none", "error": None}}
-    report["sms"].update(send_owner_sms(sms_body[:600], kind=kind or "activity"))
+    report["sms"].update(send_owner_sms(sms_body[:600], kind=kind or "activity", emailed=bool(owner_email)))
     if owner_email and email_subject and email_html:
         report["email"].update(send_email(owner_email, email_subject, email_html, sms_body, category="admin"))
     return report
@@ -1046,7 +1067,7 @@ def notify_owner_booking_created(booking: dict) -> dict:
     force_priority = threshold > 0 and total >= threshold
     if force_priority:
         body_text = f"💎 HIGH-VALUE {_fmt_money(total)} — " + body_text
-    report["sms"].update(send_owner_sms(body_text, kind="booking", force_priority=force_priority))
+    report["sms"].update(send_owner_sms(body_text, kind="booking", force_priority=force_priority, emailed=bool(owner_email)))
     report["sms"]["high_value_override"] = force_priority
 
     if owner_email:
@@ -1092,7 +1113,7 @@ def notify_owner_payment_received(booking: dict, provider: str = "stripe") -> di
         f"👉 roxtaxi.com/admin/bookings/{booking['id']}"
     )
 
-    report["sms"].update(send_owner_sms(body_text, kind="payment", force_priority=from_link))
+    report["sms"].update(send_owner_sms(body_text, kind="payment", force_priority=from_link, emailed=bool(owner_email)))
 
     if owner_email:
         subject = f"💰 Payment received · {_fmt_money(booking.get('total',0))} · {booking['id']}"
@@ -2416,7 +2437,7 @@ def send_booking_reminder(booking: dict, prefs: Optional[dict] = None, driver_nu
         # Fan out to EVERY owner cellphone in ADMIN_SMS_NUMBER (not just
         # the single driver_number). `kind="booking"` honours each
         # recipient's subscription + quiet-hours preference.
-        report["driver_sms"].update(send_owner_sms(driver_sms, kind="booking"))
+        report["driver_sms"].update(send_owner_sms(driver_sms, kind="booking", emailed=True))
 
     # Admin email digest — matches the fan-out above so the owner has a
     # written record of today's manifest, not just an SMS.
