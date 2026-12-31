@@ -99,6 +99,26 @@ export default function TripPlanner() {
       toast.error("Couldn't create your itinerary. Add at least one ride and try again.");
     }
   };
+  const addToCalendar = async (planId) => {
+    try {
+      if (!planId) { await api.put("/trip-plans/mine", { rides }); }
+      const { data } = await api.get("/trip-plans/calendar.ics", { params: planId ? { plan_id: planId } : {}, responseType: "blob" });
+      const file = new File([data], "rox-trip.ics", { type: "text/calendar" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Rox trip rides" }).catch(() => {});
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "rox-trip.ics";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success("Open the downloaded file to add every ride to your calendar");
+    } catch (e) {
+      toast.error("Add a date to at least one ride first.");
+    }
+  };
   const save = async () => {
     try {
       await api.put("/trip-plans/mine", { rides });
@@ -141,6 +161,7 @@ export default function TripPlanner() {
         <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800 text-sm" data-testid="trip-planner-paid">
           All {paid.booking_ids.length} rides are booked and paid ({money(paid.total)}). See them in <Link to="/my-bookings" className="underline font-semibold">My bookings</Link>.
           <button type="button" onClick={() => printItinerary(paid.plan_id)} className="ml-2 underline font-semibold" data-testid="trip-planner-paid-itinerary">Download your itinerary</button>
+          <button type="button" onClick={() => addToCalendar(paid.plan_id)} className="ml-2 underline font-semibold" data-testid="trip-planner-paid-calendar">Add rides to calendar</button>
         </div>
       )}
       <div className="mt-10 space-y-4">
@@ -164,6 +185,7 @@ export default function TripPlanner() {
         </div>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => printItinerary()} className="rounded-full border border-white/40 px-5 py-3 text-sm font-semibold hover:bg-white/10" data-testid="trip-planner-itinerary">Print itinerary</button>
+          <button type="button" onClick={() => addToCalendar()} className="rounded-full border border-white/40 px-5 py-3 text-sm font-semibold hover:bg-white/10 inline-flex items-center gap-1.5" data-testid="trip-planner-calendar"><CalendarDays className="w-4 h-4" /> Add to calendar</button>
           <button type="button" onClick={save} className="rounded-full border border-white/40 px-5 py-3 text-sm font-semibold hover:bg-white/10" data-testid="trip-planner-save">Save plan</button>
           <button type="button" onClick={checkout} disabled={busy} className="rounded-full bg-[#E86A3C] px-6 py-3 text-sm font-semibold hover:bg-[#d55a30] disabled:opacity-60" data-testid="trip-planner-checkout">
             {busy ? "Opening checkout…" : "Book & pay for all rides"}

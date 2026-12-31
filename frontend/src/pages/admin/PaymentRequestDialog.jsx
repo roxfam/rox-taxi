@@ -7,6 +7,18 @@ import { parseEmails, BAD_EMAIL, parsePhones, BAD_PHONE } from "../../lib/extraE
 
 const inp = "w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:border-[#0B3B5C]";
 const Field = ({ label, children }) => <label className="block text-xs text-[#64748B] font-semibold">{label}<div className="mt-1">{children}</div></label>;
+const SendResult = ({ label, r, testid }) => {
+  if (!r) return <div className="text-xs text-[#64748B]" data-testid={testid}>{label}: not sent (no address or not ticked)</div>;
+  const bad = (r.failed || []).length;
+  return (
+    <div className={`text-xs ${r.sent ? "text-[#065F46]" : "text-[#B91C1C] font-semibold"}`} data-testid={testid}>
+      {label}: {r.sent ? `handed off to ${r.to || "guest"}` : `failed${r.error ? ` \u2014 ${r.error}` : ""}`}
+      {r.sent && bad > 0 && ` \u00b7 failed for ${r.failed.join(", ")}`}
+      {r.sent && <span className="text-[#64748B]"> · check "Payment requests" for delivered / not delivered</span>}
+    </div>
+  );
+};
+
 
 // Admin: send a guest a pay link (card or Zelle) for any amount, with or without a booking number.
 export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) {
@@ -38,8 +50,10 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
     setBusy(true);
     try {
       const { data } = await api.post("/admin/payment-requests", { ...f, extra_emails: extra.slice(0, 5), extra_phones: xph.slice(0, 5), amount: Number(f.amount), booking_id: f.booking_id.trim() || null });
-      const how = [data.email?.sent !== false && data.email && "emailed", data.text?.sent && "texted"].filter(Boolean).join(" + ");
-      toast.success(`Payment request ${data.id} for ${money(data.amount)} ${how || "created"}`);
+      const how = [data.email?.sent && "emailed", data.text?.sent && "texted"].filter(Boolean).join(" + ");
+      const failed = [data.email && !data.email.sent && "email", data.text && !data.text.sent && "text"].filter(Boolean);
+      if (failed.length) toast.error(`Request ${data.id} created, but the ${failed.join(" and ")} didn't go out — see below`);
+      else toast.success(`Payment request ${data.id} for ${money(data.amount)} ${how || "created"}`);
       setDone(data);
       onSent?.(data);
     } catch (err) {
@@ -62,8 +76,14 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
         </div>
         {done ? (
           <div className="rounded-xl border border-[#059669]/30 bg-[#ECFDF5] p-4 text-sm text-[#065F46] space-y-2" data-testid="payment-request-done">
-            <div className="font-bold">Request {done.id} sent for {money(done.amount)}</div>
+            <div className="font-bold">Request {done.id} created for {money(done.amount)}</div>
+            <SendResult label="Email" r={done.email} testid="payment-request-email-result" />
+            <SendResult label="Text" r={done.text} testid="payment-request-text-result" />
             <div className="text-xs break-all">Pay link: <a href={done.pay_url} target="_blank" rel="noreferrer" className="underline" data-testid="payment-request-link">{done.pay_url}</a></div>
+            <div className="flex flex-wrap gap-2">
+              <a href={`https://wa.me/${(f.customer_phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${f.customer_name.split(" ")[0]}, it's Rox Taxi. Here is your secure pay link for ${money(done.amount)}: ${done.pay_url}`)}`} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] text-white px-4 py-2 text-xs font-bold" data-testid="payment-request-whatsapp">Send by WhatsApp from my phone</a>
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(done.pay_url); toast.success("Pay link copied"); }} className="rounded-full border border-[#0B3B5C] text-[#0B3B5C] px-4 py-2 text-xs font-bold" data-testid="payment-request-copy">Copy link</button>
+            </div>
             <button type="button" onClick={onClose} className="rounded-full bg-[#0B3B5C] text-white px-4 py-2 text-xs font-bold" data-testid="payment-request-finish">Done</button>
           </div>
         ) : (

@@ -6,6 +6,12 @@
 - Trip planner: "Extra bags" per ride ($3 each, priced into the ride fare and the booking's extra_luggage).
 - Trip itinerary PDF: GET /api/trip-plans/itinerary.pdf (draft, or ?plan_id= for paid plan) — branded day-by-day table (pickup time, route with stops, guests, bags, booking no./driver). Buttons trip-planner-itinerary and trip-planner-paid-itinerary.
 - Return trip bags: BookingCreate.return_luggage (defaults to outbound count); round-trip luggage fee = (outbound + return extra bags) × $3; control in ReturnLegExtras (taxi-return-bags*).
+
+## 2026-12-31
+- Add to calendar: GET /api/trip-plans/calendar.ics (draft or ?plan_id=) — one event per ride (Nassau → UTC) with 1-hour alert; buttons trip-planner-calendar / trip-planner-paid-calendar (share sheet on phones, download elsewhere).
+- Itinerary by email: on paid plan (mark_plan_paid → _email_itinerary) guest gets PDF + .ics once (itinerary_emailed_at guard).
+- Admin payment request dialog now shows real per-channel result (email/text handed off or failed + reason) with "Send by WhatsApp from my phone" and "Copy link" fallbacks; deliverability badge shows "—" when no data instead of 0%.
+- Investigated: QR scan (booking pass + driver check-in) and payment-request email work in preview; live issue needs user details (which QR / what shows; delivery status of failed guest).
 - Text links: every SMS/WhatsApp body now gets https:// added to bare roxtaxi.com / wa.me links (`notifications._linkify`), so phones make them tappable.
 - Broken link paths fixed (App.js): /admin/bookings/:id → /admin?focus=ID&open=1 (opens booking detail), /my/bookings → /my-bookings, /attendant/pass/:id → /booking/:id/pass, /groups/checkout → /groups/book, unknown paths → home (no more blank page).
 - Admin login keeps the original link (`?next=`) and returns there after sign-in (Dashboard, Manage, Quotes).

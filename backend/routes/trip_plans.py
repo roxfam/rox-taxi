@@ -1,6 +1,8 @@
 """Guest trip planner: a signed-in guest lists every ride of their stay, sees the total and pays once."""
+import logging
 import uuid
 from datetime import datetime, timezone
+from html import escape
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -132,7 +134,7 @@ async def checkout_plan(body: PlanCheckoutIn, request: Request, user=Depends(_us
         raise HTTPException(400, detail)
     # Plan stays a draft until paid, so backing out of Stripe keeps every ride.
     await _db.trip_plan_checkouts.insert_one({"session_id": s.session_id, "plan_id": plan["id"], "user_id": user["user_id"],
-                                              "booking_ids": ids, "total": round(total, 2), "status": "checkout", "created_at": _now()})
+                                              "booking_ids": ids, "total": round(total, 2), "status": "checkout", "email": user["email"], "created_at": _now()})
     await _db.trip_plans.update_one({"_id": plan["_id"]}, {"$set": {
         "pending_booking_ids": ids, "total": round(total, 2), "session_id": s.session_id, "updated_at": _now()}})
     return {"checkout_url": s.url, "booking_ids": ids, "total": round(total, 2)}
@@ -162,7 +164,85 @@ async def mark_plan_paid(session_id: str) -> bool:
     from routes.payments import _mark_paid  # noqa: PLC0415
     for bid in co.get("booking_ids") or []:
         await _mark_paid(session_id, bid)
+    try:
+        await _email_itinerary(co)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).warning("itinerary email failed for %s: %s", co.get("plan_id"), e)
     return True
+
+
+async def _email_itinerary(co: dict) -> None:
+    """Paid trip plan → guest gets the day-by-day itinerary PDF + calendar file once."""
+    import asyncio  # noqa: PLC0415
+    from notifications import send_email  # noqa: PLC0415
+    from pdf_docs import build_itinerary_pdf, email_letterhead  # noqa: PLC0415
+    plan = await _db.trip_plans.find_one_and_update({"id": co["plan_id"], "itinerary_emailed_at": {"$exists": False}},
+                                                    {"$set": {"itinerary_emailed_at": _now()}}, {"_id": 0})
+    if not plan:
+        return
+    u = await _db.users.find_one({"user_id": plan["user_id"]}, {"_id": 0, "name": 1, "email": 1, "phone": 1}) or {}
+    to = u.get("email") or co.get("email")
+    if not to:
+        return
+    bks = {b["id"]: b async for b in _db.bookings.find({"id": {"$in": plan.get("booking_ids") or []}}, {"_id": 0, "id": 1, "driver_name": 1})}
+    pdf = build_itinerary_pdf(plan, u, bks)
+    n = len(plan.get("rides") or [])
+    first = (u.get("name") or "there").split(" ")[0]
+    from routes.payment_digest import _site_url  # noqa: PLC0415
+    link = f"{_site_url()}/account/trip-planner"
+    html = (f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0F172A'>{email_letterhead()}"
+            f"<h2 style='color:#0B3B5C'>Your Bahamas trip is booked</h2><p>Hi {escape(first)},</p>"
+            f"<p>Thank you — all <b>{n} ride{'s' if n != 1 else ''}</b> in your trip plan are booked and paid. "
+            "Your day-by-day itinerary with every pickup time is attached as a PDF, plus a calendar file you can tap to add every ride to your phone.</p>"
+            f"<p style='text-align:center;margin:28px 0'><a href='{link}' style='background:#E86A3C;color:#fff;text-decoration:none;"
+            "padding:14px 28px;border-radius:999px;font-weight:bold'>View my trip</a></p>"
+            "<p style='color:#64748B;font-size:12px'>Need a change? Call or WhatsApp +1 (242) 432-2587.</p></div>")
+    text = f"Your Rox trip plan ({n} rides) is booked and paid. Itinerary attached. View: {link}"
+    await asyncio.to_thread(send_email, to, f"Your Rox trip itinerary · {n} ride{'s' if n != 1 else ''} booked", html, text,
+                            category="confirmation", attachments=[
+                                {"filename": f"rox-itinerary-{plan['id']}.pdf", "content": pdf, "mime_type": "application/pdf"},
+                                {"filename": "rox-trip.ics", "content": _ics(plan).encode(), "mime_type": "text/calendar"}])
+
+
+def _ics(plan: dict) -> str:
+    """One calendar event per ride (Nassau time → UTC) with a 1-hour reminder."""
+    from datetime import datetime as _dt, timedelta  # noqa: PLC0415
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    esc = lambda s: str(s or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")  # noqa: E731
+    stamp = _dt.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    ids = plan.get("booking_ids") or []
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rox Taxi Service & Tours//Trip Planner//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]
+    for i, r in enumerate(plan.get("rides") or []):
+        try:
+            start = _dt.strptime(f"{r.get('date')} {r.get('time') or '09:00'}", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("America/Nassau"))
+        except ValueError:
+            continue
+        s, e = start.astimezone(timezone.utc), (start + timedelta(hours=1)).astimezone(timezone.utc)
+        route = " → ".join([r.get("pickup") or "", *[x for x in (r.get("stops") or []) if x], r.get("dropoff") or ""])
+        desc = f"Rox Taxi pickup\n{route}\nGuests: {r.get('passengers') or 1} · Extra bags: {r.get('extra_luggage') or 0}"
+        if i < len(ids):
+            desc += f"\nBooking: {ids[i]}"
+        if r.get("notes"):
+            desc += f"\nNotes: {r['notes']}"
+        desc += "\nQuestions? Call or WhatsApp +1 (242) 432-2587"
+        lines += ["BEGIN:VEVENT", f"UID:{plan.get('id')}-{i}@roxtaxi.com", f"DTSTAMP:{stamp}",
+                  f"DTSTART:{s.strftime('%Y%m%dT%H%M%SZ')}", f"DTEND:{e.strftime('%Y%m%dT%H%M%SZ')}",
+                  f"SUMMARY:{esc('Rox Taxi: ' + (r.get('pickup') or '') + ' → ' + (r.get('dropoff') or ''))}",
+                  f"LOCATION:{esc(r.get('pickup'))}", f"DESCRIPTION:{esc(desc)}",
+                  "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "DESCRIPTION:Rox Taxi pickup in 1 hour", "END:VALARM", "END:VEVENT"]
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(lines) + "\r\n"
+
+
+@router.get("/trip-plans/calendar.ics")
+async def plan_calendar(plan_id: Optional[str] = None, user=Depends(_user)):
+    from fastapi.responses import Response  # noqa: PLC0415
+    q = {"user_id": user["user_id"], **({"id": plan_id} if plan_id else {"status": "draft"})}
+    plan = await _db.trip_plans.find_one(q, {"_id": 0})
+    if not plan or not any(r.get("date") for r in plan.get("rides") or []):
+        raise HTTPException(404, "Add a ride with a date to your trip plan first.")
+    return Response(_ics(plan), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'inline; filename="rox-trip.ics"'})
 
 
 @router.get("/trip-plans/checkout/{session_id}")

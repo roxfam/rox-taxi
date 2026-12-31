@@ -1144,9 +1144,9 @@ function DeliverabilityBadge() {
       .catch(() => setStats(null));
   }, []);
   if (!stats) return null;
-  const emailRate = stats.email_success_rate;
-  const smsRate = stats.sms_success_rate;
-  const worst = Math.min(emailRate, smsRate);
+  const emailRate = stats.email_sent + stats.email_failed ? stats.email_success_rate : null;
+  const smsRate = stats.sms_sent + stats.sms_failed ? stats.sms_success_rate : null;
+  const worst = Math.min(emailRate ?? 100, smsRate ?? 100);
   const tint = worst >= 95 ? "text-[#059669] bg-[#059669]/10" : worst >= 80 ? "text-[#D4A94A] bg-[#D4A94A]/10" : "text-[#E86A3C] bg-[#E86A3C]/10";
   return (
     <div
@@ -1155,7 +1155,7 @@ function DeliverabilityBadge() {
       data-testid="deliverability-badge"
     >
       <Activity className="w-3 h-3" />
-      <span>{emailRate}% email · {smsRate}% SMS</span>
+      <span>{emailRate ?? "—"}{emailRate != null && "%"} email · {smsRate ?? "—"}{smsRate != null && "%"} SMS</span>
     </div>
   );
 }
