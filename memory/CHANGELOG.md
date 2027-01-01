@@ -11,6 +11,8 @@
 - Texts back on: Twilio account active again; TEXTS_ENABLED now defaults to true (set 'false' to switch off). Guest booking texts (notify_booking_received) and owner booking/payment texts resume.
 - Pickup texts: run_hour_before_texts (dayof_loop, every 2 min) texts each guest ~1 hour (40–80 min window; skipped for airport departures which get the T-60 airport reminder) and ~30 min (20–38 min) before every pickup, incl. round-trip return legs; fields hour_/half_reminder[_return]_sent_at. Includes driver name/phone, balance link if unpaid, track + running-late links.
 - Pay links: "Text + WhatsApp pay link" — admin_text_pay_link texts via Twilio AND returns wa.me links for every recipient; dialog shows WhatsApp buttons after the text (or if it failed). Payment request + new booking dialogs likewise; email unchanged.
+- Driver 1-hour texts: run_driver_nudges now covers pending bookings too (was confirmed/assigned only); no driver → admin gets "NO DRIVER ASSIGNED — PICKUP IN 1 HOUR" trip sheet; round-trip return nudges go to admin when no driver; return sheet now includes stops, return guests/bags, seats, allergies, requests, notes; all driver/admin sheets pass through no_money (no $ amounts).
+
 
 
 ## 2026-12-31

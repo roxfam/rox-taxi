@@ -155,7 +155,7 @@ async def _deliver(b: dict, body: str) -> dict:
         r = await asyncio.to_thread(send_driver_message, b["driver_phone"], no_money(body)[:900])
         return {"to": "driver", "sent": bool(r.get("sent")), "error": r.get("error"),
                 "whatsapp": bool((r.get("whatsapp") or {}).get("sent"))}
-    r = await asyncio.to_thread(notify_owner_activity, "driver_dispatch", body[:900])
+    r = await asyncio.to_thread(notify_owner_activity, "driver_dispatch", no_money(body)[:900])
     return {"to": "admin", "sent": True, "detail": r}
 
 
@@ -330,7 +330,8 @@ async def run_driver_nudges() -> int:
     today = now.astimezone(NASSAU).date()
     days = "|".join(d.isoformat() for d in (today, today + timedelta(days=1)))
     sent = 0
-    async for b in _db.bookings.find({"status": {"$in": ACTIVE}, "service_type": {"$ne": "rental"},
+    async for b in _db.bookings.find({"status": {"$in": ACTIVE + ["pending"]}, "service_type": {"$ne": "rental"},
+                                      "source": {"$ne": "payment_request"},
                                       "booking_date": {"$regex": f"^({days})"}}, {"_id": 0}):
         t = _when(b)
         if not t or now >= t:
@@ -342,7 +343,7 @@ async def run_driver_nudges() -> int:
         for key, due, head in plan:
             if key in done or now < due or (key == "night" and now >= t - timedelta(hours=1)) or (key == "1h" and now >= t - timedelta(minutes=15)):
                 continue
-            await _deliver(b, trip_sheet(b, f"REMINDER: {head}"))
+            await _deliver(b, trip_sheet(b, f"REMINDER: {head}" if b.get("driver_phone") else f"NO DRIVER ASSIGNED — {head}"))
             await _db.bookings.update_one({"id": b["id"]}, {"$addToSet": {"driver_nudges": key}})
             sent += 1
             break
@@ -357,7 +358,14 @@ def return_sheet(b: dict, head: str, when: datetime) -> str:
              f"Return pickup: {when.astimezone(NASSAU).strftime('%a %b %d, %I:%M %p')}",
              f"Pick up at: {rp}", f"Map: {maps_link(rp)}", f"Take to: {rd}",
              f"Guest: {b.get('customer_name') or ''} {b.get('customer_phone') or ''}".strip(),
-             f"{b.get('passengers') or 1} pax"]
+             f"{b.get('return_passengers') or b.get('passengers') or 1} pax"
+             + (f" · {b.get('return_luggage') if b.get('return_luggage') is not None else b.get('extra_luggage')} extra bags"
+                if (b.get('return_luggage') if b.get('return_luggage') is not None else b.get('extra_luggage')) else "")]
+    if b.get("return_stops"):
+        lines.insert(5, f"Stops: {' -> '.join(b['return_stops'])}")
+    for label, key in (("Baby seats", "car_seats"), ("Allergies", "allergies"), ("Requests", "special_requests"), ("Notes", "notes")):
+        if b.get(key):
+            lines.append(f"{label}: {str(b[key])[:160]}")
     from driver_link import driver_link_url  # noqa: PLC0415
     lines.append(f"Trip page: {driver_link_url(b['id'])}")
     return "\n".join(lines)
@@ -369,7 +377,7 @@ async def _run_return_nudges(now: datetime) -> int:
     from server import _return_pickup_dt  # noqa: PLC0415
     sent = 0
     async for b in _db.bookings.find({"round_trip": True, "return_time": {"$nin": [None, ""]},
-                                      "status": {"$in": ACTIVE + ["arrived"]}, "driver_phone": {"$nin": [None, ""]}}, {"_id": 0}):
+                                      "status": {"$in": ACTIVE + ["arrived", "pending", "picked_up"]}}, {"_id": 0}):
         t = _return_pickup_dt(b)
         if not t or now >= t or t - now > timedelta(hours=30):
             continue
@@ -380,7 +388,7 @@ async def _run_return_nudges(now: datetime) -> int:
         for key, due, until, head in plan:
             if key in done or now < due or now >= until:
                 continue
-            await _deliver(b, return_sheet(b, head, t))
+            await _deliver(b, return_sheet(b, head if b.get("driver_phone") else f"NO DRIVER ASSIGNED — {head}", t))
             await _db.bookings.update_one({"id": b["id"]}, {"$addToSet": {"driver_nudges": key}})
             sent += 1
             break
