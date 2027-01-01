@@ -41,7 +41,7 @@ TOKEN_REGISTRY: list[dict] = [
     # Twilio SMS
     {"key": "TWILIO_ACCOUNT_SID",    "group": "Twilio SMS",  "label": "Account SID",          "sensitive": True,  "help": "Starts with AC…"},
     {"key": "TWILIO_AUTH_TOKEN",     "group": "Twilio SMS",  "label": "Auth Token",           "sensitive": True,  "help": "Twilio API auth token."},
-    {"key": "TEXTS_ENABLED",         "group": "Twilio SMS",  "label": "Automatic texts (Twilio)", "sensitive": False, "help": "'false' (default) = no Twilio texts; you send pay links by WhatsApp from your phone. 'true' = send texts through Twilio."},
+    {"key": "TEXTS_ENABLED",         "group": "Twilio SMS",  "label": "Automatic texts (Twilio)", "sensitive": False, "help": "'true' (default) = guest + owner texts through Twilio. 'false' = no Twilio texts; you send pay links by WhatsApp from your phone."},
     {"key": "TWILIO_FROM_NUMBER",    "group": "Twilio SMS",  "label": "From Number (E.164)",  "sensitive": False, "help": "e.g. +12202228965"},
     {"key": "TWILIO_WHATSAPP_FROM",  "group": "Twilio SMS",  "label": "WhatsApp Sender Number", "sensitive": False, "help": "Your Twilio-approved WhatsApp sender, e.g. +12425551234 (Sandbox: +14155238886). Driver trips & reminders also go to WhatsApp when set."},
     {"key": "TWILIO_WHATSAPP_TEMPLATE_SID", "group": "Twilio SMS", "label": "WhatsApp Template SID", "sensitive": False, "help": "HX… of your approved one-variable Utility template, e.g. 'Rox Taxi dispatch update: {{1}} — Rox Taxi Service & Tours'. Needed so WhatsApp messages send any time."},

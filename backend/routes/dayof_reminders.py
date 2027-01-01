@@ -192,7 +192,67 @@ async def dayof_loop() -> None:
             await run_unpaid_link_followup()
         except Exception as e:  # noqa: BLE001
             log.warning("unpaid link follow-up tick err: %s", e)
+        try:
+            await run_hour_before_texts()
+        except Exception as e:  # noqa: BLE001
+            log.warning("1-hour reminder tick err: %s", e)
         await asyncio.sleep(120)
+
+
+HOUR_REMINDER_WINDOW = (40, 80)  # minutes ahead of pickup; loop ticks every 2 min
+# stage: (label, window minutes, outbound field, return field)
+PICKUP_TEXT_STAGES = [
+    ("about 1 hour", (40, 80), "hour_reminder_sent_at", "hour_reminder_return_sent_at"),
+    ("about 30 minutes", (20, 38), "half_reminder_sent_at", "half_reminder_return_sent_at"),
+]
+
+
+def _hour_text(b: dict, leg: str, when: datetime, label: str = "about 1 hour") -> str:
+    from server import late_links  # noqa: PLC0415
+    first = (b.get("customer_name") or "there").split(" ")[0] or "there"
+    frm = (b.get("return_pickup_location") or b.get("dropoff_location")) if leg == "return" else b.get("pickup_location")
+    driver = f" Your driver: {b['driver_name']}" + (f" ({b['driver_phone']})" if b.get("driver_phone") else "") + "." if b.get("driver_name") else ""
+    unpaid = (b.get("payment_status") or "") not in ("paid", "refunded")
+    ll = late_links(b["id"], "" if leg == "return" else "o")
+    return (f"Rox: Hi {first}! Your {'return ' if leg == 'return' else ''}pickup is in {label} — "
+            f"{when.strftime('%-I:%M %p')}{' at ' + frm if frm else ''}. Ref {b['id']}.{driver}\n"
+            f"{'Balance due: ' + _site_url() + '/pay/' + b['id'] + chr(10) if unpaid else ''}"
+            f"Track: {_site_url()}/track?id={b['id']}\nRunning late? +15 min: {ll[15]} · +30 min: {ll[30]}")
+
+
+async def run_hour_before_texts() -> int:
+    """Text every guest ~1 hour and ~30 min before each pickup (first pickup and round-trip return), once per stage."""
+    from notifications import send_sms, texts_enabled  # noqa: PLC0415
+    from server import _is_airport_departure, _return_pickup_dt  # noqa: PLC0415
+    if not texts_enabled():
+        return 0
+    now = datetime.now(NASSAU)
+    sent = 0
+    pending = [{f: {"$exists": False}} for _, _, f, _ in PICKUP_TEXT_STAGES]
+    pending += [{"round_trip": True, rf: {"$exists": False}} for _, _, _, rf in PICKUP_TEXT_STAGES]
+    q = {"status": {"$nin": INACTIVE}, "customer_phone": {"$nin": [None, ""]}, "source": {"$ne": "payment_request"}, "$or": pending}
+    async for b in _db.bookings.find(q, {"_id": 0}):
+        raw = b.get("booking_date")
+        out = _local_dt(f"{raw}T{b['booking_time']}" if len(str(raw or "")) == 10 and b.get("booking_time") else raw)
+        ret = _return_pickup_dt(b) if b.get("round_trip") else None
+        ret = ret.astimezone(NASSAU) if ret else None
+        legs = []
+        for label, (a, z), f_out, f_ret in PICKUP_TEXT_STAGES:
+            lo, hi = now + timedelta(minutes=a), now + timedelta(minutes=z)
+            # Airport departures already get the passport/check-in reminder at T-60.
+            skip_airport = f_out == "hour_reminder_sent_at" and _is_airport_departure(b)
+            if out and lo <= out <= hi and not b.get(f_out) and not skip_airport:
+                legs.append(("outbound", out, f_out, label))
+            if ret and lo <= ret <= hi and not b.get(f_ret):
+                legs.append(("return", ret, f_ret, label))
+        for leg, when, field, label in legs:
+            claim = await _db.bookings.update_one({"id": b["id"], field: {"$exists": False}}, {"$set": {field: _now_iso()}})
+            if not claim.modified_count:
+                continue
+            r = await asyncio.to_thread(send_sms, b["customer_phone"], _hour_text(b, leg, when, label)[:900])
+            await _db.bookings.update_one({"id": b["id"]}, {"$set": {f"{field[:-8]}_result": {"sent": bool(r.get("sent")), "error": r.get("error")}}})
+            sent += 1
+    return sent
 
 
 UNCONFIRMED_ALERT_HOUR = 9
@@ -1190,8 +1250,8 @@ async def admin_text_pay_link(booking_id: str, body: Optional[TextPayIn] = None,
     body = (f"Hi {first}, it's Rox Taxi. Your {b.get('item_name') or 'booking'}{when} is ready: ${total:,.2f}. "
             f"Tap to pay securely (add a driver tip if you like): {url}")
     from notifications import send_sms, texts_enabled, wa_link  # noqa: PLC0415
+    links = [{"to": p, "url": wa_link(p, body)} for p in recipients]
     if not texts_enabled():
-        links = [{"to": p, "url": wa_link(p, body)} for p in recipients]
         await _db.bookings.update_one({"id": b["id"]}, {
             "$set": {"pay_text_last_sent_at": _now_iso(), "payment_extra_phones": extras},
             "$push": {"status_history": {"status": b.get("status"), "at": _now_iso(), "by": admin,
@@ -1209,7 +1269,7 @@ async def admin_text_pay_link(booking_id: str, body: Optional[TextPayIn] = None,
                                      "note": f"Pay link texted to {len([v for v in results.values() if v.get('sent')])} number(s)" if r.get("sent") else f"Pay link text failed: {r.get('error')}"}},
     })
     return {"sent": bool(r.get("sent")), "to": ", ".join(recipients), "url": url, "error": r.get("error"),
-            "failed": [p for p, v in results.items() if not v.get("sent")]}
+            "failed": [p for p, v in results.items() if not v.get("sent")], "whatsapp": links}
 
 
 TWILIO_ERRORS = {30034: "carrier blocked (US number not registered)", 30003: "phone off or unreachable", 30005: "unknown or inactive number",

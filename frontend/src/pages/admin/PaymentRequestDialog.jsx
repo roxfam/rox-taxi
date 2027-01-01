@@ -110,7 +110,7 @@ export default function PaymentRequestDialog({ initial = {}, onClose, onSent }) 
             <Field label="Also text the pay link to (optional)"><input value={f.extra_phones} onChange={set("extra_phones")} placeholder="e.g. +1 242 555 1234, +1 305 555 9876" className={inp} data-testid="payment-request-extra-phones" /></Field>
             <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#0B3B5C]">
               <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_email} onChange={set("send_email")} data-testid="payment-request-send-email" /> Email the pay link</label>
-              <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_text} onChange={set("send_text")} data-testid="payment-request-send-text" /> WhatsApp the pay link</label>
+              <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.send_text} onChange={set("send_text")} data-testid="payment-request-send-text" /> Text + WhatsApp the pay link</label>
             </div>
             <button type="submit" disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#E86A3C] text-white py-2.5 text-sm font-bold disabled:opacity-60 hover:bg-[#d55a30] transition-colors" data-testid="payment-request-submit">
               <Send className="w-4 h-4" /> {busy ? "Sending…" : `Send request${f.amount ? ` for ${money(Number(f.amount))}` : ""}`}

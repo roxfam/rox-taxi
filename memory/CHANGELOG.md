@@ -7,6 +7,12 @@
 - Trip itinerary PDF: GET /api/trip-plans/itinerary.pdf (draft, or ?plan_id= for paid plan) — branded day-by-day table (pickup time, route with stops, guests, bags, booking no./driver). Buttons trip-planner-itinerary and trip-planner-paid-itinerary.
 - Return trip bags: BookingCreate.return_luggage (defaults to outbound count); round-trip luggage fee = (outbound + return extra bags) × $3; control in ReturnLegExtras (taxi-return-bags*).
 
+## 2027-01-01
+- Texts back on: Twilio account active again; TEXTS_ENABLED now defaults to true (set 'false' to switch off). Guest booking texts (notify_booking_received) and owner booking/payment texts resume.
+- Pickup texts: run_hour_before_texts (dayof_loop, every 2 min) texts each guest ~1 hour (40–80 min window; skipped for airport departures which get the T-60 airport reminder) and ~30 min (20–38 min) before every pickup, incl. round-trip return legs; fields hour_/half_reminder[_return]_sent_at. Includes driver name/phone, balance link if unpaid, track + running-late links.
+- Pay links: "Text + WhatsApp pay link" — admin_text_pay_link texts via Twilio AND returns wa.me links for every recipient; dialog shows WhatsApp buttons after the text (or if it failed). Payment request + new booking dialogs likewise; email unchanged.
+
+
 ## 2026-12-31
 - Add to calendar: GET /api/trip-plans/calendar.ics (draft or ?plan_id=) — one event per ride (Nassau → UTC) with 1-hour alert; buttons trip-planner-calendar / trip-planner-paid-calendar (share sheet on phones, download elsewhere).
 - Itinerary by email: on paid plan (mark_plan_paid → _email_itinerary) guest gets PDF + .ics once (itinerary_emailed_at guard).

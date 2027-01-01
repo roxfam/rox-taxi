@@ -338,8 +338,8 @@ TEXTS_OFF = {"sent": False, "provider": "off", "error": "Automatic texts are off
 
 
 def texts_enabled() -> bool:
-    """Twilio texts/WhatsApp only go out when the owner switches them on (TEXTS_ENABLED=true)."""
-    return (get_secret("TEXTS_ENABLED", "false") or "false").strip().lower() == "true"
+    """Twilio texts/WhatsApp go out unless the owner switches them off (TEXTS_ENABLED=false)."""
+    return (get_secret("TEXTS_ENABLED", "true") or "true").strip().lower() != "false"
 
 
 def wa_link(phone: str, body: str) -> str:

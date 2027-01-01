@@ -10,6 +10,7 @@ function TextPayLinkDialog({ booking, onClose, onDone }) {
   const [extra, setExtra] = useState((booking.payment_extra_phones || []).join(", "));
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState(null);
+  const [smsNote, setSmsNote] = useState("");
 
   const submit = async () => {
     const list = parsePhones(extra);
@@ -20,8 +21,9 @@ function TextPayLinkDialog({ booking, onClose, onDone }) {
       const { data } = await api.post(`/admin/bookings/${booking.id}/text-pay-link`, { extra_phones: list.slice(0, 5), include_guest: toGuest });
       if (data.mode === "whatsapp") { setLinks(data.whatsapp || []); return; }
       if (data.sent) toast.success(`Pay link texted to ${data.to}`);
-      else toast.error(`Text failed: ${data.error || "unknown"}`);
-      onDone();
+      else toast.error(`Text failed: ${data.error || "unknown"} — send it by WhatsApp below`);
+      setSmsNote(data.sent ? `Text sent to ${data.to}. Also send it on WhatsApp:` : "Text didn't go out — send it on WhatsApp instead:");
+      setLinks(data.whatsapp || []);
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Send failed");
     } finally {
@@ -34,14 +36,14 @@ function TextPayLinkDialog({ booking, onClose, onDone }) {
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
         <div className="p-6 border-b border-[#E2E8F0] bg-gradient-to-r from-[#059669]/5 to-transparent">
           <div className="text-xs tracking-[0.3em] uppercase text-[#059669] font-black inline-flex items-center gap-1">
-            <MessageSquare className="w-3.5 h-3.5" /> WhatsApp pay link
+            <MessageSquare className="w-3.5 h-3.5" /> Text + WhatsApp pay link
           </div>
           <h2 className="serif text-xl text-[#0B3B5C] mt-1">Send to <strong>{toGuest && guest ? guest : "the numbers below"}</strong></h2>
-          <p className="text-xs text-[#64748B] mt-1.5">Opens WhatsApp on your phone with a tap-to-pay message for booking {booking.id} ready to send.</p>
+          <p className="text-xs text-[#64748B] mt-1.5">Texts a tap-to-pay link for booking {booking.id}, then gives you a one-tap WhatsApp with the same message.</p>
         </div>
         {links ? (
           <div className="p-6 space-y-3" data-testid="text-paylink-whatsapp-links">
-            <p className="text-sm text-[#0B3B5C]">Tap each button, then press send in WhatsApp:</p>
+            <p className="text-sm text-[#0B3B5C]" data-testid="text-paylink-sms-note">{smsNote || "Tap each button, then press send in WhatsApp:"}</p>
             {links.map((w, i) => (
               <a key={w.to} href={w.url} target="_blank" rel="noreferrer" className="block text-center rounded-full bg-[#25D366] text-white px-4 py-3 text-sm font-bold" data-testid={`text-paylink-whatsapp-${i}`}>WhatsApp {w.to}</a>
             ))}
@@ -64,7 +66,7 @@ function TextPayLinkDialog({ booking, onClose, onDone }) {
           <div className="flex items-center justify-end gap-2 pt-2">
             <button onClick={onClose} className="rounded-full border border-[#E2E8F0] px-4 py-2 text-sm" data-testid="text-paylink-cancel">Cancel</button>
             <button onClick={submit} disabled={busy} className="rounded-full bg-[#059669] text-white px-4 py-2 text-sm font-semibold hover:bg-[#047857] disabled:opacity-60" data-testid="text-paylink-send">
-              {busy ? "Preparing…" : "WhatsApp pay link"}
+              {busy ? "Sending…" : "Text + WhatsApp pay link"}
             </button>
           </div>
         </div>
@@ -81,12 +83,12 @@ export default function TextPayLinkButton({ booking, onSent }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title="Send a tap-to-pay link by WhatsApp from your phone"
+        title="Text the pay link and WhatsApp it from your phone"
         className="mt-1 inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold px-2 py-1 rounded bg-[#059669]/10 text-[#059669] hover:bg-[#059669] hover:text-white transition-colors"
         data-testid={`admin-text-paylink-btn-${booking.id}`}
       >
         <MessageSquare className="w-3 h-3" />
-        WhatsApp pay link
+        Text / WhatsApp pay link
       </button>
       {open && <TextPayLinkDialog booking={booking} onClose={() => setOpen(false)} onDone={() => { setOpen(false); onSent?.(); }} />}
     </>
