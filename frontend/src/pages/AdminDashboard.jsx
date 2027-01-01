@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, money, BACKEND_URL, isAdminAuthed, adminLogout, clearAdminAuth } from "../lib/api";
 import ResendPayLinkButton from "./admin/ResendPayLinkButton";
 import TextPayLinkButton from "./admin/TextPayLinkButton";
+import RescheduleButton from "./admin/RescheduleButton";
 import PayLinkDelivery from "./admin/PayLinkDelivery";
 import RefundHistory from "./admin/RefundHistory";
 import BookingRowActions from "./admin/BookingRowActions";
@@ -548,6 +549,7 @@ export default function AdminDashboard() {
                             ⚠ Dispute · {b.dispute.status === "won" ? "won" : b.dispute.status === "lost" ? "lost" : `due ${b.dispute.evidence_due}`}
                           </span>
                         )}
+                        <div><RescheduleButton booking={b} onDone={load} /></div>
                       </td>
                       <td className="px-4 py-3">
                         {hasDeposit ? (

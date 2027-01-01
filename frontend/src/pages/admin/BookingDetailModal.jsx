@@ -15,6 +15,7 @@ import PaymentRequestDialog from "./PaymentRequestDialog";
 import SavePickupSpotDialog from "./SavePickupSpotDialog";
 import { Pencil, UserCheck } from "lucide-react";
 import { parseEmails, BAD_EMAIL } from "../../lib/extraEmails";
+import RescheduleButton from "./RescheduleButton";
 
 /**
  * BookingDetailModal — click any admin booking row to open this. Shows:
@@ -177,6 +178,7 @@ export default function BookingDetailModal({ booking: bookingProp, initialEdit =
             >
               <Pencil className="w-3.5 h-3.5" /> {editing ? "Close edit" : "Edit booking"}
             </button>
+            <RescheduleButton booking={booking} size="lg" onDone={(b) => { if (b) setEdited(b); onChanged?.(); }} />
             <button
               onClick={toggleGuestConfirm}
               disabled={confirmBusy}
