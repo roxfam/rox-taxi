@@ -1,10 +1,28 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarClock, X } from "lucide-react";
+import { CalendarClock, MessageCircle, X } from "lucide-react";
 import { api } from "../../lib/api";
 
 const datePart = (v) => String(v || "").slice(0, 10);
 const timePart = (v) => (String(v || "").match(/T(\d{2}:\d{2})/) || [])[1] || "";
+const nice = (d, t) => {
+  const dt = new Date(`${d}T${t || "00:00"}`);
+  if (Number.isNaN(dt.getTime())) return `${d} ${t}`.trim();
+  return `${dt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}${t ? ` at ${dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}`;
+};
+
+export const rescheduleWhatsApp = (b) => {
+  const digits = String(b.customer_phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  const first = (b.customer_name || "there").split(" ")[0] || "there";
+  const ret = b.round_trip && b.return_date
+    ? `\nReturn pickup: ${nice(datePart(b.return_date), String(b.return_time || "").slice(0, 5))}${b.return_pickup_location ? ` from ${b.return_pickup_location}` : ""}`
+    : "";
+  const msg = `Hi ${first}, it's Rox Taxi! Your booking ${b.id} has been rescheduled.\n`
+    + `Pickup: ${nice(datePart(b.booking_date), timePart(b.booking_date) || b.booking_time)}${b.pickup_location ? ` from ${b.pickup_location}` : ""}${ret}\n`
+    + `View your booking: ${window.location.origin}/track?id=${b.id}\nPlease reply YES to confirm the new time.`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+};
 
 function RescheduleDialog({ b, onClose, onDone }) {
   const [date, setDate] = useState(datePart(b.booking_date));
@@ -13,6 +31,7 @@ function RescheduleDialog({ b, onClose, onDone }) {
   const [rTime, setRTime] = useState(String(b.return_time || "").slice(0, 5));
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(null);
   const save = async () => {
     if (!date || !time) { toast.error("Pick the new pickup date and time"); return; }
     if (b.round_trip && rDate && `${rDate}T${rTime || "23:59"}` < `${date}T${time}`) { toast.error("Return pickup must be after the first pickup"); return; }
@@ -24,9 +43,10 @@ function RescheduleDialog({ b, onClose, onDone }) {
     }
     try {
       const { data } = await api.patch(`/admin/bookings/${b.id}/details`, body);
-      if (!data.updated) toast.info("Nothing changed");
-      else toast.success(`Rescheduled ${b.id}${data.guest_notified ? " · guest emailed" : ""}`);
-      onDone(data.booking);
+      if (!data.updated) { toast.info("Nothing changed"); onDone(data.booking); return; }
+      toast.success(`Rescheduled ${b.id}${data.guest_notified ? " · guest emailed" : ""}`);
+      setSaved(data.booking);
+      setBusy(false);
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Could not reschedule");
       setBusy(false);
@@ -34,7 +54,8 @@ function RescheduleDialog({ b, onClose, onDone }) {
   };
   const inp = "w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm";
   return (
-    <div className="fixed inset-0 z-[90] bg-black/40 flex items-center justify-center p-4" onClick={onClose} data-testid="reschedule-admin-dialog">
+    <div className="fixed inset-0 z-[90] bg-black/40 flex items-center justify-center p-4" onClick={() => (saved ? onDone(saved) : onClose())} data-testid="reschedule-admin-dialog">
+      {saved ? <SavedPanel b={saved} onDone={() => onDone(saved)} /> : (
       <div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between">
           <div>
@@ -68,6 +89,26 @@ function RescheduleDialog({ b, onClose, onDone }) {
           {busy ? "Saving…" : "Save new time"}
         </button>
       </div>
+      )}
+    </div>
+  );
+}
+
+function SavedPanel({ b, onDone }) {
+  const wa = rescheduleWhatsApp(b);
+  return (
+    <div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()} data-testid="reschedule-admin-saved">
+      <div className="text-[10px] tracking-[0.25em] uppercase text-[#059669] font-black">Rescheduled</div>
+      <h3 className="font-[Georgia] text-xl text-[#0B3B5C]">{b.id} · new pickup {nice(datePart(b.booking_date), timePart(b.booking_date))}</h3>
+      {b.round_trip && b.return_date && <p className="text-sm text-[#64748B]">Return: {nice(datePart(b.return_date), String(b.return_time || "").slice(0, 5))}</p>}
+      {wa ? (
+        <a href={wa} target="_blank" rel="noreferrer" onClick={() => setTimeout(onDone, 300)} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] text-white py-3 text-sm font-bold hover:bg-[#1ebe5a]" data-testid="reschedule-admin-whatsapp">
+          <MessageCircle className="w-4 h-4" /> WhatsApp {b.customer_name ? b.customer_name.split(" ")[0] : "the guest"} the new time
+        </a>
+      ) : (
+        <p className="text-xs text-[#94a3b8]" data-testid="reschedule-admin-nophone">No phone on this booking — add one with Edit booking to WhatsApp the guest.</p>
+      )}
+      <button type="button" onClick={onDone} className="w-full rounded-full border border-[#E2E8F0] py-2.5 text-sm text-[#0B3B5C]" data-testid="reschedule-admin-done">Done</button>
     </div>
   );
 }
