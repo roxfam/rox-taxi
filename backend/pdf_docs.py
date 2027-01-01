@@ -18,7 +18,7 @@ MUTED = colors.HexColor("#94A3B8")
 GREEN = colors.HexColor("#059669")
 W, H = letter
 M = 0.7 * inch
-BAND = 1.3 * inch
+BAND = 1.45 * inch
 CONTACT = "Rox Taxi Service & Tours  ·  Nassau & Paradise Island, The Bahamas  ·  +1 (242) 432-2587  ·  hello@roxtaxi.com  ·  roxtaxi.com"
 COMPANY = "ROX TAXI SERVICE & TOURS"
 COMPANY_LINES = ["Nassau, New Providence, The Bahamas", "Tel / WhatsApp  +1 (242) 432-2587", "hello@roxtaxi.com  ·  roxtaxi.com"]
@@ -105,8 +105,8 @@ def holiday_email_banner() -> str:
 def email_letterhead() -> str:
     from routes.payment_digest import _site_url  # noqa: PLC0415
     return (f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='background:#0B3B5C;border-radius:14px;margin:0 0 18px'>"
-            f"<tr><td style='padding:16px 20px;width:96px'><img src='{_site_url()}/logo-email.png' alt='Rox Taxi Service &amp; Tours' width='88' "
-            f"style='display:block;width:88px;height:auto;border:0'></td>"
+            f"<tr><td style='padding:14px 18px;width:132px'><img src='{_site_url()}/logo-email.png' alt='Rox Taxi Service &amp; Tours' width='124' "
+            f"style='display:block;width:124px;height:auto;border:0'></td>"
             f"<td style='padding:16px 20px 16px 0;font-family:Arial,sans-serif;color:#E2E8F0;font-size:11px;line-height:1.6'>"
             f"<div style='font-weight:bold;letter-spacing:2px;font-size:13px;color:#fff'>ROX TAXI SERVICE &amp; TOURS</div>"
             f"<div style='color:#D4A94A;font-style:italic'>Airport transfers · Island tours · Rentals</div>"
@@ -159,8 +159,8 @@ def _page(kind: str, number: str, sub: str, watermark: bool = False):
         if festive:
             _holiday_band(c)
         if logo:
-            c.drawImage(logo, M - 4, H - BAND + 0.18 * inch, width=0.95 * inch, height=0.95 * inch, mask="auto", preserveAspectRatio=True)
-        tx = M + 1.0 * inch
+            c.drawImage(logo, M - 8, H - BAND + 0.08 * inch, width=1.3 * inch, height=1.3 * inch, mask="auto", preserveAspectRatio=True)
+        tx = M + 1.38 * inch
         c.setStrokeColor(colors.Color(0.83, 0.66, 0.29, alpha=0.6))
         c.setLineWidth(0.6)
         c.line(tx - 0.1 * inch, H - BAND + 0.3 * inch, tx - 0.1 * inch, H - 0.3 * inch)
