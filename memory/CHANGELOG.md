@@ -15,6 +15,8 @@
 - Same-day bookings: run_sameday_catchup (dayof_loop) — bookings for today made after the morning day-of run get the guest "see you today" text + email, and the owner gets a copy.
 - Round trips: owner phone gets a copy of the 1-hour guest reminder for first and return pickups (with driver or NOT ASSIGNED).
 - Emails: send_email → _polish_email for every email: Christmas wording/emojis → New Year (not in image URLs), "Hi X," → "Dear X," (not "Hi there"), "— The Rox team" → formal team sign-off, New Year banner at top (holiday_on: Dec 26–Jan 31) and a professional footer (Warm regards, The Rox Taxi Service & Tours Team + contacts + New Year wish); owner/admin emails only get the Christmas cleanup. PDFs: Christmas lights/holly replaced with gold fireworks + "Happy New Year {year}"; note box reworded.
+- 2027-01-02: Flyer picker Christmas flyers replaced with 6 New Year flyers built from real stock photos (Unsplash/Pexels) + gold Rox branding: Elegant (fireworks over water), Junkanoo, Modern 2027, Harbour fireworks, Jet ski, Luxury ride. Same flyer ids kept so existing blasts use the new images; "Holiday thank-you" preset → "New Year thank-you".
+
 
 
 

@@ -1,8 +1,8 @@
 export const PRESETS = [
   {
-    id: "holiday", label: "Holiday thank-you", flyer: "jetski",
-    name: "Holiday greetings", subject: "Happy Holidays from Rox Taxi Service",
-    message: "Hi {first},\n\nThank you for visiting the Bahamas and for choosing Rox Taxi Service & Tours. It was a pleasure having you with us. From our whole team, we wish you a joyful holiday season and a bright New Year.",
+    id: "holiday", label: "New Year thank-you", flyer: "elegant",
+    name: "New Year thank-you", subject: "Happy New Year from Rox Taxi Service & Tours",
+    message: "Hi {first},\n\nThank you for visiting the Bahamas and for choosing Rox Taxi Service & Tours this past year. It was a pleasure having you with us. From our whole team, we wish you a happy, healthy and prosperous New Year.",
   },
   {
     id: "newyear", label: "New Year", flyer: "holiday",
