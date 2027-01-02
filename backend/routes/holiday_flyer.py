@@ -18,12 +18,13 @@ TEST_NAME = re.compile(r"^\s*test[_\s]", re.I)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 FLYERS = {
-    "elegant": ("Elegant New Year", "/flyers/rox-newyear-elegant-square.jpg"),
+    "elegant": ("Champagne toast", "/flyers/rox-newyear-elegant-square.jpg"),
     "junkanoo": ("Junkanoo New Year", "/flyers/rox-newyear-junkanoo-square.jpg"),
-    "modern": ("Modern 2027", "/flyers/rox-newyear-modern-square.jpg"),
+    "modern": ("Golden sparkler", "/flyers/rox-newyear-modern-square.jpg"),
     "holiday": ("Harbour fireworks", "/flyers/rox-newyear-classic-square.jpg"),
     "jetski": ("Jet ski New Year", "/flyers/rox-newyear-jetski-square.jpg"),
     "luxury": ("Luxury ride 2027", "/flyers/rox-newyear-luxury-square.jpg"),
+    "paradise": ("Paradise Island", "/flyers/rox-newyear-paradise-square.jpg"),
 }
 
 
