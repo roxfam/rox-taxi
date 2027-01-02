@@ -49,57 +49,44 @@ def _white_logo():
 
 
 def holiday_on(now=None) -> bool:
-    """Festive quotes/invoices from Dec 1 through Jan 15."""
+    """New Year greetings on quotes, invoices and emails from Dec 26 through Jan 31."""
     d = now or datetime.now(timezone.utc)
-    return (d.month == 12) or (d.month == 1 and d.day <= 15)
+    return (d.month == 12 and d.day >= 26) or d.month == 1
+
+
+def new_year() -> int:
+    d = datetime.now(timezone.utc)
+    return d.year + 1 if d.month == 12 else d.year
 
 
 def _holiday_band(c):
-    """Happy Holidays lettering, snowflakes, holly and a string of lights on the header band."""
+    """Happy New Year lettering with gold firework bursts on the header band."""
     import math  # noqa: PLC0415
-    c.setFillColor(colors.HexColor("#FFFFFF"))
-    for i, (x, y, r) in enumerate([(4.35, .35, 2.2), (4.6, .95, 1.6), (4.95, .22, 1.4), (5.1, .85, 1.8), (4.2, .75, 1.3)]):
+    for (x, y, r, col) in [(4.45, .42, 15, "#D4A94A"), (5.05, .9, 11, "#F5E6B8"), (4.85, .25, 8, "#FFFFFF"), (4.25, .95, 7, "#D4A94A")]:
         px, py = x * inch, H - BAND + y * inch
-        c.setStrokeColor(colors.Color(1, 1, 1, alpha=.55))
-        c.setLineWidth(.5)
-        for k in range(3):
-            a = math.pi / 3 * k
-            c.line(px - r * math.cos(a) * 1.6, py - r * math.sin(a) * 1.6, px + r * math.cos(a) * 1.6, py + r * math.sin(a) * 1.6)
-    hx, hy = 4.7 * inch, H - 0.6 * inch
-    c.setFillColor(colors.HexColor("#1F7A4D"))
-    c.ellipse(hx - 11, hy - 3, hx - 1, hy + 3, fill=1, stroke=0)
-    c.ellipse(hx + 1, hy - 3, hx + 11, hy + 3, fill=1, stroke=0)
-    c.setFillColor(colors.HexColor("#C8102E"))
-    for bx, by in ((0, 3), (-3, 0), (3, 0)):
-        c.circle(hx + bx, hy + by, 2, fill=1, stroke=0)
-    y0 = H - BAND - 1.5
-    c.setStrokeColor(colors.HexColor("#2D3748"))
-    c.setLineWidth(.6)
-    p = c.beginPath()
-    p.moveTo(0, y0)
-    n = 30
-    for i in range(n + 1):
-        p.lineTo(W * i / n, y0 - 4 * abs(math.sin(math.pi * i / 3)))
-    c.drawPath(p, stroke=1, fill=0)
-    bulbs = ["#C8102E", "#D4A94A", "#1F7A4D", "#2B6CB0"]
-    for i in range(1, n):
-        if i % 3 == 0:
-            continue
-        c.setFillColor(colors.HexColor(bulbs[i % 4]))
-        x = W * i / n
-        c.ellipse(x - 2.2, y0 - 4 * abs(math.sin(math.pi * i / 3)) - 7, x + 2.2, y0 - 4 * abs(math.sin(math.pi * i / 3)) - 1, fill=1, stroke=0)
+        c.setStrokeColor(colors.HexColor(col))
+        c.setLineWidth(.6)
+        for k in range(12):
+            a = math.pi * 2 * k / 12
+            c.line(px + r * .35 * math.cos(a), py + r * .35 * math.sin(a), px + r * math.cos(a), py + r * math.sin(a))
+        c.setFillColor(colors.HexColor(col))
+        c.circle(px, py, 1.1, fill=1, stroke=0)
+    c.setFillColor(colors.HexColor("#D4A94A"))
+    c.setFont("Times-Italic", 11)
+    c.drawCentredString(4.65 * inch, H - BAND + 0.08 * inch, f"Happy New Year {new_year()}")
+    c.setStrokeColor(colors.HexColor("#D4A94A"))
+    c.setLineWidth(1.2)
+    c.line(0, H - BAND - 1, W, H - BAND - 1)
 
 
 def holiday_email_banner() -> str:
     if not holiday_on():
         return ""
-    return ("<div style='background:#0B192C;border-radius:14px;padding:16px 20px;margin:0 0 18px;text-align:center'>"
-            "<div style='font-size:13px;letter-spacing:6px'><span style='color:#C8102E'>&#9679;</span> <span style='color:#D4A94A'>&#9679;</span> "
-            "<span style='color:#1F7A4D'>&#9679;</span> <span style='color:#2B6CB0'>&#9679;</span> <span style='color:#C8102E'>&#9679;</span> "
-            "<span style='color:#D4A94A'>&#9679;</span> <span style='color:#1F7A4D'>&#9679;</span></div>"
-            "<div style='font-family:Georgia,serif;font-style:italic;font-size:24px;color:#D4A94A;margin-top:6px'>&#10052; Happy Holidays &#10052;</div>"
+    return ("<div style='background:#0B192C;border-radius:14px;padding:16px 20px;margin:0 0 18px;text-align:center' data-ny-banner='1'>"
+            "<div style='font-size:12px;letter-spacing:8px;color:#D4A94A'>&#10022; &#10023; &#10022;</div>"
+            f"<div style='font-family:Georgia,serif;font-style:italic;font-size:24px;color:#D4A94A;margin-top:4px'>Happy New Year {new_year()}</div>"
             "<div style='font-family:Arial,sans-serif;font-size:10px;letter-spacing:3px;color:#CBD5E1;text-transform:uppercase;margin-top:4px'>"
-            "Season's greetings from all of us at Rox Taxi Service &amp; Tours</div></div>")
+            "Thank you for travelling with Rox Taxi Service &amp; Tours</div></div>")
 
 
 def email_letterhead() -> str:
@@ -118,8 +105,8 @@ def email_letterhead() -> str:
 def _holiday_note():
     if not holiday_on():
         return []
-    return [_note_box("Happy Holidays  ·  Season's greetings", "Warmest wishes for a joyful holiday season and a happy New Year from all of us at "
-                      "<b>Rox Taxi Service &amp; Tours</b>!", colors.HexColor("#C8102E"), pad=5), Spacer(1, 10)]
+    return [_note_box(f"Happy New Year {new_year()}", "Thank you for travelling with us. Wishing you a healthy, happy and prosperous new year from all of us at "
+                      "<b>Rox Taxi Service &amp; Tours</b>.", GOLD, pad=5), Spacer(1, 10)]
 
 
 def _watermark_logo():

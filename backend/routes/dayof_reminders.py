@@ -196,7 +196,31 @@ async def dayof_loop() -> None:
             await run_hour_before_texts()
         except Exception as e:  # noqa: BLE001
             log.warning("1-hour reminder tick err: %s", e)
+        try:
+            await run_sameday_catchup()
+        except Exception as e:  # noqa: BLE001
+            log.warning("same-day reminder tick err: %s", e)
         await asyncio.sleep(120)
+
+
+async def run_sameday_catchup() -> int:
+    """Bookings made for today after the morning reminder went out get their 'see you today' text + email now."""
+    from notifications import send_owner_sms  # noqa: PLC0415
+    today = datetime.now(NASSAU).date().isoformat()
+    cfg = await _db.site_config.find_one({"_id": "main"}, {"dayof_last_date": 1}) or {}
+    if cfg.get("dayof_last_date") != today:
+        return 0
+    soon = datetime.now(NASSAU) + timedelta(minutes=40)
+    late = [b for b in await todays_bookings() if not b.get("dayof_reminder_sent_at") and b["_local"] > soon
+            and b.get("source") != "payment_request"]
+    if not late:
+        return 0
+    n = await send_guest_reminders(late)
+    for b in late:
+        await asyncio.to_thread(send_owner_sms, f"Rox: same-day booking {b['id']} — {b.get('customer_name') or 'guest'} "
+                                f"{b.get('customer_phone') or ''} · {b.get('item_name') or ''} today at {_time(b)}"
+                                f"{' from ' + b['pickup_location'] if b.get('pickup_location') else ''}. Guest reminder sent.", "booking")
+    return n
 
 
 HOUR_REMINDER_WINDOW = (40, 80)  # minutes ahead of pickup; loop ticks every 2 min
@@ -250,6 +274,13 @@ async def run_hour_before_texts() -> int:
             if not claim.modified_count:
                 continue
             r = await asyncio.to_thread(send_sms, b["customer_phone"], _hour_text(b, leg, when, label)[:900])
+            if b.get("round_trip") and label == "about 1 hour":
+                from notifications import send_owner_sms  # noqa: PLC0415
+                await asyncio.to_thread(send_owner_sms, f"Rox copy · round trip {b['id']} ({'return' if leg == 'return' else 'first'} pickup) "
+                                        f"in 1 hr: {b.get('customer_name') or 'guest'} {b.get('customer_phone') or ''} · "
+                                        f"{when.strftime('%-I:%M %p')}"
+                                        f"{' from ' + str((b.get('return_pickup_location') or b.get('dropoff_location')) if leg == 'return' else b.get('pickup_location')) if b.get('pickup_location') else ''}"
+                                        f" · driver {b.get('driver_name') or 'NOT ASSIGNED'}", "booking")
             await _db.bookings.update_one({"id": b["id"]}, {"$set": {f"{field[:-8]}_result": {"sent": bool(r.get("sent")), "error": r.get("error")}}})
             sent += 1
     return sent

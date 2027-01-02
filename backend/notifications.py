@@ -174,6 +174,54 @@ def _addr_only(a: str) -> str:
     return parseaddr(a)[1] or a
 
 
+_XMAS = [(re.compile(r"Merry Christmas( and a Happy New Year)?", re.I), "Happy New Year"),
+         (re.compile(r"Happy Holidays", re.I), "Happy New Year"), (re.compile(r"Season's greetings", re.I), "New Year greetings"),
+         (re.compile(r"(?<![/\w-])(?:Christmas|CHRISTMAS|Xmas|XMAS)(?![\w.-]*\.(?:jpg|png|webp))"), "New Year"),
+         (re.compile("[\U0001F384\U0001F385\U0001F936\u2603\u26c4\U0001F98C]"), "✨")]
+
+
+def _no_xmas(s: str) -> str:
+    for rx, rep in _XMAS:
+        s = rx.sub(rep, s)
+    return s
+
+
+def _email_footer() -> str:
+    import pdf_utils  # noqa: F401,PLC0415
+    from pdf_docs import holiday_on, new_year  # noqa: PLC0415
+    ny = (f"<div style='font-family:Georgia,serif;font-style:italic;color:#B8892B;font-size:15px;margin-bottom:8px'>"
+          f"Wishing you a very Happy New Year {new_year()} from all of us.</div>") if holiday_on() else ""
+    return ("<div style='max-width:560px;margin:28px auto 8px;padding:20px 22px;border-top:2px solid #D4A94A;"
+            "font-family:Arial,sans-serif;color:#334155;font-size:13px;line-height:1.6;text-align:left' data-rox-footer='1'>"
+            f"{ny}Warm regards,<br><b style='color:#0B3B5C'>The Rox Taxi Service &amp; Tours Team</b><br>"
+            "<span style='color:#64748B;font-size:12px'>Nassau, New Providence, The Bahamas<br>"
+            "Tel / WhatsApp <a href='https://wa.me/12424322587' style='color:#0B3B5C'>+1 (242) 432-2587</a> · "
+            "<a href='mailto:hello@roxtaxi.com' style='color:#0B3B5C'>hello@roxtaxi.com</a> · "
+            "<a href='https://roxtaxi.com' style='color:#0B3B5C'>roxtaxi.com</a></span></div>")
+
+
+def _polish_email(subject: str, html: str, text: Optional[str], category: Optional[str]):
+    """One professional finish for every email: New Year greeting, formal greeting/sign-off, no Christmas theme."""
+    import pdf_utils  # noqa: F401,PLC0415  (must load before pdf_docs — circular import)
+    from pdf_docs import holiday_email_banner  # noqa: PLC0415
+    subject, html, text = _no_xmas(subject or ""), _no_xmas(html or ""), _no_xmas(text) if text else text
+    if (category or "").lower() == "admin":
+        return subject, html, text
+    html = re.sub(r"(>\s*)(?:Hi|Hey|Hello)\s+(?!there\b)([^<>,!]{1,40})([,!])", r"\1Dear \2,", html)
+    html = re.sub(r"(?:—|&mdash;|-)\s*(?:The\s+)?Rox(?: Taxi(?: Service)?(?: (?:&amp;|&) Tours)?)?\s+team\b", "The Rox Taxi Service &amp; Tours Team", html, flags=re.I)
+    if text:
+        text = re.sub(r"^(?:Hi|Hey|Hello)\s+(?!there\b)([^\n,!]{1,40})[,!]", r"Dear \1,", text, flags=re.M)
+        text += f"\n\nWarm regards,\nThe Rox Taxi Service & Tours Team\n+1 (242) 432-2587 · hello@roxtaxi.com · roxtaxi.com"
+    banner = holiday_email_banner()
+    if banner and "data-ny-banner" not in html and "Happy New Year" not in html:
+        block = f"<div style='max-width:560px;margin:16px auto 0'>{banner}</div>"
+        html = re.sub(r"(<body[^>]*>)", r"\1" + block.replace("\\", "\\\\"), html, count=1) if re.search(r"<body[^>]*>", html) else block + html
+    if "data-rox-footer" not in html:
+        footer = _email_footer()
+        html = html.replace("</body>", footer + "</body>", 1) if "</body>" in html else html + footer
+    return subject, html, text
+
+
 def send_email(to_email: str, subject: str, html: str, text: Optional[str] = None,
                category: Optional[str] = None,
                attachments: Optional[list] = None) -> dict:
@@ -182,6 +230,7 @@ def send_email(to_email: str, subject: str, html: str, text: Optional[str] = Non
     category: "confirmation", "quotes", "info"… picks the From/Reply-To via EMAIL_FROM_<CATEGORY>.
     attachments: list of {filename, content(bytes), mime_type}. Returns {sent, provider, error}.
     """
+    subject, html, text = _polish_email(subject, html, text, category)
     attachments = attachments or []
     primary = _send_smtp(to_email, subject, html, text, category, attachments)
     if primary.get("sent"):

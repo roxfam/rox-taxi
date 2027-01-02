@@ -12,6 +12,10 @@
 - Pickup texts: run_hour_before_texts (dayof_loop, every 2 min) texts each guest ~1 hour (40–80 min window; skipped for airport departures which get the T-60 airport reminder) and ~30 min (20–38 min) before every pickup, incl. round-trip return legs; fields hour_/half_reminder[_return]_sent_at. Includes driver name/phone, balance link if unpaid, track + running-late links.
 - Pay links: "Text + WhatsApp pay link" — admin_text_pay_link texts via Twilio AND returns wa.me links for every recipient; dialog shows WhatsApp buttons after the text (or if it failed). Payment request + new booking dialogs likewise; email unchanged.
 - Driver 1-hour texts: run_driver_nudges now covers pending bookings too (was confirmed/assigned only); no driver → admin gets "NO DRIVER ASSIGNED — PICKUP IN 1 HOUR" trip sheet; round-trip return nudges go to admin when no driver; return sheet now includes stops, return guests/bags, seats, allergies, requests, notes; all driver/admin sheets pass through no_money (no $ amounts).
+- Same-day bookings: run_sameday_catchup (dayof_loop) — bookings for today made after the morning day-of run get the guest "see you today" text + email, and the owner gets a copy.
+- Round trips: owner phone gets a copy of the 1-hour guest reminder for first and return pickups (with driver or NOT ASSIGNED).
+- Emails: send_email → _polish_email for every email: Christmas wording/emojis → New Year (not in image URLs), "Hi X," → "Dear X," (not "Hi there"), "— The Rox team" → formal team sign-off, New Year banner at top (holiday_on: Dec 26–Jan 31) and a professional footer (Warm regards, The Rox Taxi Service & Tours Team + contacts + New Year wish); owner/admin emails only get the Christmas cleanup. PDFs: Christmas lights/holly replaced with gold fireworks + "Happy New Year {year}"; note box reworded.
+
 
 
 
